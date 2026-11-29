@@ -41,7 +41,7 @@ spec:
         runAsUser: 1000
       initContainers:
         - name: migrate-metadata
-          image: docker.io/library/busybox:1.37.0 # {"$imagepolicy": "flux-system:busybox"}
+          image: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4 # {"$imagepolicy": "flux-system:busybox"}
           command:
             - sh
             - -c
@@ -64,7 +64,7 @@ spec:
               mountPath: /meta
       containers:
         - name: garage
-          image: docker.io/dxflrs/garage:v2.5.0 # {"$imagepolicy": "flux-system:garage"}
+          image: docker.io/dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013 # {"$imagepolicy": "flux-system:garage"}
           command: ["/garage", "server"]
           envFrom:
             - secretRef:
@@ -108,9 +108,8 @@ spec:
               mountPath: /meta
             - name: data
               mountPath: /data
-
         - name: data-check
-          image: docker.io/library/busybox:1.37.0 # {"$imagepolicy": "flux-system:busybox"}
+          image: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4 # {"$imagepolicy": "flux-system:busybox"}
           command:
             - sh
             - -c
