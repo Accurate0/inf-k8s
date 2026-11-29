@@ -114,24 +114,20 @@ export interface Cluster {
 const belongs = (name: string) => (object: FluxObject) =>
   object.metadata.annotations?.[APP_ANNOTATION] === name;
 
-// image.values.yaml is `images:` then `<repository>:` with indented `tag:` and `digest:` lines;
-// older files hold `<repository>: <tag>` on one line
+// image.values.yaml is `images:` then `<repository>:` with indented `tag:` and `digest:` lines
 export function imageValues(values: string | undefined): Map<string, string> {
   const tags = new Map<string, string>();
   let repository: string | undefined;
   for (const line of values?.split('\n') ?? []) {
-    const nested = /^\s{4,}tag:\s+"?([^\s#"]+)/.exec(line);
-    if (nested && repository) {
-      tags.set(repository, nested[1]!);
+    const tag = /^\s{4,}tag:\s+"?([^\s#"]+)/.exec(line);
+    if (tag && repository) {
+      tags.set(repository, tag[1]!);
       continue;
     }
 
-    const match = /^\s{1,3}([^\s:#][^\s]*):(?:\s+([^\s#]+))?/.exec(line);
+    const match = /^\s{1,3}([^\s:#][^\s]*):\s*(#.*)?$/.exec(line);
     if (match) {
       repository = match[1]!;
-      if (match[2]) {
-        tags.set(repository, match[2].split('@')[0]!);
-      }
     }
   }
   return tags;

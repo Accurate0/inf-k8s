@@ -232,27 +232,20 @@
       "type": "object",
       "description": "Image tag and digest, keyed by image name.",
       "additionalProperties": {
-        "oneOf": [
-          {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tag"
+        ],
+        "properties": {
+          "tag": {
             "type": "string"
           },
-          {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "tag"
-            ],
-            "properties": {
-              "tag": {
-                "type": "string"
-              },
-              "digest": {
-                "type": "string",
-                "description": "Appended to the tag when set."
-              }
-            }
+          "digest": {
+            "type": "string",
+            "description": "Appended to the tag when set."
           }
-        ]
+        }
       }
     },
     "defaults": {

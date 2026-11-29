@@ -7,13 +7,6 @@ import { DIGEST, READ as ALL, stack } from './stack.ts';
 
 test('image values lines parse into repository tags', () => {
   assert.deepEqual(
-    [...imageValues('images:\n  a/b: v1 # {"$imagepolicy": "x"}\n  c: v2@sha256:abc\n')],
-    [
-      ['a/b', 'v1'],
-      ['c', 'v2'],
-    ],
-  );
-  assert.deepEqual(
     [
       ...imageValues(
         [
