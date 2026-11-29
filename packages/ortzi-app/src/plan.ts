@@ -9,9 +9,10 @@ import type {
 } from './providers/provider.ts';
 import { appNamespace, declared } from './app.ts';
 import { refsFor } from './refs.ts';
-import { releaseImages, workloads } from './providers/workload.ts';
+import { releaseImages, trackedImages, workloads } from './providers/workload.ts';
 import { RESOURCES, sourceProvider } from './providers/index.ts';
 import { HARBOR } from './flux-objects.ts';
+import type { HelmSource } from './providers/sources/helm.ts';
 
 export type { Plan, PlanSource, PlatformChart } from './providers/provider.ts';
 
@@ -134,6 +135,17 @@ export function planApp(app: App, versions: Versions, target: Target, world: Wor
     ...(app.sources ?? []).map((source) => sourceProvider(source.type).plan(ctx, source as never)),
   ];
 
+  const tracked = {
+    ...trackedImages(app),
+    ...Object.fromEntries(
+      (app.sources ?? []).flatMap((source) =>
+        source.type === 'helm'
+          ? ((source as HelmSource).images ?? []).map(({ image, updates }) => [image, updates])
+          : [],
+      ),
+    ),
+  };
+
   return {
     name,
     namespace,
@@ -144,6 +156,7 @@ export function planApp(app: App, versions: Versions, target: Target, world: Wor
     sources,
     ...(app.artifact ? { artifact: app.artifact } : {}),
     ...(releaseImages(app).length ? { releases: releaseImages(app) } : {}),
+    ...(Object.keys(tracked).length ? { tracked } : {}),
   };
 }
 

@@ -1,5 +1,5 @@
 import type { Schema } from 'jsonschema/lib/index.js';
-import type { App, NamedWorkload, Sidecar, Workload } from '../types.ts';
+import type { App, ImageUpdates, NamedWorkload, Sidecar, Workload } from '../types.ts';
 import { declared } from '../app.ts';
 import { imageValuesConfigMap, imageValuesPath } from '../flux-objects.ts';
 import {
@@ -10,6 +10,32 @@ import {
   SECRET_KINDS,
 } from '../workload.ts';
 import type { Contribution, Fail, PlanContext } from './provider.ts';
+
+export const updatesSchema: Schema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['semver'],
+  description:
+    "Track an external image: flux's ImagePolicy picks the newest tag in the semver range and opens a pull request bumping image.values.yaml.",
+  properties: {
+    semver: {
+      type: 'string',
+      minLength: 1,
+      description: 'Semver range the new tag must satisfy, e.g. >=1.0.0.',
+    },
+    tags: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['pattern', 'extract'],
+      description:
+        'Filter tags by regex and compare the extracted part, e.g. version-(?P<v>.+) with $v.',
+      properties: {
+        pattern: { type: 'string', minLength: 1 },
+        extract: { type: 'string', minLength: 1 },
+      },
+    },
+  },
+};
 
 const schema: Schema = {
   type: 'array',
@@ -31,6 +57,7 @@ const schema: Schema = {
         description:
           "latest runs the newest main build of the image: flux's ImagePolicy picks it from the registry and commits its tag to image.values.yaml. Any other value pins the image to that tag.",
       },
+      updates: updatesSchema,
       kind: {
         enum: ['Deployment', 'DaemonSet', 'CronJob', 'Job'],
       },
@@ -464,6 +491,7 @@ const schema: Schema = {
               description:
                 'Like the workload release: latest follows main builds, any other value pins that tag.',
             },
+            updates: updatesSchema,
           },
         },
       },
@@ -478,6 +506,7 @@ const schema: Schema = {
               description:
                 'Like the workload release: latest follows main builds, any other value pins that tag.',
             },
+            updates: updatesSchema,
             inherit: {
               type: 'array',
               description:
@@ -581,6 +610,9 @@ export const pinnedImages = (app: App): Record<string, string> =>
     ),
   );
 
+export const trackedImages = (app: App): Record<string, ImageUpdates> =>
+  Object.fromEntries(allContainers(app).flatMap((c) => (c.updates ? [[c.image, c.updates]] : [])));
+
 export const workloadImages = (app: App) => allContainers(app).map((c) => c.image);
 
 export const workloadRefs = (app: App): Record<string, unknown>[] =>
@@ -616,6 +648,13 @@ function validate(app: App, fail: Fail) {
     }
   }
 
+  const updates = new Map<string, string>();
+  for (const container of allContainers(app)) {
+    if (!updates.has(container.image)) {
+      updates.set(container.image, JSON.stringify(container.updates ?? null));
+    }
+  }
+
   for (const [name, workload] of Object.entries(appWorkloads(app))) {
     for (const container of containersOf(workload)) {
       if (container.release === LATEST && !container.image.startsWith(RELEASE_REGISTRY)) {
@@ -624,6 +663,18 @@ function validate(app: App, fail: Fail) {
       if (releases.get(container.image) !== container.release) {
         fail(
           `workloads.${name}: every container running ${container.image} needs the same release`,
+        );
+      }
+
+      if (container.updates && container.image.startsWith(RELEASE_REGISTRY)) {
+        fail(`workloads.${name}.updates: ${RELEASE_REGISTRY} images use release: latest`);
+      }
+      if (container.updates && container.release) {
+        fail(`workloads.${name}: set either release or updates, not both`);
+      }
+      if (updates.get(container.image) !== JSON.stringify(container.updates ?? null)) {
+        fail(
+          `workloads.${name}: every container running ${container.image} needs the same updates`,
         );
       }
     }

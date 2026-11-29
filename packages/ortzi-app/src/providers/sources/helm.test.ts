@@ -134,3 +134,44 @@ test('harbor projects come from helm sources behind the registry', () => {
   ]);
   assert.deepEqual(harborProjects([upstream]), []);
 });
+
+test('helm source images are tracked by the app pull request automation', () => {
+  const app = {
+    name: 'foo',
+    network: { ingress: [] },
+    sources: [
+      {
+        ...release,
+        images: [{ image: 'code.forgejo.org/forgejo/forgejo', updates: { semver: '>=1.0.0' } }],
+      },
+    ],
+  };
+  const plan = planApp(validate(app, 'x'), versions, target, {
+    platform,
+    apps: [],
+    readValues: () => ({}),
+  });
+  assert.deepEqual(plan.tracked, { 'code.forgejo.org/forgejo/forgejo': { semver: '>=1.0.0' } });
+
+  const { objects } = render(app);
+  const policy = objects.find((o) => o.kind === 'ImagePolicy');
+  assert.equal(policy.metadata.name, 'foo-forgejo');
+  assert.ok(objects.some((o) => o.kind === 'ImageUpdateAutomation'));
+
+  assert.throws(
+    () =>
+      validate(
+        {
+          ...app,
+          sources: [
+            {
+              ...release,
+              images: [{ image: 'registry.anurag.sh/containers/x', updates: { semver: '*' } }],
+            },
+          ],
+        },
+        'x',
+      ),
+    /follows its builds through a workload release/,
+  );
+});

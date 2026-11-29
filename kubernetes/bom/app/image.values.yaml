@@ -1,4 +1,4 @@
 images:
   registry.anurag.sh/containers/bom:
     tag: v1.0.73-6fac358 # {"$imagepolicy": "flux-system:bom-bom:tag"}
-    digest: "sha256:dc3d89be1375294066027bd1504c004977e19ba38727ca9c835daf628937b881" # {"$imagepolicy": "flux-system:bom-bom:digest"}
+    digest: sha256:dc3d89be1375294066027bd1504c004977e19ba38727ca9c835daf628937b881 # {"$imagepolicy": "flux-system:bom-bom:digest"}

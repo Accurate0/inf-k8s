@@ -1,6 +1,6 @@
 import type { Kube } from '@ortzi/kit';
 import type { Schema } from 'jsonschema/lib/index.js';
-import type { App, Target, World } from '../types.ts';
+import type { App, ImageUpdates, Target, World } from '../types.ts';
 import type { Check } from '../checks.ts';
 import type { Refs } from '../workload.ts';
 import type { FluxObject } from '../flux-objects.ts';
@@ -37,6 +37,7 @@ export interface Plan {
   sources: PlanSource[];
   artifact?: { repo: string; tag: string };
   releases?: string[];
+  tracked?: Record<string, ImageUpdates>;
 }
 
 export interface PlanContext {

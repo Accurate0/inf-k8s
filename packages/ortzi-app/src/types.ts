@@ -1,5 +1,10 @@
 import type { Resource, Source } from './providers/provider.ts';
 
+export interface ImageUpdates {
+  semver: string;
+  tags?: { pattern: string; extract: string };
+}
+
 export interface Sidecar {
   name: string;
   image: string;
@@ -8,18 +13,20 @@ export interface Sidecar {
   envFrom?: (string | Record<string, unknown>)[];
   mounts?: Record<string, unknown>;
   release?: string;
+  updates?: ImageUpdates;
 }
 
 export interface Workload {
   image: string;
   release?: string;
+  updates?: ImageUpdates;
   kind?: 'Deployment' | 'DaemonSet' | 'CronJob' | 'Job';
   replicas?: number;
   autoscale?: { min: number; max: number; cpu: number };
   schedule?: string;
   phase?: 'preSync' | 'postSync';
   service?: { name: string; trafficDistribution?: string };
-  initContainers?: { image: string; release?: string }[];
+  initContainers?: { image: string; release?: string; updates?: ImageUpdates }[];
   sidecars?: Sidecar[];
   resources?: Record<string, unknown>;
   env?: Record<string, unknown>[] | Record<string, unknown>;

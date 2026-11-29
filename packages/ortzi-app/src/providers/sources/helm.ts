@@ -1,6 +1,8 @@
 import type { Schema } from 'jsonschema/lib/index.js';
 import type { SourceProvider } from '../provider.ts';
 import { chartRepository, helmRelease, helmRepository } from '../../flux-objects.ts';
+import type { ImageUpdates } from '../../types.ts';
+import { RELEASE_REGISTRY, updatesSchema } from '../workload.ts';
 
 export interface HelmSource {
   type: 'helm';
@@ -9,6 +11,7 @@ export interface HelmSource {
   version: string;
   values: string;
   releaseName?: string;
+  images?: { image: string; updates: ImageUpdates }[];
 }
 
 export interface ExternalChart {
@@ -51,6 +54,20 @@ const schema: Schema = {
       type: 'string',
       description: 'Defaults to the app name. Required on all but one helm source.',
     },
+    images: {
+      type: 'array',
+      description:
+        'Images the values file sets, tracked by flux. Mark the field it rewrites with a {"$imagepolicy": "flux-system:<app>-<image name>:tag"} comment in the values file.',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['image', 'updates'],
+        properties: {
+          image: { type: 'string' },
+          updates: updatesSchema,
+        },
+      },
+    },
   },
 };
 
@@ -74,6 +91,12 @@ export const helm: SourceProvider<'helm'> = {
     }
     if (sources.filter((source) => !source.releaseName).length > 1) {
       fail('sources: helm releases default to the app name; set releaseName on all but one');
+    }
+
+    for (const { image } of sources.flatMap((source) => source.images ?? [])) {
+      if (image.startsWith(RELEASE_REGISTRY)) {
+        fail(`sources: ${image} follows its builds through a workload release, not helm images`);
+      }
     }
   },
 

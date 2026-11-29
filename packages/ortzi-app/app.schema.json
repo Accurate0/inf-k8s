@@ -69,6 +69,40 @@
             "minLength": 1,
             "description": "latest runs the newest main build of the image: flux's ImagePolicy picks it from the registry and commits its tag to image.values.yaml. Any other value pins the image to that tag."
           },
+          "updates": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "semver"
+            ],
+            "description": "Track an external image: flux's ImagePolicy picks the newest tag in the semver range and opens a pull request bumping image.values.yaml.",
+            "properties": {
+              "semver": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Semver range the new tag must satisfy, e.g. >=1.0.0."
+              },
+              "tags": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "pattern",
+                  "extract"
+                ],
+                "description": "Filter tags by regex and compare the extracted part, e.g. version-(?P<v>.+) with $v.",
+                "properties": {
+                  "pattern": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "extract": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          },
           "kind": {
             "enum": [
               "Deployment",
@@ -557,6 +591,40 @@
                   "type": "string",
                   "minLength": 1,
                   "description": "Like the workload release: latest follows main builds, any other value pins that tag."
+                },
+                "updates": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "semver"
+                  ],
+                  "description": "Track an external image: flux's ImagePolicy picks the newest tag in the semver range and opens a pull request bumping image.values.yaml.",
+                  "properties": {
+                    "semver": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Semver range the new tag must satisfy, e.g. >=1.0.0."
+                    },
+                    "tags": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "pattern",
+                        "extract"
+                      ],
+                      "description": "Filter tags by regex and compare the extracted part, e.g. version-(?P<v>.+) with $v.",
+                      "properties": {
+                        "pattern": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "extract": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -570,6 +638,40 @@
                   "type": "string",
                   "minLength": 1,
                   "description": "Like the workload release: latest follows main builds, any other value pins that tag."
+                },
+                "updates": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "semver"
+                  ],
+                  "description": "Track an external image: flux's ImagePolicy picks the newest tag in the semver range and opens a pull request bumping image.values.yaml.",
+                  "properties": {
+                    "semver": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Semver range the new tag must satisfy, e.g. >=1.0.0."
+                    },
+                    "tags": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "pattern",
+                        "extract"
+                      ],
+                      "description": "Filter tags by regex and compare the extracted part, e.g. version-(?P<v>.+) with $v.",
+                      "properties": {
+                        "pattern": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "extract": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  }
                 },
                 "inherit": {
                   "type": "array",
@@ -1954,6 +2056,57 @@
               "releaseName": {
                 "type": "string",
                 "description": "Defaults to the app name. Required on all but one helm source."
+              },
+              "images": {
+                "type": "array",
+                "description": "Images the values file sets, tracked by flux. Mark the field it rewrites with a {\"$imagepolicy\": \"flux-system:<app>-<image name>:tag\"} comment in the values file.",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "image",
+                    "updates"
+                  ],
+                  "properties": {
+                    "image": {
+                      "type": "string"
+                    },
+                    "updates": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "semver"
+                      ],
+                      "description": "Track an external image: flux's ImagePolicy picks the newest tag in the semver range and opens a pull request bumping image.values.yaml.",
+                      "properties": {
+                        "semver": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Semver range the new tag must satisfy, e.g. >=1.0.0."
+                        },
+                        "tags": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "pattern",
+                            "extract"
+                          ],
+                          "description": "Filter tags by regex and compare the extracted part, e.g. version-(?P<v>.+) with $v.",
+                          "properties": {
+                            "pattern": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "extract": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
               }
             }
           },

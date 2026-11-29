@@ -2,10 +2,17 @@ import { Document, isScalar, parse, stringify } from 'yaml';
 import type { App, Target } from './types.ts';
 import {
   IMAGE_VALUES,
+  type ImageValue,
   imageSetter,
+  imageValue,
   imageValuesPath as clusterImageValuesPath,
 } from './flux-objects.ts';
-import { pinnedImages, releaseImages, workloadImages } from './providers/workload.ts';
+import {
+  pinnedImages,
+  releaseImages,
+  trackedImages,
+  workloadImages,
+} from './providers/workload.ts';
 import type { Kustomize, ResourceType } from './providers/provider.ts';
 import { HEADER } from './generated.ts';
 import { appNamespace, declared, sourcesOf } from './app.ts';
@@ -17,21 +24,33 @@ export const imageValuesPath = (app: App) =>
 export const legacyImageValuesPath = (app: App, target: Target) =>
   `${target.location}/${app.name}/${IMAGE_VALUES}`;
 
-// Tags live here; released images carry the setter flux's ImageUpdateAutomation rewrites.
+// Released and tracked images carry the setters flux's ImageUpdateAutomations rewrite.
 export function renderImageValues(app: App, current: string | undefined): string {
-  const existing: Record<string, string> = (current ? parse(current) : {})?.images ?? {};
-  const images = { ...existing };
+  const existing: Record<string, ImageValue | string> =
+    (current ? parse(current) : {})?.images ?? {};
+  const images: Record<string, ImageValue> = Object.fromEntries(
+    Object.entries(existing).map(([image, value]) => [image, imageValue(value)]),
+  );
   for (const image of workloadImages(app)) {
-    images[image] ??= 'latest';
+    images[image] ??= { tag: 'latest' };
   }
 
-  Object.assign(images, pinnedImages(app));
+  for (const [image, release] of Object.entries(pinnedImages(app))) {
+    images[image] = imageValue(release);
+  }
+
+  const released = [...releaseImages(app), ...Object.keys(trackedImages(app))];
+  for (const image of released) {
+    images[image] = { tag: images[image]!.tag, digest: images[image]!.digest ?? '' };
+  }
 
   const document = new Document({ images });
-  for (const image of releaseImages(app)) {
-    const node = document.getIn(['images', image], true);
-    if (isScalar(node)) {
-      node.comment = ` ${imageSetter(app, image)}`;
+  for (const image of released) {
+    for (const field of ['tag', 'digest'] as const) {
+      const node = document.getIn(['images', image, field], true);
+      if (isScalar(node)) {
+        node.comment = ` ${imageSetter(app, image, field)}`;
+      }
     }
   }
   return document.toString({ lineWidth: 0 });

@@ -222,7 +222,7 @@ function expandEnvFrom(from: unknown, refs: Refs) {
 }
 
 export function expandContainer(spec: Values, refs: Refs): Values {
-  const { probes, mounts, release: _release, ...out } = spec;
+  const { probes, mounts, release: _release, updates: _updates, ...out } = spec;
 
   if (out.env && !Array.isArray(out.env)) {
     out.env = expandEnv(out.env, refs);

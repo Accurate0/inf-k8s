@@ -635,6 +635,7 @@ test('released images follow their newest main build through a flux image policy
   assert.equal(policy.spec.imageRepositoryRef.name, 'foo-foo');
   assert.equal(policy.spec.filterTags.extract, '$n');
   assert.deepEqual(policy.spec.policy, { numerical: { order: 'asc' } });
+  assert.equal(policy.spec.digestReflectionPolicy, 'IfNotPresent');
   assert.equal(sidecarPolicy.metadata.name, 'foo-foo-sidecar');
   const [kustomization] = parseAllDocuments(flux.get('kubernetes/foo/app/kustomization.yaml')!).map(
     (d) => d.toJS(),
@@ -661,20 +662,25 @@ test('released images follow their newest main build through a flux image policy
 
   const values_ = renderImageValues(
     released,
-    'images:\n  registry.anurag.sh/containers/foo: main-1-abc\n',
+    'images:\n  registry.anurag.sh/containers/foo: main-1-abc@sha256:abc\n',
   );
   assert.equal(
     values_,
     [
       'images:',
-      '  registry.anurag.sh/containers/foo: main-1-abc # {"$imagepolicy": "flux-system:foo-foo:tag"}',
-      '  registry.anurag.sh/containers/foo-sidecar: latest # {"$imagepolicy": "flux-system:foo-foo-sidecar:tag"}',
-      '  curlimages/curl: latest',
+      '  registry.anurag.sh/containers/foo:',
+      '    tag: main-1-abc # {"$imagepolicy": "flux-system:foo-foo:tag"}',
+      '    digest: sha256:abc # {"$imagepolicy": "flux-system:foo-foo:digest"}',
+      '  registry.anurag.sh/containers/foo-sidecar:',
+      '    tag: latest # {"$imagepolicy": "flux-system:foo-foo-sidecar:tag"}',
+      '    digest: "" # {"$imagepolicy": "flux-system:foo-foo-sidecar:digest"}',
+      '  curlimages/curl:',
+      '    tag: latest',
       '',
     ].join('\n'),
   );
   assert.equal(renderImageValues(released, values_), values_);
-  assert.equal(parse(values_).images[image], 'main-1-abc');
+  assert.deepEqual(parse(values_).images[image], { tag: 'main-1-abc', digest: 'sha256:abc' });
 
   assert.throws(
     () =>
@@ -728,16 +734,133 @@ test('release pins any other tag in image.values.yaml without a policy', () => {
 
   const followed = [
     'images:',
-    '  registry.anurag.sh/containers/foo: v1.0.9-def5678 # {"$imagepolicy": "flux-system:foo-foo:tag"}',
+    '  registry.anurag.sh/containers/foo:',
+    '    tag: v1.0.9-def5678 # {"$imagepolicy": "flux-system:foo-foo:tag"}',
+    '    digest: sha256:def # {"$imagepolicy": "flux-system:foo-foo:digest"}',
     '',
   ].join('\n');
   assert.equal(
     renderImageValues(pinned, followed),
     [
       'images:',
-      '  registry.anurag.sh/containers/foo: v1.0.7-abc1234',
-      '  curlimages/curl: 8.10.1',
+      '  registry.anurag.sh/containers/foo:',
+      '    tag: v1.0.7-abc1234',
+      '  curlimages/curl:',
+      '    tag: 8.10.1',
       '',
     ].join('\n'),
+  );
+});
+
+test('tracked external images get a semver policy and a pull request automation', () => {
+  const app = (workloads: Record<string, unknown>[]) => ({
+    name: 'foo',
+    network: { ingress: [] },
+    workloads,
+  });
+  const image = 'ghcr.io/x/foo';
+  const tracked = validate(
+    app([
+      {
+        name: 'api',
+        image,
+        updates: { semver: '>=1.0.0' },
+        sidecars: [
+          {
+            name: 'side',
+            image: 'x/side',
+            updates: { semver: '>=6.0.0', tags: { pattern: '^version-(?P<v>.+)$', extract: '$v' } },
+          },
+        ],
+      },
+      { name: 'internal', image: 'registry.anurag.sh/containers/foo', release: 'latest' },
+    ]),
+    'x',
+  );
+
+  const plan = planApp(tracked, versions, target, {
+    platform,
+    apps: [tracked],
+    readValues: () => ({}),
+  });
+  assert.deepEqual(Object.keys(plan.tracked!), [image, 'x/side']);
+  const workload = plan.sources.find((s) => s.type === 'chart' && s.chart === 'k8s-workload');
+  const values = workload?.type === 'chart' ? workload.values : {};
+  assert.equal('updates' in values.workloads[0], false);
+  assert.equal('updates' in values.workloads[0].sidecars[0], false);
+
+  const flux = renderFlux(plan);
+  const docs = (file: string) =>
+    parseAllDocuments(flux.get(`kubernetes/foo/app/${file}`)!).map((d) => d.toJS());
+  const repositories = docs('imagerepository.yaml');
+  assert.equal(repositories[0].spec.secretRef.name, 'harbor');
+  assert.equal(repositories[1].spec.image, image);
+  assert.equal('secretRef' in repositories[1].spec, false);
+
+  const [internal, policy, side] = docs('imagepolicy.yaml');
+  assert.deepEqual(internal.metadata.labels, {
+    'image-automation.anurag.sh/push': 'main',
+    'image-automation.anurag.sh/app': 'foo',
+  });
+  assert.deepEqual(policy.metadata.labels, {
+    'image-automation.anurag.sh/push': 'pull-request',
+    'image-automation.anurag.sh/app': 'foo',
+  });
+  assert.deepEqual(policy.spec.policy, { semver: { range: '>=1.0.0' } });
+  assert.equal('filterTags' in policy.spec, false);
+  assert.deepEqual(side.spec.filterTags, { pattern: '^version-(?P<v>.+)$', extract: '$v' });
+
+  const [automation] = docs('imageupdateautomation.yaml');
+  assert.equal(automation.metadata.name, 'foo-images');
+  assert.deepEqual(automation.spec.policySelector.matchLabels, {
+    'image-automation.anurag.sh/push': 'pull-request',
+    'image-automation.anurag.sh/app': 'foo',
+  });
+  assert.equal(automation.spec.git.push.branch, 'image-updates/foo');
+  assert.equal(automation.spec.git.push.refspec, 'refs/heads/image-updates/foo:refs/for/main');
+  assert.equal(automation.spec.git.push.options.title, 'update foo images');
+  assert.ok(docs('kustomization.yaml')[0].resources.includes('imageupdateautomation.yaml'));
+
+  assert.equal(
+    renderImageValues(tracked, `images:\n  ${image}: 1.9.1@sha256:abc\n`),
+    [
+      'images:',
+      '  ghcr.io/x/foo:',
+      '    tag: 1.9.1 # {"$imagepolicy": "flux-system:foo-foo:tag"}',
+      '    digest: sha256:abc # {"$imagepolicy": "flux-system:foo-foo:digest"}',
+      '  x/side:',
+      '    tag: latest # {"$imagepolicy": "flux-system:foo-side:tag"}',
+      '    digest: "" # {"$imagepolicy": "flux-system:foo-side:digest"}',
+      '  registry.anurag.sh/containers/foo:',
+      '    tag: latest # {"$imagepolicy": "flux-system:foo-foo:tag"}',
+      '    digest: "" # {"$imagepolicy": "flux-system:foo-foo:digest"}',
+      '',
+    ].join('\n'),
+  );
+
+  assert.throws(
+    () =>
+      validate(
+        app([
+          { name: 'api', image: 'registry.anurag.sh/containers/foo', updates: { semver: '*' } },
+        ]),
+        'x',
+      ),
+    /registry\.anurag\.sh\/ images use release: latest/,
+  );
+  assert.throws(
+    () => validate(app([{ name: 'api', image, release: '1.0.0', updates: { semver: '*' } }]), 'x'),
+    /set either release or updates/,
+  );
+  assert.throws(
+    () =>
+      validate(
+        app([
+          { name: 'api', image, updates: { semver: '*' } },
+          { name: 'worker', image },
+        ]),
+        'x',
+      ),
+    /needs the same updates/,
   );
 });

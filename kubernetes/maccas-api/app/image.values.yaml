@@ -1,19 +1,19 @@
 images:
   registry.anurag.sh/containers/maccas-web:
     tag: v1.0.215-2283ddc # {"$imagepolicy": "flux-system:maccas-api-maccas-web:tag"}
-    digest: "sha256:987e6f325a3d8eba57b8d575dc059495a42b6ea47e953b103661b53ac7991ab2" # {"$imagepolicy": "flux-system:maccas-api-maccas-web:digest"}
+    digest: sha256:987e6f325a3d8eba57b8d575dc059495a42b6ea47e953b103661b53ac7991ab2 # {"$imagepolicy": "flux-system:maccas-api-maccas-web:digest"}
   registry.anurag.sh/containers/maccas-api:
     tag: v1.0.1761-cfb8cd7 # {"$imagepolicy": "flux-system:maccas-api-maccas-api:tag"}
-    digest: "sha256:68b2454037000504a0d038963612ef8d12dff0f1ca3186f7791c3c7d4f024466" # {"$imagepolicy": "flux-system:maccas-api-maccas-api:digest"}
+    digest: sha256:68b2454037000504a0d038963612ef8d12dff0f1ca3186f7791c3c7d4f024466 # {"$imagepolicy": "flux-system:maccas-api-maccas-api:digest"}
   registry.anurag.sh/containers/maccas-scheduler:
     tag: v1.0.1761-cfb8cd7 # {"$imagepolicy": "flux-system:maccas-api-maccas-scheduler:tag"}
-    digest: "sha256:1ed1bd4a5a08f250dee1a40c8c80e90b1904d465a04c96439ab3de8bdfb45ee9" # {"$imagepolicy": "flux-system:maccas-api-maccas-scheduler:digest"}
+    digest: sha256:1ed1bd4a5a08f250dee1a40c8c80e90b1904d465a04c96439ab3de8bdfb45ee9 # {"$imagepolicy": "flux-system:maccas-api-maccas-scheduler:digest"}
   registry.anurag.sh/containers/maccas-recommendations:
     tag: v1.0.1761-cfb8cd7 # {"$imagepolicy": "flux-system:maccas-api-maccas-recommendations:tag"}
-    digest: "sha256:fab0623074a8379b68933cb7d03890edb46ec71633a88ceebbabfccb5231e964" # {"$imagepolicy": "flux-system:maccas-api-maccas-recommendations:digest"}
+    digest: sha256:fab0623074a8379b68933cb7d03890edb46ec71633a88ceebbabfccb5231e964 # {"$imagepolicy": "flux-system:maccas-api-maccas-recommendations:digest"}
   registry.anurag.sh/containers/maccas-migration:
     tag: v1.0.1761-cfb8cd7 # {"$imagepolicy": "flux-system:maccas-api-maccas-migration:tag"}
-    digest: "sha256:9a0fbda1b648505096a92f093284754a74627dcb6398fc07b13163c0ddd3a6dd" # {"$imagepolicy": "flux-system:maccas-api-maccas-migration:digest"}
+    digest: sha256:9a0fbda1b648505096a92f093284754a74627dcb6398fc07b13163c0ddd3a6dd # {"$imagepolicy": "flux-system:maccas-api-maccas-migration:digest"}
   registry.anurag.sh/containers/maccas-clustering:
     tag: v1.0.6-2283ddc # {"$imagepolicy": "flux-system:maccas-api-maccas-clustering:tag"}
-    digest: "sha256:3c5f4e395763fac81bf0eb564fd3d2e38c1f2163a2431678efc6adf7bad30580" # {"$imagepolicy": "flux-system:maccas-api-maccas-clustering:digest"}
+    digest: sha256:3c5f4e395763fac81bf0eb564fd3d2e38c1f2163a2431678efc6adf7bad30580 # {"$imagepolicy": "flux-system:maccas-api-maccas-clustering:digest"}

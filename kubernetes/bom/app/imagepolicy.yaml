@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-11-29T15:06:13.606Z
+# generated at 2026-11-29T15:08:27.382Z
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/image.toolkit.fluxcd.io/imagepolicy_v1.json
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImagePolicy
@@ -8,6 +8,9 @@ metadata:
   namespace: flux-system
   annotations:
     event.toolkit.fluxcd.io/app: bom
+  labels:
+    image-automation.anurag.sh/push: main
+    image-automation.anurag.sh/app: bom
 spec:
   imageRepositoryRef:
     name: bom-bom

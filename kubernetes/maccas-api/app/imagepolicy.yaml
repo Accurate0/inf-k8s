@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-11-29T15:06:13.874Z
+# generated at 2026-11-29T15:08:27.444Z
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/image.toolkit.fluxcd.io/imagepolicy_v1.json
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImagePolicy
@@ -8,6 +8,9 @@ metadata:
   namespace: flux-system
   annotations:
     event.toolkit.fluxcd.io/app: maccas-api
+  labels:
+    image-automation.anurag.sh/push: main
+    image-automation.anurag.sh/app: maccas-api
 spec:
   imageRepositoryRef:
     name: maccas-api-maccas-migration
@@ -26,6 +29,9 @@ metadata:
   namespace: flux-system
   annotations:
     event.toolkit.fluxcd.io/app: maccas-api
+  labels:
+    image-automation.anurag.sh/push: main
+    image-automation.anurag.sh/app: maccas-api
 spec:
   imageRepositoryRef:
     name: maccas-api-maccas-api
@@ -44,6 +50,9 @@ metadata:
   namespace: flux-system
   annotations:
     event.toolkit.fluxcd.io/app: maccas-api
+  labels:
+    image-automation.anurag.sh/push: main
+    image-automation.anurag.sh/app: maccas-api
 spec:
   imageRepositoryRef:
     name: maccas-api-maccas-web
@@ -62,6 +71,9 @@ metadata:
   namespace: flux-system
   annotations:
     event.toolkit.fluxcd.io/app: maccas-api
+  labels:
+    image-automation.anurag.sh/push: main
+    image-automation.anurag.sh/app: maccas-api
 spec:
   imageRepositoryRef:
     name: maccas-api-maccas-scheduler
@@ -80,6 +92,9 @@ metadata:
   namespace: flux-system
   annotations:
     event.toolkit.fluxcd.io/app: maccas-api
+  labels:
+    image-automation.anurag.sh/push: main
+    image-automation.anurag.sh/app: maccas-api
 spec:
   imageRepositoryRef:
     name: maccas-api-maccas-recommendations
@@ -98,6 +113,9 @@ metadata:
   namespace: flux-system
   annotations:
     event.toolkit.fluxcd.io/app: maccas-api
+  labels:
+    image-automation.anurag.sh/push: main
+    image-automation.anurag.sh/app: maccas-api
 spec:
   imageRepositoryRef:
     name: maccas-api-maccas-clustering

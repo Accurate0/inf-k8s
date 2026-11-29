@@ -1,4 +1,5 @@
 import type { Plan } from './providers/provider.ts';
+import type { ImageUpdates } from './types.ts';
 
 export type FluxObject = Record<string, unknown> & { kind: string };
 
@@ -21,6 +22,23 @@ export const imageValuesPath = (plan: Pick<Plan, 'name' | 'namespace'>) =>
   `${fluxDir(plan)}/app/${IMAGE_VALUES}`;
 
 export const imageValuesConfigMap = (name: string) => `${name}-image-values`;
+
+export interface ImageValue {
+  tag: string;
+  digest?: string;
+}
+
+// values rendered before digests were tracked hold `tag` or `tag@digest`
+export function imageValue(value: ImageValue | string): ImageValue {
+  if (typeof value !== 'string') {
+    return value;
+  }
+
+  const [tag, digest] = value.split('@');
+  return digest ? { tag: tag!, digest } : { tag: tag! };
+}
+
+export const imageRef = ({ tag, digest }: ImageValue) => (digest ? `${tag}@${digest}` : tag);
 
 export const HARBOR = 'oci://registry.anurag.sh/';
 const HELM_LAYER = 'application/vnd.cncf.helm.chart.content.v1.tar+gzip';
@@ -158,8 +176,17 @@ export const RELEASE_TAG = '^v1\\.0\\.(?P<n>[0-9]+)-[0-9a-f]{7}$';
 export const imagePolicyName = (plan: Pick<Plan, 'name'>, image: string) =>
   `${plan.name}-${image.split('/').pop()}`;
 
-export const imageSetter = (plan: Pick<Plan, 'name'>, image: string) =>
-  `{"$imagepolicy": "${FLUX_NAMESPACE}:${imagePolicyName(plan, image)}:tag"}`;
+export const imageSetter = (plan: Pick<Plan, 'name'>, image: string, field: 'tag' | 'digest') =>
+  `{"$imagepolicy": "${FLUX_NAMESPACE}:${imagePolicyName(plan, image)}:${field}"}`;
+
+// the k8s automation pushes main-labelled policies to main; each app's own automation opens a pull request for the rest
+export const PUSH_LABEL = 'image-automation.anurag.sh/push';
+export const APP_LABEL = 'image-automation.anurag.sh/app';
+
+const policyMetadata = (plan: Plan, image: string, push: 'main' | 'pull-request') => ({
+  ...metadata(plan, imagePolicyName(plan, image)),
+  labels: { [PUSH_LABEL]: push, [APP_LABEL]: plan.name },
+});
 
 export const imageRepository = (plan: Plan, image: string) => ({
   apiVersion: 'image.toolkit.fluxcd.io/v1',
@@ -168,17 +195,75 @@ export const imageRepository = (plan: Plan, image: string) => ({
   spec: {
     interval: '10m',
     image,
-    secretRef: { name: 'harbor' },
+    ...harbor(`oci://${image}`, false),
   },
 });
 
 export const imagePolicy = (plan: Plan, image: string) => ({
   apiVersion: 'image.toolkit.fluxcd.io/v1',
   kind: 'ImagePolicy',
-  metadata: metadata(plan, imagePolicyName(plan, image)),
+  metadata: policyMetadata(plan, image, 'main'),
   spec: {
     imageRepositoryRef: { name: imagePolicyName(plan, image) },
     filterTags: { pattern: RELEASE_TAG, extract: '$n' },
     policy: { numerical: { order: 'asc' } },
+    digestReflectionPolicy: 'IfNotPresent',
+  },
+});
+
+export const trackedImagePolicy = (plan: Plan, image: string, updates: ImageUpdates) => ({
+  apiVersion: 'image.toolkit.fluxcd.io/v1',
+  kind: 'ImagePolicy',
+  metadata: policyMetadata(plan, image, 'pull-request'),
+  spec: {
+    imageRepositoryRef: { name: imagePolicyName(plan, image) },
+    ...(updates.tags ? { filterTags: updates.tags } : {}),
+    policy: { semver: { range: updates.semver } },
+    digestReflectionPolicy: 'IfNotPresent',
+  },
+});
+
+export const imageUpdatesBranch = (plan: Pick<Plan, 'name'>) => `image-updates/${plan.name}`;
+
+// digest setters change with their tag, so the table lists tags only
+const PULL_REQUEST_MESSAGE = (app: string) => `update ${app} images
+
+{{ range $file, $objects := .Changed.FileChanges -}}
+{{- range $_, $changes := $objects -}}
+{{- range $change := $changes -}}
+{{- if hasSuffix ":tag" $change.Setter -}}
+- {{ index (splitList ":" $change.Setter) 1 }}: {{ $change.OldValue }} -> {{ $change.NewValue }}
+{{ end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+`;
+
+// Forgejo turns the push to refs/for/main into a pull request (AGit); later runs force-push the branch and update it.
+export const imageUpdateAutomation = (plan: Plan) => ({
+  apiVersion: 'image.toolkit.fluxcd.io/v1',
+  kind: 'ImageUpdateAutomation',
+  metadata: metadata(plan, `${plan.name}-images`),
+  spec: {
+    interval: '1h',
+    sourceRef: { kind: 'GitRepository', name: 'k8s' },
+    policySelector: { matchLabels: { [PUSH_LABEL]: 'pull-request', [APP_LABEL]: plan.name } },
+    git: {
+      checkout: { ref: { branch: 'main' } },
+      commit: {
+        author: { name: 'reconciler[bot]', email: 'reconciler@noreply.git.anurag.sh' },
+        messageTemplate: PULL_REQUEST_MESSAGE(plan.name),
+      },
+      push: {
+        branch: imageUpdatesBranch(plan),
+        refspec: `refs/heads/${imageUpdatesBranch(plan)}:refs/for/main`,
+        options: {
+          topic: imageUpdatesBranch(plan).replace('/', '-'),
+          title: `update ${plan.name} images`,
+          description: `Image updates for ${plan.name} found by flux's ImagePolicies.`,
+        },
+      },
+    },
+    update: { path: './', strategy: 'Setters' },
   },
 });

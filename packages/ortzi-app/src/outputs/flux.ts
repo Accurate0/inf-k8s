@@ -14,6 +14,8 @@ import {
   IMAGE_VALUES,
   imagePolicy,
   imageRepository,
+  imageUpdateAutomation,
+  trackedImagePolicy,
 } from '../flux-objects.ts';
 
 const SCHEMAS = 'https://k8s-schemas.anurag.sh';
@@ -32,6 +34,7 @@ const FILES: Record<string, string> = {
   Kustomization: 'ks.yaml',
   ImageRepository: 'imagerepository.yaml',
   ImagePolicy: 'imagepolicy.yaml',
+  ImageUpdateAutomation: 'imageupdateautomation.yaml',
 };
 
 // A chart an app uses more than once gets one release each, told apart by its values' name.
@@ -118,6 +121,11 @@ export function renderFlux(plan: Plan, overrides: FluxOverrides = {}): Map<strin
       imageRepository(plan, image),
       imagePolicy(plan, image),
     ]),
+    ...Object.entries(plan.tracked ?? {}).flatMap(([image, updates]) => [
+      imageRepository(plan, image),
+      trackedImagePolicy(plan, image, updates),
+    ]),
+    ...(plan.tracked ? [imageUpdateAutomation(plan)] : []),
   ];
   const driftIgnore = overrides.helmRelease?.driftIgnore;
   for (const object of objects) {

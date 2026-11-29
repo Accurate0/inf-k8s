@@ -4,6 +4,9 @@ import {
   APP_ANNOTATION,
   FLUX_NAMESPACE,
   COMMIT_ANNOTATION,
+  imageRef,
+  type ImageValue,
+  imageValue,
   imageValuesConfigMap,
 } from './flux-objects';
 
@@ -27,7 +30,7 @@ export interface FluxObject {
     suspend?: boolean;
     releaseName?: string;
     targetNamespace?: string;
-    values?: { images?: Record<string, string> };
+    values?: { images?: Record<string, ImageValue | string> };
     driftDetection?: { mode?: string };
   };
   status?: {
@@ -51,7 +54,7 @@ export interface App {
   // the app's own nested kustomizations, e.g. <app>-manifests
   kustomizations: FluxObject[];
   releases: FluxObject[];
-  images?: Record<string, string>;
+  images?: Record<string, ImageValue | string>;
 }
 
 interface ConfigMap {
@@ -64,7 +67,10 @@ const flux = (kube: Kube) => kube.namespace(FLUX_NAMESPACE);
 const belongs = (name: string) => (object: FluxObject) =>
   object.metadata.annotations?.[APP_ANNOTATION] === name;
 
-function imagesOf(name: string, configMaps: ConfigMap[]): Record<string, string> | undefined {
+function imagesOf(
+  name: string,
+  configMaps: ConfigMap[],
+): Record<string, ImageValue | string> | undefined {
   const values = configMaps.find((cm) => cm.metadata.name === imageValuesConfigMap(name))?.data?.[
     'values.yaml'
   ];
@@ -138,9 +144,13 @@ export const revision = (app: App) =>
 export const workloadRelease = (app: App) =>
   app.releases.find((release) => release.metadata.name.endsWith('-k8s-workload'));
 
-// What the app's image values ConfigMap asks k8s-workload to run; releases rendered before it inline them.
+// What the app's image values ConfigMap asks k8s-workload to run, as tag[@digest]; releases rendered before it inline them.
 export const desiredTags = (app: App) =>
-  new Map(Object.entries(app.images ?? workloadRelease(app)?.spec.values?.images ?? {}));
+  new Map(
+    Object.entries(app.images ?? workloadRelease(app)?.spec.values?.images ?? {}).map(
+      ([image, value]) => [image, imageRef(imageValue(value))],
+    ),
+  );
 
 export function lastDeployed(app: App): string | undefined {
   return app.releases
