@@ -12,10 +12,9 @@ extraVolumes:
   - name: anubis-policy
     configMap:
       name: forgejo-anubis-policy
-
 extraContainers:
   - name: anubis
-    image: ghcr.io/techarohq/anubis:v1.25.0@sha256:5cf4c0d6c7ea01a356c6685a779971bdd28d6a5a4a6719201f73a9c4ae108db0 # {"$imagepolicy": "flux-system:forgejo-anubis"}
+    image: ghcr.io/techarohq/anubis:v1.28.2@sha256:5fcbce70ee6168be5b226d19bec90111d0acd0daf13028fa06b044cf3ebbbd5f # {"$imagepolicy": "flux-system:forgejo-anubis"}
     imagePullPolicy: IfNotPresent
     ports:
       - name: anubis-http
@@ -65,7 +64,6 @@ extraContainers:
         drop: ["ALL"]
       seccompProfile:
         type: RuntimeDefault
-
 extraContainerVolumeMounts:
   - name: forgejo-themes
     readOnly: true
@@ -76,16 +74,13 @@ extraContainerVolumeMounts:
   - name: forgejo-ssh-signing
     mountPath: /data/signing
     readOnly: true
-
 extraInitVolumeMounts:
   - name: forgejo-ssh-signing
     mountPath: /data/signing
     readOnly: true
-
 image:
   rootless: true
   fullOverride: code.forgejo.org/forgejo/forgejo:17.0.2-rootless@sha256:39362ab93a94c0c9b8b330d2a877ddbb3f02fa8c0cba1b8d686d437b39f36a04 # {"$imagepolicy": "flux-system:forgejo-forgejo"}
-
 replicaCount: 1
 affinity:
   nodeAffinity:
@@ -104,7 +99,6 @@ topologySpreadConstraints:
     labelSelector:
       matchLabels:
         app.kubernetes.io/instance: forgejo
-
 # HTTPRoute is owned by the kustomize source so it can target the
 # anubis sidecar service instead of forgejo-http directly.
 httpRoute:
@@ -237,7 +231,6 @@ gitea:
         secretKeyRef:
           name: forgejo-storage-bucket-secrets
           key: MINIO_SECRET_ACCESS_KEY
-
     - name: FORGEJO__DATABASE__NAME
       valueFrom:
         secretKeyRef:
