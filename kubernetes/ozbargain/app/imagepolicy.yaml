@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-11-24T09:24:48.954Z
+# generated at 2026-11-29T15:06:13.939Z
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/image.toolkit.fluxcd.io/imagepolicy_v1.json
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImagePolicy
@@ -17,6 +17,7 @@ spec:
   policy:
     numerical:
       order: asc
+  digestReflectionPolicy: IfNotPresent
 ---
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImagePolicy
@@ -34,6 +35,7 @@ spec:
   policy:
     numerical:
       order: asc
+  digestReflectionPolicy: IfNotPresent
 ---
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImagePolicy
@@ -51,3 +53,4 @@ spec:
   policy:
     numerical:
       order: asc
+  digestReflectionPolicy: IfNotPresent

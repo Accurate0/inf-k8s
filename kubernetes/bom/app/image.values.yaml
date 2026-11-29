@@ -1,2 +1,4 @@
 images:
-  registry.anurag.sh/containers/bom: v1.0.73-6fac358 # {"$imagepolicy": "flux-system:bom-bom:tag"}
+  registry.anurag.sh/containers/bom:
+    tag: v1.0.73-6fac358 # {"$imagepolicy": "flux-system:bom-bom:tag"}
+    digest: "" # {"$imagepolicy": "flux-system:bom-bom:digest"}

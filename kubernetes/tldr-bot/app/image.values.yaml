@@ -1,2 +1,4 @@
 images:
-  registry.anurag.sh/containers/tldr-bot: v1.0.113-123ce6d # {"$imagepolicy": "flux-system:tldr-bot-tldr-bot:tag"}
+  registry.anurag.sh/containers/tldr-bot:
+    tag: v1.0.113-123ce6d # {"$imagepolicy": "flux-system:tldr-bot-tldr-bot:tag"}
+    digest: "" # {"$imagepolicy": "flux-system:tldr-bot-tldr-bot:digest"}

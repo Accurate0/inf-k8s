@@ -1,2 +1,4 @@
 images:
-  registry.anurag.sh/containers/bridge: v1.0.11-f21e592 # {"$imagepolicy": "flux-system:bridge-bridge:tag"}
+  registry.anurag.sh/containers/bridge:
+    tag: v1.0.11-f21e592 # {"$imagepolicy": "flux-system:bridge-bridge:tag"}
+    digest: "" # {"$imagepolicy": "flux-system:bridge-bridge:digest"}

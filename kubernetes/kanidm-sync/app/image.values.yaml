@@ -1,2 +1,4 @@
 images:
-  registry.anurag.sh/containers/kanidm-sync: v1.0.90-2bede0f # {"$imagepolicy": "flux-system:kanidm-sync-kanidm-sync:tag"}
+  registry.anurag.sh/containers/kanidm-sync:
+    tag: v1.0.90-2bede0f # {"$imagepolicy": "flux-system:kanidm-sync-kanidm-sync:tag"}
+    digest: "" # {"$imagepolicy": "flux-system:kanidm-sync-kanidm-sync:digest"}

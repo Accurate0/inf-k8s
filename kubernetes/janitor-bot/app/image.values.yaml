@@ -1,2 +1,4 @@
 images:
-  registry.anurag.sh/containers/janitor-bot: v1.0.303-72716b8 # {"$imagepolicy": "flux-system:janitor-bot-janitor-bot:tag"}
+  registry.anurag.sh/containers/janitor-bot:
+    tag: v1.0.303-72716b8 # {"$imagepolicy": "flux-system:janitor-bot-janitor-bot:tag"}
+    digest: "" # {"$imagepolicy": "flux-system:janitor-bot-janitor-bot:digest"}

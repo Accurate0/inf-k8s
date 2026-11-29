@@ -1,2 +1,4 @@
 images:
-  registry.anurag.sh/containers/registry: v1.0.102-71a1df8 # {"$imagepolicy": "flux-system:registry-registry:tag"}
+  registry.anurag.sh/containers/registry:
+    tag: v1.0.102-71a1df8 # {"$imagepolicy": "flux-system:registry-registry:tag"}
+    digest: "" # {"$imagepolicy": "flux-system:registry-registry:digest"}

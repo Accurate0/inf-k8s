@@ -1,3 +1,7 @@
 images:
-  registry.anurag.sh/containers/home-gateway: v1.0.1037-fcfd188 # {"$imagepolicy": "flux-system:home-gateway-home-gateway:tag"}
-  registry.anurag.sh/containers/home-gateway-web: v1.0.1035-9d2f598 # {"$imagepolicy": "flux-system:home-gateway-home-gateway-web:tag"}
+  registry.anurag.sh/containers/home-gateway:
+    tag: v1.0.1037-fcfd188 # {"$imagepolicy": "flux-system:home-gateway-home-gateway:tag"}
+    digest: "" # {"$imagepolicy": "flux-system:home-gateway-home-gateway:digest"}
+  registry.anurag.sh/containers/home-gateway-web:
+    tag: v1.0.1035-9d2f598 # {"$imagepolicy": "flux-system:home-gateway-home-gateway-web:tag"}
+    digest: "" # {"$imagepolicy": "flux-system:home-gateway-home-gateway-web:digest"}

@@ -1,7 +1,19 @@
 images:
-  registry.anurag.sh/containers/maccas-web: v1.0.215-2283ddc # {"$imagepolicy": "flux-system:maccas-api-maccas-web:tag"}
-  registry.anurag.sh/containers/maccas-api: v1.0.1761-cfb8cd7 # {"$imagepolicy": "flux-system:maccas-api-maccas-api:tag"}
-  registry.anurag.sh/containers/maccas-scheduler: v1.0.1761-cfb8cd7 # {"$imagepolicy": "flux-system:maccas-api-maccas-scheduler:tag"}
-  registry.anurag.sh/containers/maccas-recommendations: v1.0.1761-cfb8cd7 # {"$imagepolicy": "flux-system:maccas-api-maccas-recommendations:tag"}
-  registry.anurag.sh/containers/maccas-migration: v1.0.1761-cfb8cd7 # {"$imagepolicy": "flux-system:maccas-api-maccas-migration:tag"}
-  registry.anurag.sh/containers/maccas-clustering: v1.0.6-2283ddc # {"$imagepolicy": "flux-system:maccas-api-maccas-clustering:tag"}
+  registry.anurag.sh/containers/maccas-web:
+    tag: v1.0.215-2283ddc # {"$imagepolicy": "flux-system:maccas-api-maccas-web:tag"}
+    digest: "" # {"$imagepolicy": "flux-system:maccas-api-maccas-web:digest"}
+  registry.anurag.sh/containers/maccas-api:
+    tag: v1.0.1761-cfb8cd7 # {"$imagepolicy": "flux-system:maccas-api-maccas-api:tag"}
+    digest: "" # {"$imagepolicy": "flux-system:maccas-api-maccas-api:digest"}
+  registry.anurag.sh/containers/maccas-scheduler:
+    tag: v1.0.1761-cfb8cd7 # {"$imagepolicy": "flux-system:maccas-api-maccas-scheduler:tag"}
+    digest: "" # {"$imagepolicy": "flux-system:maccas-api-maccas-scheduler:digest"}
+  registry.anurag.sh/containers/maccas-recommendations:
+    tag: v1.0.1761-cfb8cd7 # {"$imagepolicy": "flux-system:maccas-api-maccas-recommendations:tag"}
+    digest: "" # {"$imagepolicy": "flux-system:maccas-api-maccas-recommendations:digest"}
+  registry.anurag.sh/containers/maccas-migration:
+    tag: v1.0.1761-cfb8cd7 # {"$imagepolicy": "flux-system:maccas-api-maccas-migration:tag"}
+    digest: "" # {"$imagepolicy": "flux-system:maccas-api-maccas-migration:digest"}
+  registry.anurag.sh/containers/maccas-clustering:
+    tag: v1.0.6-2283ddc # {"$imagepolicy": "flux-system:maccas-api-maccas-clustering:tag"}
+    digest: "" # {"$imagepolicy": "flux-system:maccas-api-maccas-clustering:digest"}
