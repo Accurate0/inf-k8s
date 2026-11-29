@@ -2,7 +2,8 @@
 namespace: example
 createNamespace: true
 images:
-  ghcr.io/accurate0/example: latest
+  ghcr.io/accurate0/example:
+    tag: latest
 defaults:
   kind: Deployment
   resources:

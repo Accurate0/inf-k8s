@@ -17,9 +17,17 @@ metadata:
   name: {{ . }}
   namespace: {{ $namespace }}
 {{- end }}
+{{- $images := dict }}
+{{- range $image, $ref := .Values.images }}
+{{- if kindIs "string" $ref }}
+{{- $_ := set $images $image $ref }}
+{{- else }}
+{{- $_ := set $images $image (ternary (printf "%s@%s" $ref.tag $ref.digest) $ref.tag (not (empty $ref.digest))) }}
+{{- end }}
+{{- end }}
 {{- range $workload := .Values.workloads }}
 {{- $w := merge (deepCopy $workload) (deepCopy ($.Values.defaults | default dict)) }}
-{{- $ctx := dict "workload" $w "images" $.Values.images }}
+{{- $ctx := dict "workload" $w "images" $images }}
 {{- $service := $w.service | default dict }}
 {{- $replicas := ternary $w.replicas 1 (hasKey $w "replicas") }}
 ---

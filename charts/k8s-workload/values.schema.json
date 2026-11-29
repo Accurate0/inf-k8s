@@ -230,9 +230,29 @@
     },
     "images": {
       "type": "object",
-      "description": "Image tag, keyed by image name.",
+      "description": "Image tag and digest, keyed by image name.",
       "additionalProperties": {
-        "type": "string"
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tag"
+            ],
+            "properties": {
+              "tag": {
+                "type": "string"
+              },
+              "digest": {
+                "type": "string",
+                "description": "Appended to the tag when set."
+              }
+            }
+          }
+        ]
       }
     },
     "defaults": {

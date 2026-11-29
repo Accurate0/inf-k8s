@@ -113,7 +113,7 @@ const lists = () => ({
       metadata: { name: 'graph-image-values' },
       data: {
         'values.yaml':
-          'images:\n  curlimages/curl: 8.18.0\n  registry.anurag.sh/containers/graph-router: v1.0.69-20740f6 # {"$imagepolicy": "flux-system:graph-graph-router:tag"}\n',
+          'images:\n  curlimages/curl:\n    tag: 8.18.0\n  registry.anurag.sh/containers/graph-router:\n    tag: v1.0.69-20740f6 # {"$imagepolicy": "flux-system:graph-graph-router:tag"}\n    digest: "" # {"$imagepolicy": "flux-system:graph-graph-router:digest"}\n',
       },
     },
   ],
