@@ -1,10 +1,10 @@
 images:
   registry.anurag.sh/containers/ozb-discord-bot:
     tag: v1.0.214-d833b3e # {"$imagepolicy": "flux-system:ozbargain-ozb-discord-bot:tag"}
-    digest: "" # {"$imagepolicy": "flux-system:ozbargain-ozb-discord-bot:digest"}
+    digest: "sha256:c88e4be9a465ef83660d17a7ab156ba2875c1b4bfe3b8de1f2ddc71dc2072295" # {"$imagepolicy": "flux-system:ozbargain-ozb-discord-bot:digest"}
   registry.anurag.sh/containers/ozb-finder:
     tag: v1.0.214-d833b3e # {"$imagepolicy": "flux-system:ozbargain-ozb-finder:tag"}
-    digest: "" # {"$imagepolicy": "flux-system:ozbargain-ozb-finder:digest"}
+    digest: "sha256:36fe2c5e53195a96d26f0fea041d96a4d56ea07761fdbbf10cda42c6259b83ed" # {"$imagepolicy": "flux-system:ozbargain-ozb-finder:digest"}
   registry.anurag.sh/containers/ozb-trigger:
     tag: v1.0.214-d833b3e # {"$imagepolicy": "flux-system:ozbargain-ozb-trigger:tag"}
-    digest: "" # {"$imagepolicy": "flux-system:ozbargain-ozb-trigger:digest"}
+    digest: "sha256:b4ef28f3f59b44a19da7c25238d0d8d0dd4d517424499cd2850bdcea78abe115" # {"$imagepolicy": "flux-system:ozbargain-ozb-trigger:digest"}

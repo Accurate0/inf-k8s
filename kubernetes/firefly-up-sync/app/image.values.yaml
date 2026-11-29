@@ -1,4 +1,4 @@
 images:
   registry.anurag.sh/containers/firefly-up-sync:
     tag: v1.0.37-1e208b1 # {"$imagepolicy": "flux-system:firefly-up-sync-firefly-up-sync:tag"}
-    digest: "" # {"$imagepolicy": "flux-system:firefly-up-sync-firefly-up-sync:digest"}
+    digest: "sha256:4e5db4d36914f466c9dfe605d2dcbce4124141ed897e6c506c6957869210d0be" # {"$imagepolicy": "flux-system:firefly-up-sync-firefly-up-sync:digest"}
