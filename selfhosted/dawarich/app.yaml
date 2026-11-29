@@ -92,6 +92,16 @@ workloads:
     overrides:
       strategy:
         type: Recreate
+      # k8s-pve-1 is an LXC node and cannot attach the longhorn storage volume
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: NotIn
+                    values:
+                      - k8s-pve-1
     updates: {semver: ">=1.9.1"}
   - name: photon
     image: rtuszik/photon-docker
