@@ -69,6 +69,12 @@ sources:
     repo: oci://code.forgejo.org/forgejo-helm/forgejo
     version: 17.3.3
     values: forgejo.values.yaml
+    images:
+      - image: code.forgejo.org/forgejo/forgejo
+        updates:
+          semver: ">=17.0.2"
+          tags: {pattern: '^(?P<version>[0-9]+\.[0-9]+\.[0-9]+)-rootless$', extract: $version}
+      - {image: ghcr.io/techarohq/anubis, updates: {semver: ">=1.25.0"}}
   - type: manifests
     path: .
 artifact:

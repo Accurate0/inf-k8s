@@ -28,13 +28,9 @@ export interface ImageValue {
   digest?: string;
 }
 
-// values rendered before digests were tracked hold `tag` or `tag@digest`
-export function imageValue(value: ImageValue | string): ImageValue {
-  if (typeof value !== 'string') {
-    return value;
-  }
-
-  const [tag, digest] = value.split('@');
+// app.yaml pins a release as `tag` or `tag@digest`
+export function releaseValue(release: string): ImageValue {
+  const [tag, digest] = release.split('@');
   return digest ? { tag: tag!, digest } : { tag: tag! };
 }
 
@@ -180,8 +176,8 @@ export const imageSetter = (plan: Pick<Plan, 'name'>, image: string, field: 'tag
   `{"$imagepolicy": "${FLUX_NAMESPACE}:${imagePolicyName(plan, image)}:${field}"}`;
 
 // the k8s automation pushes main-labelled policies to main; each app's own automation opens a pull request for the rest
-export const PUSH_LABEL = 'image-automation.anurag.sh/push';
-export const APP_LABEL = 'image-automation.anurag.sh/app';
+export const PUSH_LABEL = 'image-automation.ortzi.cloud/push';
+export const APP_LABEL = 'image-automation.ortzi.cloud/app';
 
 const policyMetadata = (plan: Plan, image: string, push: 'main' | 'pull-request') => ({
   ...metadata(plan, imagePolicyName(plan, image)),
@@ -225,13 +221,13 @@ export const trackedImagePolicy = (plan: Plan, image: string, updates: ImageUpda
 
 export const imageUpdatesBranch = (plan: Pick<Plan, 'name'>) => `image-updates/${plan.name}`;
 
-// digest setters change with their tag, so the table lists tags only
+// digest setters change with their tag, so only tag and full-ref setters are listed
 const PULL_REQUEST_MESSAGE = (app: string) => `update ${app} images
 
 {{ range $file, $objects := .Changed.FileChanges -}}
 {{- range $_, $changes := $objects -}}
 {{- range $change := $changes -}}
-{{- if hasSuffix ":tag" $change.Setter -}}
+{{- if not (hasSuffix ":digest" $change.Setter) -}}
 - {{ index (splitList ":" $change.Setter) 1 }}: {{ $change.OldValue }} -> {{ $change.NewValue }}
 {{ end -}}
 {{- end -}}

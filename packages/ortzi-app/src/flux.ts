@@ -6,7 +6,6 @@ import {
   COMMIT_ANNOTATION,
   imageRef,
   type ImageValue,
-  imageValue,
   imageValuesConfigMap,
 } from './flux-objects';
 
@@ -30,7 +29,6 @@ export interface FluxObject {
     suspend?: boolean;
     releaseName?: string;
     targetNamespace?: string;
-    values?: { images?: Record<string, ImageValue | string> };
     driftDetection?: { mode?: string };
   };
   status?: {
@@ -54,7 +52,7 @@ export interface App {
   // the app's own nested kustomizations, e.g. <app>-manifests
   kustomizations: FluxObject[];
   releases: FluxObject[];
-  images?: Record<string, ImageValue | string>;
+  images?: Record<string, ImageValue>;
 }
 
 interface ConfigMap {
@@ -67,10 +65,7 @@ const flux = (kube: Kube) => kube.namespace(FLUX_NAMESPACE);
 const belongs = (name: string) => (object: FluxObject) =>
   object.metadata.annotations?.[APP_ANNOTATION] === name;
 
-function imagesOf(
-  name: string,
-  configMaps: ConfigMap[],
-): Record<string, ImageValue | string> | undefined {
+function imagesOf(name: string, configMaps: ConfigMap[]): Record<string, ImageValue> | undefined {
   const values = configMaps.find((cm) => cm.metadata.name === imageValuesConfigMap(name))?.data?.[
     'values.yaml'
   ];
@@ -141,16 +136,9 @@ export const revision = (app: App) =>
   app.kustomization.metadata.annotations?.[COMMIT_ANNOTATION] ??
   app.kustomization.status?.lastAppliedRevision;
 
-export const workloadRelease = (app: App) =>
-  app.releases.find((release) => release.metadata.name.endsWith('-k8s-workload'));
-
-// What the app's image values ConfigMap asks k8s-workload to run, as tag[@digest]; releases rendered before it inline them.
+// What the app's image values ConfigMap asks k8s-workload to run, as tag[@digest].
 export const desiredTags = (app: App) =>
-  new Map(
-    Object.entries(app.images ?? workloadRelease(app)?.spec.values?.images ?? {}).map(
-      ([image, value]) => [image, imageRef(imageValue(value))],
-    ),
-  );
+  new Map(Object.entries(app.images ?? {}).map(([image, value]) => [image, imageRef(value)]));
 
 export function lastDeployed(app: App): string | undefined {
   return app.releases

@@ -23,7 +23,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: sync
-              image: alpine/k8s:1.36.4
+              image: docker.io/alpine/k8s:1.36.4 # {"$imagepolicy": "flux-system:alpine-k8s"}
               command:
                 - /bin/sh
                 - -euc

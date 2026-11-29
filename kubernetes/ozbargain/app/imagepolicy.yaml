@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-11-29T15:08:27.461Z
+# generated at 2026-11-29T15:10:29.277Z
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/image.toolkit.fluxcd.io/imagepolicy_v1.json
 apiVersion: image.toolkit.fluxcd.io/v1
 kind: ImagePolicy
@@ -9,8 +9,8 @@ metadata:
   annotations:
     event.toolkit.fluxcd.io/app: ozbargain
   labels:
-    image-automation.anurag.sh/push: main
-    image-automation.anurag.sh/app: ozbargain
+    image-automation.ortzi.cloud/push: main
+    image-automation.ortzi.cloud/app: ozbargain
 spec:
   imageRepositoryRef:
     name: ozbargain-ozb-discord-bot
@@ -30,8 +30,8 @@ metadata:
   annotations:
     event.toolkit.fluxcd.io/app: ozbargain
   labels:
-    image-automation.anurag.sh/push: main
-    image-automation.anurag.sh/app: ozbargain
+    image-automation.ortzi.cloud/push: main
+    image-automation.ortzi.cloud/app: ozbargain
 spec:
   imageRepositoryRef:
     name: ozbargain-ozb-finder
@@ -51,8 +51,8 @@ metadata:
   annotations:
     event.toolkit.fluxcd.io/app: ozbargain
   labels:
-    image-automation.anurag.sh/push: main
-    image-automation.anurag.sh/app: ozbargain
+    image-automation.ortzi.cloud/push: main
+    image-automation.ortzi.cloud/app: ozbargain
 spec:
   imageRepositoryRef:
     name: ozbargain-ozb-trigger

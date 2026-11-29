@@ -86,6 +86,7 @@ workloads:
                 labelSelector:
                   matchLabels:
                     app: immich-server
+    updates: {semver: ">=3.3.5"}
 sources:
   - type: manifests
     path: .

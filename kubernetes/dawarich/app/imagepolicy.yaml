@@ -1,0 +1,38 @@
+# generated from app.yaml by `ortzi app render`; edit app.yaml instead
+# generated at 2026-11-29T15:10:29.572Z
+# yaml-language-server: $schema=https://k8s-schemas.anurag.sh/image.toolkit.fluxcd.io/imagepolicy_v1.json
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: dawarich-dawarich
+  namespace: flux-system
+  annotations:
+    event.toolkit.fluxcd.io/app: dawarich
+  labels:
+    image-automation.ortzi.cloud/push: pull-request
+    image-automation.ortzi.cloud/app: dawarich
+spec:
+  imageRepositoryRef:
+    name: dawarich-dawarich
+  policy:
+    semver:
+      range: ">=1.9.1"
+  digestReflectionPolicy: IfNotPresent
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: dawarich-photon-docker
+  namespace: flux-system
+  annotations:
+    event.toolkit.fluxcd.io/app: dawarich
+  labels:
+    image-automation.ortzi.cloud/push: pull-request
+    image-automation.ortzi.cloud/app: dawarich
+spec:
+  imageRepositoryRef:
+    name: dawarich-photon-docker
+  policy:
+    semver:
+      range: ">=2.3.0"
+  digestReflectionPolicy: IfNotPresent

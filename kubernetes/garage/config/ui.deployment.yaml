@@ -24,7 +24,7 @@ spec:
         runAsUser: 1000
       containers:
         - name: garage-ui
-          image: docker.io/noooste/garage-ui:v0.14.0
+          image: docker.io/noooste/garage-ui:v0.14.0 # {"$imagepolicy": "flux-system:garage-ui"}
           command: ["/app/garage-ui", "--config", "/config/garage-ui.yaml"]
           env:
             - name: GARAGE_UI_GARAGE_ADMIN_TOKEN

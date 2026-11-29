@@ -1,0 +1,159 @@
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: garage
+spec:
+  interval: 10m
+  image: docker.io/dxflrs/garage
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: garage
+  labels:
+    image-automation.ortzi.cloud/push: pull-request
+    image-automation.ortzi.cloud/app: external
+spec:
+  imageRepositoryRef:
+    name: garage
+  policy:
+    semver:
+      range: ">=2.5.0"
+  digestReflectionPolicy: IfNotPresent
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: garage-ui
+spec:
+  interval: 10m
+  image: docker.io/noooste/garage-ui
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: garage-ui
+  labels:
+    image-automation.ortzi.cloud/push: pull-request
+    image-automation.ortzi.cloud/app: external
+spec:
+  imageRepositoryRef:
+    name: garage-ui
+  policy:
+    semver:
+      range: ">=0.14.0"
+  digestReflectionPolicy: IfNotPresent
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: busybox
+spec:
+  interval: 10m
+  image: docker.io/library/busybox
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: busybox
+  labels:
+    image-automation.ortzi.cloud/push: pull-request
+    image-automation.ortzi.cloud/app: external
+spec:
+  imageRepositoryRef:
+    name: busybox
+  policy:
+    semver:
+      range: ">=1.37.0"
+  digestReflectionPolicy: IfNotPresent
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: alpine-k8s
+spec:
+  interval: 10m
+  image: docker.io/alpine/k8s
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: alpine-k8s
+  labels:
+    image-automation.ortzi.cloud/push: pull-request
+    image-automation.ortzi.cloud/app: external
+spec:
+  imageRepositoryRef:
+    name: alpine-k8s
+  policy:
+    semver:
+      range: ">=1.36.4"
+  digestReflectionPolicy: IfNotPresent
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: alpine
+spec:
+  interval: 10m
+  image: docker.io/library/alpine
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: alpine
+  labels:
+    image-automation.ortzi.cloud/push: pull-request
+    image-automation.ortzi.cloud/app: external
+spec:
+  imageRepositoryRef:
+    name: alpine
+  policy:
+    semver:
+      range: ">=3.24.3"
+  digestReflectionPolicy: IfNotPresent
+---
+# images in hand-written manifests; each update opens a pull request instead of pushing to main
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageUpdateAutomation
+metadata:
+  name: external-images
+spec:
+  interval: 1h
+  sourceRef:
+    kind: GitRepository
+    name: k8s
+  policySelector:
+    matchLabels:
+      image-automation.ortzi.cloud/push: pull-request
+      image-automation.ortzi.cloud/app: external
+  git:
+    checkout:
+      ref:
+        branch: main
+    commit:
+      author:
+        name: reconciler[bot]
+        email: reconciler@noreply.git.anurag.sh
+      messageTemplate: |
+        update external images
+
+        {{ range $file, $objects := .Changed.FileChanges -}}
+        {{- range $_, $changes := $objects -}}
+        {{- range $change := $changes -}}
+        {{- if not (hasSuffix ":digest" $change.Setter) -}}
+        - {{ index (splitList ":" $change.Setter) 1 }}: {{ $change.OldValue }} -> {{ $change.NewValue }}
+        {{ end -}}
+        {{- end -}}
+        {{- end -}}
+        {{- end -}}
+    push:
+      branch: image-updates/external
+      refspec: refs/heads/image-updates/external:refs/for/main
+      options:
+        topic: image-updates-external
+        title: update external images
+        description: Image updates for hand-written manifests found by flux's ImagePolicies.
+  update:
+    path: ./
+    strategy: Setters

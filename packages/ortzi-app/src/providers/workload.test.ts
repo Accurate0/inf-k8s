@@ -662,7 +662,7 @@ test('released images follow their newest main build through a flux image policy
 
   const values_ = renderImageValues(
     released,
-    'images:\n  registry.anurag.sh/containers/foo: main-1-abc@sha256:abc\n',
+    'images:\n  registry.anurag.sh/containers/foo:\n    tag: main-1-abc\n    digest: sha256:abc\n',
   );
   assert.equal(
     values_,
@@ -799,12 +799,12 @@ test('tracked external images get a semver policy and a pull request automation'
 
   const [internal, policy, side] = docs('imagepolicy.yaml');
   assert.deepEqual(internal.metadata.labels, {
-    'image-automation.anurag.sh/push': 'main',
-    'image-automation.anurag.sh/app': 'foo',
+    'image-automation.ortzi.cloud/push': 'main',
+    'image-automation.ortzi.cloud/app': 'foo',
   });
   assert.deepEqual(policy.metadata.labels, {
-    'image-automation.anurag.sh/push': 'pull-request',
-    'image-automation.anurag.sh/app': 'foo',
+    'image-automation.ortzi.cloud/push': 'pull-request',
+    'image-automation.ortzi.cloud/app': 'foo',
   });
   assert.deepEqual(policy.spec.policy, { semver: { range: '>=1.0.0' } });
   assert.equal('filterTags' in policy.spec, false);
@@ -813,8 +813,8 @@ test('tracked external images get a semver policy and a pull request automation'
   const [automation] = docs('imageupdateautomation.yaml');
   assert.equal(automation.metadata.name, 'foo-images');
   assert.deepEqual(automation.spec.policySelector.matchLabels, {
-    'image-automation.anurag.sh/push': 'pull-request',
-    'image-automation.anurag.sh/app': 'foo',
+    'image-automation.ortzi.cloud/push': 'pull-request',
+    'image-automation.ortzi.cloud/app': 'foo',
   });
   assert.equal(automation.spec.git.push.branch, 'image-updates/foo');
   assert.equal(automation.spec.git.push.refspec, 'refs/heads/image-updates/foo:refs/for/main');
@@ -822,7 +822,7 @@ test('tracked external images get a semver policy and a pull request automation'
   assert.ok(docs('kustomization.yaml')[0].resources.includes('imageupdateautomation.yaml'));
 
   assert.equal(
-    renderImageValues(tracked, `images:\n  ${image}: 1.9.1@sha256:abc\n`),
+    renderImageValues(tracked, `images:\n  ${image}:\n    tag: 1.9.1\n    digest: sha256:abc\n`),
     [
       'images:',
       '  ghcr.io/x/foo:',

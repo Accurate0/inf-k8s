@@ -15,7 +15,7 @@ extraVolumes:
 
 extraContainers:
   - name: anubis
-    image: ghcr.io/techarohq/anubis:v1.25.0@sha256:5cf4c0d6c7ea01a356c6685a779971bdd28d6a5a4a6719201f73a9c4ae108db0
+    image: ghcr.io/techarohq/anubis:v1.25.0@sha256:5cf4c0d6c7ea01a356c6685a779971bdd28d6a5a4a6719201f73a9c4ae108db0 # {"$imagepolicy": "flux-system:forgejo-anubis"}
     imagePullPolicy: IfNotPresent
     ports:
       - name: anubis-http
@@ -84,8 +84,7 @@ extraInitVolumeMounts:
 
 image:
   rootless: true
-  tag: 17.0.2
-  digest: sha256:39362ab93a94c0c9b8b330d2a877ddbb3f02fa8c0cba1b8d686d437b39f36a04
+  fullOverride: code.forgejo.org/forgejo/forgejo:17.0.2-rootless@sha256:39362ab93a94c0c9b8b330d2a877ddbb3f02fa8c0cba1b8d686d437b39f36a04 # {"$imagepolicy": "flux-system:forgejo-forgejo"}
 
 replicaCount: 1
 affinity:

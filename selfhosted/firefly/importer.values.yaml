@@ -1,6 +1,6 @@
 fullnameOverride: firefly-importer
 image:
-  tag: version-2.2.3
+  tag: version-2.2.3 # {"$imagepolicy": "flux-system:firefly-data-importer:tag"}
 replicaCount: 1
 podAnnotations:
   reloader.stakater.com/auto: "true"

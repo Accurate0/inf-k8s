@@ -1,0 +1,44 @@
+# generated from app.yaml by `ortzi app render`; edit app.yaml instead
+# generated at 2026-11-29T15:10:29.606Z
+# yaml-language-server: $schema=https://k8s-schemas.anurag.sh/image.toolkit.fluxcd.io/imagepolicy_v1.json
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: firefly-core
+  namespace: flux-system
+  annotations:
+    event.toolkit.fluxcd.io/app: firefly
+  labels:
+    image-automation.ortzi.cloud/push: pull-request
+    image-automation.ortzi.cloud/app: firefly
+spec:
+  imageRepositoryRef:
+    name: firefly-core
+  filterTags:
+    pattern: ^version-(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$
+    extract: $version
+  policy:
+    semver:
+      range: ">=6.5.9"
+  digestReflectionPolicy: IfNotPresent
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: firefly-data-importer
+  namespace: flux-system
+  annotations:
+    event.toolkit.fluxcd.io/app: firefly
+  labels:
+    image-automation.ortzi.cloud/push: pull-request
+    image-automation.ortzi.cloud/app: firefly
+spec:
+  imageRepositoryRef:
+    name: firefly-data-importer
+  filterTags:
+    pattern: ^version-(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$
+    extract: $version
+  policy:
+    semver:
+      range: ">=2.2.3"
+  digestReflectionPolicy: IfNotPresent

@@ -86,11 +86,13 @@ workloads:
             command: [sh, -c, pgrep -f sidekiq]
           liveness: {delay: 60, every: 60}
         inherit: [env, mounts]
+        updates: {semver: ">=1.9.1"}
     runAsNonRoot: false
     service: {name: dawarich}
     overrides:
       strategy:
         type: Recreate
+    updates: {semver: ">=1.9.1"}
   - name: photon
     image: rtuszik/photon-docker
     replicas: 1
@@ -120,6 +122,7 @@ workloads:
                     operator: In
                     values:
                       - k8s-optiplex-4
+    updates: {semver: ">=2.3.0"}
 artifact:
   repo: oci://registry.anurag.sh/manifests/dawarich
   tag: main

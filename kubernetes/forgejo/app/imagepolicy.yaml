@@ -1,0 +1,41 @@
+# generated from app.yaml by `ortzi app render`; edit app.yaml instead
+# generated at 2026-11-29T15:10:29.655Z
+# yaml-language-server: $schema=https://k8s-schemas.anurag.sh/image.toolkit.fluxcd.io/imagepolicy_v1.json
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: forgejo-forgejo
+  namespace: flux-system
+  annotations:
+    event.toolkit.fluxcd.io/app: forgejo
+  labels:
+    image-automation.ortzi.cloud/push: pull-request
+    image-automation.ortzi.cloud/app: forgejo
+spec:
+  imageRepositoryRef:
+    name: forgejo-forgejo
+  filterTags:
+    pattern: ^(?P<version>[0-9]+\.[0-9]+\.[0-9]+)-rootless$
+    extract: $version
+  policy:
+    semver:
+      range: ">=17.0.2"
+  digestReflectionPolicy: IfNotPresent
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: forgejo-anubis
+  namespace: flux-system
+  annotations:
+    event.toolkit.fluxcd.io/app: forgejo
+  labels:
+    image-automation.ortzi.cloud/push: pull-request
+    image-automation.ortzi.cloud/app: forgejo
+spec:
+  imageRepositoryRef:
+    name: forgejo-anubis
+  policy:
+    semver:
+      range: ">=1.25.0"
+  digestReflectionPolicy: IfNotPresent

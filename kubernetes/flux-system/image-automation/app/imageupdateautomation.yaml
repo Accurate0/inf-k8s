@@ -13,7 +13,7 @@ spec:
   # internal release policies only; external images go through each app's pull request automation
   policySelector:
     matchLabels:
-      image-automation.anurag.sh/push: main
+      image-automation.ortzi.cloud/push: main
   git:
     checkout:
       ref:

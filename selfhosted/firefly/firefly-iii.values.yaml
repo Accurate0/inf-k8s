@@ -1,6 +1,6 @@
 fullnameOverride: firefly
 image:
-  tag: version-6.5.9
+  tag: version-6.5.9 # {"$imagepolicy": "flux-system:firefly-core:tag"}
 replicaCount: 1
 deploymentStrategyType: Recreate
 podAnnotations:

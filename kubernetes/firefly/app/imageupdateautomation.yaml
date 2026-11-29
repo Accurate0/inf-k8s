@@ -1,0 +1,49 @@
+# generated from app.yaml by `ortzi app render`; edit app.yaml instead
+# generated at 2026-11-29T15:10:29.606Z
+# yaml-language-server: $schema=https://k8s-schemas.anurag.sh/image.toolkit.fluxcd.io/imageupdateautomation_v1.json
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageUpdateAutomation
+metadata:
+  name: firefly-images
+  namespace: flux-system
+  annotations:
+    event.toolkit.fluxcd.io/app: firefly
+spec:
+  interval: 1h
+  sourceRef:
+    kind: GitRepository
+    name: k8s
+  policySelector:
+    matchLabels:
+      image-automation.ortzi.cloud/push: pull-request
+      image-automation.ortzi.cloud/app: firefly
+  git:
+    checkout:
+      ref:
+        branch: main
+    commit:
+      author:
+        name: reconciler[bot]
+        email: reconciler@noreply.git.anurag.sh
+      messageTemplate: |
+        update firefly images
+
+        {{ range $file, $objects := .Changed.FileChanges -}}
+        {{- range $_, $changes := $objects -}}
+        {{- range $change := $changes -}}
+        {{- if not (hasSuffix ":digest" $change.Setter) -}}
+        - {{ index (splitList ":" $change.Setter) 1 }}: {{ $change.OldValue }} -> {{ $change.NewValue }}
+        {{ end -}}
+        {{- end -}}
+        {{- end -}}
+        {{- end -}}
+    push:
+      branch: image-updates/firefly
+      refspec: refs/heads/image-updates/firefly:refs/for/main
+      options:
+        topic: image-updates-firefly
+        title: update firefly images
+        description: Image updates for firefly found by flux's ImagePolicies.
+  update:
+    path: ./
+    strategy: Setters

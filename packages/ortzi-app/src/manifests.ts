@@ -4,7 +4,7 @@ import {
   IMAGE_VALUES,
   type ImageValue,
   imageSetter,
-  imageValue,
+  releaseValue,
   imageValuesPath as clusterImageValuesPath,
 } from './flux-objects.ts';
 import {
@@ -26,17 +26,13 @@ export const legacyImageValuesPath = (app: App, target: Target) =>
 
 // Released and tracked images carry the setters flux's ImageUpdateAutomations rewrite.
 export function renderImageValues(app: App, current: string | undefined): string {
-  const existing: Record<string, ImageValue | string> =
-    (current ? parse(current) : {})?.images ?? {};
-  const images: Record<string, ImageValue> = Object.fromEntries(
-    Object.entries(existing).map(([image, value]) => [image, imageValue(value)]),
-  );
+  const images: Record<string, ImageValue> = { ...(current ? parse(current) : {})?.images };
   for (const image of workloadImages(app)) {
     images[image] ??= { tag: 'latest' };
   }
 
   for (const [image, release] of Object.entries(pinnedImages(app))) {
-    images[image] = imageValue(release);
+    images[image] = releaseValue(release);
   }
 
   const released = [...releaseImages(app), ...Object.keys(trackedImages(app))];

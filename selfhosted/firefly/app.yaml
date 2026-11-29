@@ -58,11 +58,21 @@ sources:
     repo: https://firefly-iii.github.io/kubernetes/
     version: 1.10.2
     values: firefly-iii.values.yaml
+    images:
+      - image: fireflyiii/core
+        updates:
+          semver: ">=6.5.9"
+          tags: {pattern: '^version-(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$', extract: $version}
   - type: helm
     chart: importer
     repo: https://firefly-iii.github.io/kubernetes/
     version: 1.6.1
     values: importer.values.yaml
+    images:
+      - image: fireflyiii/data-importer
+        updates:
+          semver: ">=2.2.3"
+          tags: {pattern: '^version-(?P<version>[0-9]+\.[0-9]+\.[0-9]+)$', extract: $version}
     releaseName: firefly-importer
 artifact:
   repo: oci://registry.anurag.sh/manifests/firefly
