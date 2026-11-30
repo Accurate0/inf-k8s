@@ -5,16 +5,6 @@ terraform {
       version = "~> 0.13"
     }
 
-    azurerm = {
-      source  = "hashicorp/azurerm"
-      version = ">= 4"
-    }
-
-    azuread = {
-      source  = "hashicorp/azuread"
-      version = ">= 3"
-    }
-
     tls = {
       source  = "hashicorp/tls"
       version = ">= 4"
@@ -89,10 +79,6 @@ provider "binarylane" {}
 provider "google" {
   project = "home-gateway-22"
 }
-provider "azurerm" {
-  features {}
-}
-provider "azuread" {}
 provider "onepassword" {}
 
 data "onepassword_vault" "cluster" {
