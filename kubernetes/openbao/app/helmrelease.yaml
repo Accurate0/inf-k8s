@@ -203,18 +203,18 @@ spec:
         - envName: BAO_PG_CONNECTION_URL
           secretName: openbao-db-credentials
           secretKey: DATABASE_URL
-      extraArgs: "-config=/openbao/userconfig/azure-unseal/seal.hcl"
+      extraArgs: "-config=/openbao/userconfig/seal/seal.hcl"
       volumes:
         - name: plugins
           emptyDir: {}
-        - name: azure-unseal
+        - name: seal
           secret:
-            secretName: openbao-azure-unseal
+            secretName: openbao-seal
       volumeMounts:
         - name: plugins
           mountPath: "/openbao/plugins"
-        - name: azure-unseal
-          mountPath: "/openbao/userconfig/azure-unseal"
+        - name: seal
+          mountPath: "/openbao/userconfig/seal"
           readOnly: true
       topologySpreadConstraints:
         - topologyKey: inf-k8s.net/location
