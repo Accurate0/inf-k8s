@@ -16,11 +16,13 @@ apply:
 init:
     cd {{terraform_dir}} && tofu init
 
-# Write the ESO Azure service principal creds from terraform outputs into the cluster
-seed-eso-creds:
-    kubectl -n external-secrets create secret generic k8s-shared-vault-creds \
-        --from-literal=clientId="$(cd {{terraform_dir}} && tofu output -raw eso_shared_vault_client_id)" \
-        --from-literal=clientSecret="$(cd {{terraform_dir}} && tofu output -raw eso_shared_vault_client_secret)" \
+# Write the 1Password Connect credentials and ESO access token into the cluster, e.g. op://Private/k8s-connect/credentials op://Private/k8s-connect/token
+seed-onepassword-connect credentials_ref token_ref:
+    kubectl -n external-secrets create secret generic op-credentials \
+        --from-literal=1password-credentials.json="$(op read '{{credentials_ref}}' | base64 | tr -d '\n')" \
+        --dry-run=client -o yaml | kubectl apply -f -
+    kubectl -n external-secrets create secret generic onepassword-connect-token \
+        --from-literal=token="$(op read '{{token_ref}}')" \
         --dry-run=client -o yaml | kubectl apply -f -
 
 # Print the Kanidm client secret for OpenBao OIDC (TF_VAR_OPENBAO_OIDC_CLIENT_SECRET)

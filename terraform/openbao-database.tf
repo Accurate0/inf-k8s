@@ -12,6 +12,14 @@ resource "azurerm_key_vault_secret" "openbao-db-admin" {
   key_vault_id = azurerm_key_vault.k8s-shared-vault.id
 }
 
+resource "onepassword_item" "openbao-db-admin" {
+  vault    = data.onepassword_vault.cluster.uuid
+  title    = "openbao-db-admin"
+  category = "login"
+  username = "openbao_db_admin"
+  password = random_password.openbao-db-admin.result
+}
+
 resource "vault_database_secrets_mount" "database" {
   path = "database"
 
@@ -37,6 +45,14 @@ resource "azurerm_key_vault_secret" "openbao-database" {
     password = random_password.openbao-database.result
   })
   key_vault_id = azurerm_key_vault.k8s-shared-vault.id
+}
+
+resource "onepassword_item" "openbao-database" {
+  vault    = data.onepassword_vault.cluster.uuid
+  title    = "openbao-database"
+  category = "login"
+  username = "openbao"
+  password = random_password.openbao-database.result
 }
 
 moved {

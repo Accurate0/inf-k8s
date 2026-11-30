@@ -69,6 +69,11 @@ terraform {
       source  = "svalabs/forgejo"
       version = "1.7.0"
     }
+
+    onepassword = {
+      source  = "1Password/onepassword"
+      version = "3.4.1"
+    }
   }
 
   backend "s3" {
@@ -88,6 +93,11 @@ provider "azurerm" {
   features {}
 }
 provider "azuread" {}
+provider "onepassword" {}
+
+data "onepassword_vault" "cluster" {
+  name = "Cluster"
+}
 
 variable "tf_github_token" {
   type      = string

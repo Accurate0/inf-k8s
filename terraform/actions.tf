@@ -24,19 +24,19 @@ locals {
   ])
 }
 
-module "forgejo-ci-image-updater-appkey" {
-  source      = "./modules/keyvault-value-output"
-  secret_name = "forgejo-ci-image-updater"
+data "onepassword_item" "forgejo-ci-image-updater" {
+  vault = data.onepassword_vault.cluster.uuid
+  title = "forgejo-ci-image-updater"
 }
 
-module "forgejo-renovate-token" {
-  source      = "./modules/keyvault-value-output"
-  secret_name = "forgejo-renovate-token"
+data "onepassword_item" "forgejo-renovate-token" {
+  vault = data.onepassword_vault.cluster.uuid
+  title = "forgejo-renovate-token"
 }
 
-module "janitor-bot-github-webhook-secret" {
-  source      = "./modules/keyvault-value-output"
-  secret_name = "janitor-bot-github-webhook-secret"
+data "onepassword_item" "janitor-bot-github-webhook-secret" {
+  vault = data.onepassword_vault.cluster.uuid
+  title = "janitor-bot-github-webhook-secret"
 }
 
 resource "github_repository_webhook" "janitor-bot" {
@@ -49,7 +49,7 @@ resource "github_repository_webhook" "janitor-bot" {
     url          = "https://janitor-bot.anurag.sh/github/webhook"
     content_type = "json"
     insecure_ssl = false
-    secret       = module.janitor-bot-github-webhook-secret.secret_value
+    secret       = data.onepassword_item.janitor-bot-github-webhook-secret.password
   }
 }
 
@@ -57,11 +57,11 @@ resource "github_actions_secret" "ci-image-updater" {
   for_each    = local.repos
   repository  = each.value
   secret_name = "FORGEJO_CI_IMAGE_UPDATER"
-  value       = module.forgejo-ci-image-updater-appkey.secret_value
+  value       = data.onepassword_item.forgejo-ci-image-updater.password
 }
 
 resource "github_actions_secret" "forgejo-renovate-token" {
   repository  = "inf-k8s"
   secret_name = "FORGEJO_RENOVATE_TOKEN"
-  value       = module.forgejo-renovate-token.secret_value
+  value       = data.onepassword_item.forgejo-renovate-token.password
 }

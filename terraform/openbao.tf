@@ -29,3 +29,11 @@ resource "azurerm_key_vault_secret" "openbao-azure-client-secret" {
   value        = azuread_application_password.openbao-unseal.value
   key_vault_id = azurerm_key_vault.k8s-shared-vault.id
 }
+
+resource "onepassword_item" "openbao-azure-unseal" {
+  vault    = data.onepassword_vault.cluster.uuid
+  title    = "openbao-azure-unseal"
+  category = "login"
+  username = azuread_application.openbao-unseal.client_id
+  password = azuread_application_password.openbao-unseal.value
+}
