@@ -16,9 +16,9 @@
           "type": "string",
           "description": "OpenBao API URL. Defaults to the in-cluster active service."
         },
-        "azureStore": {
+        "onepasswordStore": {
           "type": "string",
-          "description": "ClusterSecretStore used by the azurekv provider. Defaults to k8s-shared-vault."
+          "description": "ClusterSecretStore used by the onepassword provider. Defaults to onepassword."
         },
         "labels": { "$ref": "#/definitions/labels" },
         "annotations": { "$ref": "#/definitions/annotations" }
@@ -215,12 +215,12 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Names the SecretStore, which is created as <provider>-<name>. For openbao the remote key defaults to <namespace> when name equals the namespace, otherwise <namespace>/<name>; for azurekv it defaults to <name>."
+            "description": "Names the SecretStore, which is created as <provider>-<name>. For openbao the remote key defaults to <namespace> when name equals the namespace, otherwise <namespace>/<name>; for onepassword it is the 1Password item title and defaults to <name>."
           },
           "provider": { "$ref": "#/definitions/provider" },
           "key": {
             "type": "string",
-            "description": "Remote key to extract for the openbao and azurekv providers, overriding the default derived from name."
+            "description": "Remote key to extract for the openbao and onepassword providers, overriding the default derived from name."
           },
           "managedSecrets": {
             "type": "array",
@@ -239,8 +239,8 @@
   "definitions": {
     "provider": {
       "type": "string",
-      "enum": ["openbao", "azurekv"],
-      "description": "Secret backend. openbao reads kv/<key> via kubernetes auth; azurekv extracts a JSON-object secret from the Azure ClusterSecretStore. Defaults to openbao."
+      "enum": ["openbao", "onepassword"],
+      "description": "Secret backend. openbao reads kv/<key> via kubernetes auth; onepassword extracts every field of a 1Password item, keyed by field label, from the onepassword ClusterSecretStore. Defaults to openbao."
     },
     "namespace": {
       "type": "string",
