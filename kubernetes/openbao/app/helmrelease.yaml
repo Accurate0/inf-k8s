@@ -246,11 +246,4 @@ spec:
           plugin_directory     = "/openbao/plugins"
           plugin_auto_download = true
 
-          plugin "kms" "azurekeyvault" {
-            image       = "ghcr.io/openbao/openbao-plugin-kms-azure"
-            version     = "v0.1.0"
-            binary_name = "openbao-plugin-kms-azure"
-            sha256sum   = "e46a6d13ab427b594c89e58b002db6bbb6d61557f5de8a599557c76827deef0d"
-          }
-
           service_registration "kubernetes" {}
