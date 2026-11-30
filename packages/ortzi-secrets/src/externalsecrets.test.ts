@@ -21,7 +21,7 @@ const all: ExternalSecret[] = [
   {
     metadata: { name: 'azure', namespace: 'app' },
     spec: {
-      secretStoreRef: { name: 'k8s-shared-vault', kind: 'ClusterSecretStore' },
+      secretStoreRef: { name: 'onepassword', kind: 'ClusterSecretStore' },
       dataFrom: [{ extract: { key: 'app' } }],
     },
   },

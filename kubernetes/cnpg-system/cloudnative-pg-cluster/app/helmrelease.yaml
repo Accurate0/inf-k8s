@@ -32,7 +32,7 @@ spec:
   values:
     defaults:
       namespace: cnpg-system
-      provider: azurekv
+      provider: onepassword
       resyncInterval: 900
     secrets:
       - name: cnpg-cluster-backup
