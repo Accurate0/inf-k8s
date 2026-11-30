@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=https://k8s-schemas.anurag.sh/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: onepassword-connect
+  namespace: flux-system
+  annotations:
+    event.toolkit.fluxcd.io/app: onepassword-connect
+spec:
+  interval: 1h
+  releaseName: onepassword-connect
+  targetNamespace: external-secrets
+  storageNamespace: external-secrets
+  chartRef:
+    kind: OCIRepository
+    name: onepassword-connect
+    namespace: flux-system
+  maxHistory: 3
+  install:
+    strategy:
+      name: RetryOnFailure
+  upgrade:
+    cleanupOnFail: true
+    strategy:
+      name: RemediateOnFailure
+    remediation:
+      retries: 2
+  rollback:
+    cleanupOnFail: true
+  driftDetection:
+    mode: enabled
+  values:
+    connect:
+      create: true
+      replicas: 1
+      credentialsName: op-credentials
+      credentialsKey: 1password-credentials.json
+      api:
+        httpPort: 8080
+        imageRepository: ghcr.io/1password/connect-api
+        serviceMonitor:
+          enabled: true
+      sync:
+        imageRepository: ghcr.io/1password/connect-sync
+    operator:
+      create: false
