@@ -19,7 +19,7 @@ init:
 # Write the 1Password Connect credentials and ESO access token into the cluster, e.g. op://Private/k8s-connect/credentials op://Private/k8s-connect/token
 seed-onepassword-connect credentials_ref token_ref:
     kubectl -n external-secrets create secret generic op-credentials \
-        --from-literal=1password-credentials.json="$(op read '{{credentials_ref}}' | base64 | tr -d '\n')" \
+        --from-literal=1password-credentials.json="$(op read '{{credentials_ref}}')" \
         --dry-run=client -o yaml | kubectl apply -f -
     kubectl -n external-secrets create secret generic onepassword-connect-token \
         --from-literal=token="$(op read '{{token_ref}}')" \
