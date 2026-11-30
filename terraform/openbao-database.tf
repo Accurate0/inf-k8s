@@ -3,15 +3,6 @@ resource "random_password" "openbao-db-admin" {
   special = false
 }
 
-resource "azurerm_key_vault_secret" "openbao-db-admin" {
-  name = "openbao-db-admin"
-  value = jsonencode({
-    username = "openbao_db_admin"
-    password = random_password.openbao-db-admin.result
-  })
-  key_vault_id = azurerm_key_vault.k8s-shared-vault.id
-}
-
 resource "onepassword_item" "openbao-db-admin" {
   vault    = data.onepassword_vault.cluster.uuid
   title    = "openbao-db-admin"
@@ -36,15 +27,6 @@ resource "vault_database_secrets_mount" "database" {
 resource "random_password" "openbao-database" {
   length  = 48
   special = false
-}
-
-resource "azurerm_key_vault_secret" "openbao-database" {
-  name = "openbao-database"
-  value = jsonencode({
-    username = "openbao"
-    password = random_password.openbao-database.result
-  })
-  key_vault_id = azurerm_key_vault.k8s-shared-vault.id
 }
 
 resource "onepassword_item" "openbao-database" {
