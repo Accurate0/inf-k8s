@@ -120,6 +120,12 @@
       ]
     }
   ],
+  "cargo": {
+    "lockFileMaintenance": {
+      "enabled": true,
+      "schedule": ["* 0-5 * * 1"]
+    }
+  },
   "packageRules": [
     {
       "matchManagers": ["github-actions"],

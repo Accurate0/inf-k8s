@@ -20,6 +20,12 @@
       "groupName": "prost",
       "commitMessageTopic": "prost",
       "automerge": false
+    },
+    {
+      "matchDatasources": ["crate"],
+      "matchPackageNames": ["clap", "clap_complete"],
+      "groupName": "clap",
+      "commitMessageTopic": "clap"
     }
   ],
   "extends": [
