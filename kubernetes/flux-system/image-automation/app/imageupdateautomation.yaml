@@ -22,7 +22,7 @@ spec:
       author:
         name: reconciler[bot]
         email: reconciler@noreply.git.anurag.sh
-      # deploy <app>, or deploy N apps; the body tables each image's short sha change
+      # deploy <app>, or deploy N apps; the body tables each image's short sha change (digest setters follow their tag)
       messageTemplate: |
         {{- $apps := len .Changed.FileChanges -}}
         deploy {{ if eq $apps 1 }}{{ range $file, $_ := .Changed.FileChanges }}{{ $file | dir | dir | base }}{{ end }}{{ else }}{{ $apps }} apps{{ end }}
@@ -33,11 +33,13 @@ spec:
         {{- $app := $file | dir | dir | base -}}
         {{- range $_, $changes := $objects -}}
         {{- range $change := $changes -}}
+        {{- if not (hasSuffix ":digest" $change.Setter) -}}
         {{- $image := index (splitList ":" $change.Setter) 1 | trimPrefix (printf "%s-" $app) -}}
         {{- $from := splitList "@" $change.OldValue | first | splitList "-" | last | trunc 8 -}}
         {{- $to := splitList "-" $change.NewValue | last | trunc 8 -}}
         | {{ printf "%-16s" $app }} | {{ printf "%-24s" $image }} | {{ printf "%-8s" $from }} | {{ printf "%-8s" $to }} |
         {{ end -}}
+        {{- end -}}
         {{- end -}}
         {{- end -}}
     push:
