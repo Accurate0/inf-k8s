@@ -1,4 +1,4 @@
 images:
   registry.anurag.sh/containers/bridge:
-    tag: v1.0.17-bf036bf # {"$imagepolicy": "flux-system:bridge-bridge:tag"}
-    digest: sha256:2d9e27ea061b4ff1170015323ae4d20c25968c1fda9c0d6fc02691d01ff9cb03 # {"$imagepolicy": "flux-system:bridge-bridge:digest"}
+    tag: v1.0.18-e0e388d # {"$imagepolicy": "flux-system:bridge-bridge:tag"}
+    digest: sha256:5f12986d5f922d5d56dba381ca6d7adddbaaf2d398bb0848729db8c965aa5085 # {"$imagepolicy": "flux-system:bridge-bridge:digest"}
