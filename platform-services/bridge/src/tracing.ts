@@ -80,11 +80,14 @@ interface Call {
   start: number;
   end: number;
   failed: boolean;
+  cached?: boolean;
 }
 
 export interface Connection {
   name: string;
   calls: number;
+  // reads answered from bridge's own memory, without a request
+  cached: number;
   startMs: number;
   durationMs: number;
   errors: number;
@@ -94,21 +97,27 @@ const calls = new AsyncLocalStorage<{ origin: number; calls: Call[] }>();
 
 const ms = (value: number) => Math.round(value * 10) / 10;
 
+// timing spans the real requests; a connection only read from memory starts at its first hit
 export function connections(list: Call[]): Connection[] {
-  const groups = new Map<string, { start: number; end: number; calls: number; errors: number }>();
+  const groups = new Map<
+    string,
+    { start?: number; end?: number; first: number; calls: number; cached: number; errors: number }
+  >();
   for (const call of [...list].sort((a, b) => a.start - b.start)) {
-    const group = groups.get(call.connection);
-    if (!group) {
-      groups.set(call.connection, {
-        start: call.start,
-        end: call.end,
-        calls: 1,
-        errors: Number(call.failed),
-      });
+    const group = groups.get(call.connection) ?? {
+      first: call.start,
+      calls: 0,
+      cached: 0,
+      errors: 0,
+    };
+    groups.set(call.connection, group);
+    if (call.cached) {
+      group.cached += 1;
       continue;
     }
 
-    group.end = Math.max(group.end, call.end);
+    group.start = Math.min(group.start ?? call.start, call.start);
+    group.end = Math.max(group.end ?? call.end, call.end);
     group.calls += 1;
     group.errors += Number(call.failed);
   }
@@ -116,8 +125,9 @@ export function connections(list: Call[]): Connection[] {
   return [...groups].map(([name, group]) => ({
     name,
     calls: group.calls,
-    startMs: ms(group.start),
-    durationMs: ms(group.end - group.start),
+    cached: group.cached,
+    startMs: ms(group.start ?? group.first),
+    durationMs: ms(group.start === undefined ? 0 : group.end! - group.start),
     errors: group.errors,
   }));
 }
@@ -138,6 +148,14 @@ function record(connection: string, started: number, failed: boolean) {
     end: performance.now() - store.origin,
     failed,
   });
+}
+
+export function recordCached(connection: string) {
+  const store = calls.getStore();
+  if (store) {
+    const at = performance.now() - store.origin;
+    store.calls.push({ connection, start: at, end: at, failed: false, cached: true });
+  }
 }
 
 const REDACTED = '{redacted}';

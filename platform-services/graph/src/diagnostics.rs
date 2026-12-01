@@ -89,6 +89,9 @@ struct SubgraphTiming {
 struct Connection {
     name: String,
     calls: usize,
+    // reads the subgraph answered from its own memory; older subgraphs don't send it
+    #[serde(default)]
+    cached: usize,
     start_ms: f64,
     duration_ms: f64,
     errors: usize,
@@ -363,6 +366,7 @@ mod tests {
         let connection = Value::Object(vec![
             ("name", Value::String("forgejo".into())),
             ("calls", Value::U64(7)),
+            ("cached", Value::U64(3)),
             ("startMs", Value::F64(2.6)),
             ("durationMs", Value::F64(690.1)),
             ("errors", Value::U64(0)),
@@ -378,6 +382,7 @@ mod tests {
             vec![Connection {
                 name: "forgejo".into(),
                 calls: 7,
+                cached: 3,
                 start_ms: 2.6,
                 duration_ms: 690.1,
                 errors: 0,

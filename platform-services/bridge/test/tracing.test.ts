@@ -23,10 +23,13 @@ test('calls group per connection by count, span and failures, in start order', (
       { connection: 'forgejo', start: 5, end: 40.04, failed: false },
       { connection: 'kubernetes', start: 2, end: 3, failed: false },
       { connection: 'forgejo', start: 10, end: 20, failed: true },
+      { connection: 'forgejo', start: 1, end: 1, failed: false, cached: true },
+      { connection: 'prometheus', start: 7, end: 7, failed: false, cached: true },
     ]),
     [
-      { name: 'kubernetes', calls: 1, startMs: 2, durationMs: 1, errors: 0 },
-      { name: 'forgejo', calls: 2, startMs: 5, durationMs: 35, errors: 1 },
+      { name: 'forgejo', calls: 2, cached: 1, startMs: 5, durationMs: 35, errors: 1 },
+      { name: 'kubernetes', calls: 1, cached: 0, startMs: 2, durationMs: 1, errors: 0 },
+      { name: 'prometheus', calls: 0, cached: 1, startMs: 7, durationMs: 0, errors: 0 },
     ],
   );
 });

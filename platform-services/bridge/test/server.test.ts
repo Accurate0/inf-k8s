@@ -454,7 +454,7 @@ test('registry images show the workloads and apps running them', async () => {
   }
 });
 
-test('responses report the rest calls made per connection', async () => {
+test('responses report the rest calls made, and the reads served from memory, per connection', async () => {
   const s = await stack();
   try {
     const { body } = await s.post(
@@ -472,7 +472,13 @@ test('responses report the rest calls made per connection', async () => {
     assert.ok(found.every((c: any) => c.startMs >= 0 && c.durationMs >= 0));
 
     const cached = await s.post(ALL, '{ fluxApp(name: "graph") { name } }');
-    assert.equal(cached.body.extensions, undefined);
+    const memory = cached.body.extensions.diagnostics.connections;
+    assert.deepEqual(
+      memory.map(({ name, calls, errors }: any) => ({ name, calls, errors })),
+      [{ name: 'kubernetes', calls: 0, errors: 0 }],
+    );
+    assert.ok(memory[0].cached > 0);
+    assert.equal(memory[0].durationMs, 0);
   } finally {
     await s.close();
   }

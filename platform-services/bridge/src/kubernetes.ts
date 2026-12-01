@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { type TracedFetch, tracedFetch } from './tracing.ts';
+import { recordCached, type TracedFetch, tracedFetch } from './tracing.ts';
 
 const SERVICE_ACCOUNT = '/var/run/secrets/kubernetes.io/serviceaccount/token';
 const TIMEOUT_MS = 8_000;
@@ -93,11 +93,13 @@ export class Kubernetes {
     const informer = this.#informers.get(path);
     if (informer) {
       await informer.synced;
+      recordCached('kubernetes');
       return [...informer.items.values()] as T[];
     }
 
     const cached = this.#cache.get(path);
     if (cached && Date.now() - cached.at < this.#ttl) {
+      recordCached('kubernetes');
       return cached.items as Promise<T[]>;
     }
 

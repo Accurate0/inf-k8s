@@ -1,4 +1,4 @@
-import { type TracedFetch, tracedFetch } from './tracing.ts';
+import { recordCached, type TracedFetch, tracedFetch } from './tracing.ts';
 
 export interface ForgejoRunJson {
   id: number;
@@ -87,6 +87,7 @@ export class Forgejo {
   #cached<T>(path: string, load: () => Promise<T>, ttl = TTL_MS): Promise<T> {
     const cached = this.#cache.get(path);
     if (cached && Date.now() - cached.at < cached.ttl) {
+      recordCached('forgejo');
       return cached.value as Promise<T>;
     }
 
