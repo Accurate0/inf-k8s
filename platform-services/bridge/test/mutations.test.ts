@@ -42,6 +42,28 @@ test('suspend and resume patch every kustomization and helm release of the app',
   }
 });
 
+test('updating images rescans the app and runs the automation that commits its tags', async () => {
+  const s = await stack();
+  try {
+    const { body } = await s.post(BOTH, 'mutation { fluxUpdateImages(name: "graph") { name } }');
+    assert.equal(body.errors, undefined, JSON.stringify(body.errors));
+
+    const patches = s.kube.requests.filter((r) => r.method === 'PATCH');
+    assert.deepEqual(
+      patches.map((r) => r.path.split('/').slice(-2).join('/')),
+      ['imagerepositories/graph-graph-router', 'imageupdateautomations/k8s'],
+    );
+    for (const patch of patches) {
+      assert.match(
+        (patch.body as any).metadata.annotations['reconcile.fluxcd.io/requestedAt'],
+        /^\d{4}-\d{2}-\d{2}T/,
+      );
+    }
+  } finally {
+    await s.close();
+  }
+});
+
 test('flux-system is refused and unknown apps are null', async () => {
   const s = await stack();
   try {
@@ -113,6 +135,7 @@ test('mutations need write scopes', async () => {
   try {
     for (const mutation of [
       'fluxReconcile(name: "graph") { name }',
+      'fluxUpdateImages(name: "graph") { name }',
       'kubernetesRestart(namespace: "graph", kind: "Deployment", name: "router") { name }',
       'forgejoCancel(id: "forgejo:run:anurag/k8s:3703") { number }',
     ]) {

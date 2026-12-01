@@ -509,6 +509,34 @@ export function resolvers(sources: Sources): Resolvers {
     return assemble(name, await cluster());
   };
 
+  // the k8s automation pushes main-labelled policies to main; each app's own opens a pull request
+  const automationsFor = (target: App) =>
+    new Set(
+      target.images.flatMap(({ policy }) =>
+        policy
+          ? [
+              policy.metadata.labels?.['image-automation.ortzi.cloud/push'] === 'pull-request'
+                ? `${target.name}-images`
+                : 'k8s',
+            ]
+          : [],
+      ),
+    );
+
+  const updateImages = async (target: App) => {
+    const stamp = {
+      metadata: { annotations: { 'reconcile.fluxcd.io/requestedAt': new Date().toISOString() } },
+    };
+    for (const { scan } of target.images) {
+      if (scan) {
+        await kubernetes.patch(paths.imageRepository(scan.metadata.name), stamp);
+      }
+    }
+    for (const name of automationsFor(target)) {
+      await kubernetes.patch(paths.imageUpdateAutomation(name), stamp);
+    }
+  };
+
   const requestReconcile = (target: App) =>
     kubernetes.patch(paths.fluxObject('kustomizations', target.name), {
       metadata: { annotations: { 'reconcile.fluxcd.io/requestedAt': new Date().toISOString() } },
@@ -654,6 +682,15 @@ export function resolvers(sources: Sources): Resolvers {
           return null;
         }
         await requestReconcile(found);
+        return findApp(args.name);
+      },
+      fluxUpdateImages: async (_, args: { name: string }, context: Context) => {
+        audit(context, 'fluxUpdateImages', args);
+        const found = await changeable(args.name);
+        if (!found) {
+          return null;
+        }
+        await updateImages(found);
         return findApp(args.name);
       },
       fluxSuspend: async (_, args: { name: string }, context: Context) => {

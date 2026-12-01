@@ -46,6 +46,12 @@ type Mutation {
 		@requiresScopes(scopes: [["flux:app:write"]])
 		@cost(weight: 10)
 	"""
+	Rescans the app's image repositories and runs the image automations that commit its tags now.
+	"""
+	fluxUpdateImages(name: String!): FluxApp
+		@requiresScopes(scopes: [["flux:app:write"]])
+		@cost(weight: 10)
+	"""
 	Stops Flux applying the app: every kustomization and helm release it owns is suspended.
 	"""
 	fluxSuspend(name: String!): FluxApp

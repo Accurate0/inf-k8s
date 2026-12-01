@@ -227,7 +227,8 @@
       "fields": [
         "Mutation.fluxReconcile",
         "Mutation.fluxResume",
-        "Mutation.fluxSuspend"
+        "Mutation.fluxSuspend",
+        "Mutation.fluxUpdateImages"
       ]
     },
     {

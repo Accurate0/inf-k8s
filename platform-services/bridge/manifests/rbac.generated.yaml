@@ -93,6 +93,13 @@ rules:
     verbs:
       - patch
   - apiGroups:
+      - image.toolkit.fluxcd.io
+    resources:
+      - imagerepositories
+      - imageupdateautomations
+    verbs:
+      - patch
+  - apiGroups:
       - apps
     resources:
       - deployments

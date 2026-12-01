@@ -299,6 +299,10 @@ export const paths = {
   replicaSets: (namespace: string) => `/apis/apps/v1/namespaces/${namespace}/replicasets`,
   events: (namespace: string) => `/api/v1/namespaces/${namespace}/events`,
   log: (namespace: string, pod: string) => `/api/v1/namespaces/${namespace}/pods/${pod}/log`,
+  imageRepository: (name: string) =>
+    `/apis/image.toolkit.fluxcd.io/v1/namespaces/${FLUX}/imagerepositories/${name}`,
+  imageUpdateAutomation: (name: string) =>
+    `/apis/image.toolkit.fluxcd.io/v1/namespaces/${FLUX}/imageupdateautomations/${name}`,
   fluxObject: (resource: 'kustomizations' | 'helmreleases', name: string) =>
     `${resource === 'kustomizations' ? paths.kustomizations : paths.helmReleases}/${name}`,
   workload: (namespace: string, kind: string, name: string) => {

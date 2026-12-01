@@ -26,6 +26,7 @@ resources:
       - {apiGroups: [''], resources: [pods/log], verbs: [get]}
       - {apiGroups: [kustomize.toolkit.fluxcd.io], resources: [kustomizations], verbs: [patch]}
       - {apiGroups: [helm.toolkit.fluxcd.io], resources: [helmreleases], verbs: [patch]}
+      - {apiGroups: [image.toolkit.fluxcd.io], resources: [imagerepositories, imageupdateautomations], verbs: [patch]}
       - {apiGroups: [apps], resources: [deployments, statefulsets, daemonsets], verbs: [patch]}
   - {name: forgejo, type: platform, export: forgejo-internal}
   - {name: traces, type: platform, export: tracing}

@@ -142,6 +142,9 @@ const lists = () => ({
       },
     },
   ],
+  '/apis/image.toolkit.fluxcd.io/v1/namespaces/flux-system/imageupdateautomations': [
+    { metadata: { name: 'k8s', namespace: 'flux-system' }, spec: {} },
+  ],
   '/apis/image.toolkit.fluxcd.io/v1/namespaces/flux-system/imagerepositories': [
     {
       metadata: { name: 'graph-graph-router', ...APP },
