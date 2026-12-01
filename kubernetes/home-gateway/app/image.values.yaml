@@ -1,7 +1,7 @@
 images:
   registry.anurag.sh/containers/home-gateway:
-    tag: v1.0.1037-fcfd188 # {"$imagepolicy": "flux-system:home-gateway-home-gateway:tag"}
-    digest: sha256:0896893364eae8d2573dd5019517f0222108fb9aa99ed429c7f49b6edf167146 # {"$imagepolicy": "flux-system:home-gateway-home-gateway:digest"}
+    tag: v1.0.1039-a9e25e5 # {"$imagepolicy": "flux-system:home-gateway-home-gateway:tag"}
+    digest: sha256:fb5b8c170bc8a93b89dba1835e87cade99f2d429b3e548ec659e535192ed913b # {"$imagepolicy": "flux-system:home-gateway-home-gateway:digest"}
   registry.anurag.sh/containers/home-gateway-web:
     tag: v1.0.1038-060f1a2 # {"$imagepolicy": "flux-system:home-gateway-home-gateway-web:tag"}
     digest: sha256:3dd03e3cae07d77613fd2017b3e061eedeba838dab9b07365d20538dd669f97a # {"$imagepolicy": "flux-system:home-gateway-home-gateway-web:digest"}
