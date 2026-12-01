@@ -1,0 +1,16 @@
+{
+  "src": "./src",
+  "language": "typescript",
+  "schema": "../graph/supergraph/schema.graphql",
+  "excludes": ["**/node_modules/**", "**/__mocks__/**", "**/__generated__/**"],
+  "eagerEsModules": true,
+  "customScalarTypes": {
+    "DateTime": "string",
+    "JSON": "unknown",
+    "UUID": "string",
+    "IdOrAlias": "string",
+    "NaiveDate": "string",
+    "NaiveDateTime": "string",
+    "Upload": "unknown"
+  }
+}

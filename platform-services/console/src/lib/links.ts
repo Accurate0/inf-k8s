@@ -1,0 +1,51 @@
+export const FORGEJO = 'https://git.anurag.sh';
+export const K8S_REPOSITORY = 'anurag/k8s';
+export const FLUX_UI = 'https://flux.ortzi.cloud';
+export const GRAFANA = 'https://grafana.ortzi.cloud';
+export const REGISTRY = 'https://registry.anurag.sh';
+export const KANIDM = 'https://idm.anurag.sh';
+
+export const forgejoCommit = (sha: string, repository = K8S_REPOSITORY) =>
+  `${FORGEJO}/${repository}/commit/${sha}`;
+
+export const forgejoDir = (path: string, repository = K8S_REPOSITORY) =>
+  `${FORGEJO}/${repository}/src/branch/main/${path}`;
+
+export const forgejoActions = (workflow: string, repository = K8S_REPOSITORY) =>
+  `${FORGEJO}/${repository}/actions?workflow=${encodeURIComponent(workflow)}`;
+
+export const fluxKustomization = (name: string) =>
+  `${FLUX_UI}/resource/Kustomization/flux-system/${encodeURIComponent(name)}`;
+
+export const fluxHelmRelease = (name: string) =>
+  `${FLUX_UI}/resource/HelmRelease/flux-system/${encodeURIComponent(name)}`;
+
+export function registryRepository(repository: string): string | null {
+  const host = new URL(REGISTRY).host;
+  if (!repository.startsWith(`${host}/`)) {
+    return null;
+  }
+  return `${REGISTRY}/harbor/search?query=${encodeURIComponent(repository.slice(host.length + 1))}`;
+}
+
+const explore = (query: string, datasource: string) =>
+  `${GRAFANA}/explore?schemaVersion=1&panes=${encodeURIComponent(
+    JSON.stringify({
+      a: {
+        datasource,
+        queries: [{ refId: 'A', expr: query, datasource: { type: datasource } }],
+        range: { from: 'now-1h', to: 'now' },
+      },
+    }),
+  )}`;
+
+export const grafanaLogs = (namespace: string, pod?: string) =>
+  explore(`{namespace="${namespace}"${pod ? `, pod=~"${pod}.*"` : ''}}`, 'loki');
+
+export const grafanaMetrics = (namespace: string, pod?: string) =>
+  explore(
+    `sum by (pod) (rate(container_cpu_usage_seconds_total{namespace="${namespace}"${
+      pod ? `, pod=~"${pod}.*"` : ''
+    }}[5m]))`,
+    'prometheus',
+  );

@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=https://k8s-schemas.anurag.sh/app.json
+name: console
+network:
+  ingress: []
+resources:
+  - name: console
+    type: route
+    auth: {mode: app, reason: "static spa; graph.ortzi.cloud verifies the kanidm jwts it sends"}
+    gateways:
+      - {gateway: internal-gateway, hosts: [ortzi.cloud], dns: {provider: cloudflare, proxied: false}}
+    rules:
+      - {paths: [/], backend: {name: console, port: 80}}
+  - name: console
+    type: oidc
+    secretName: kanidm-console-oidc
+    host: ortzi.cloud
+    displayName: Console
+    preferShortUsername: true
+    callbackPath: /callback
+    public: true
+    allowLocalhostRedirect: true
+    groups:
+      console_users: [platform_admins]
+    scopeMaps:
+      console_users: [openid, email, profile, groups]
+workloads:
+  - name: console
+    image: registry.anurag.sh/containers/console
+    release: latest
+    resources: {memory: 32Mi}
+    ports:
+      - {name: http, container: 8080, service: 80}
+    probes:
+      http: {path: /, port: 8080}
+      readiness: {delay: 3, every: 30}
+    mounts:
+      tmp: {path: /tmp, emptyDir: true}
+    service: {name: console}
+build:
+  image: registry.anurag.sh/containers/console
+  ci: forgejo
+  context: platform-services
+  dockerfile: platform-services/console/Dockerfile
+  paths: [platform-services/graph/supergraph/schema.graphql]
+  test:
+    run: pnpm install --frozen-lockfile && pnpm check
+    toolchain: {node: 26.12.1}

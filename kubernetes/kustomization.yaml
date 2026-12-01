@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-11-21T02:21:24.721Z
+# generated at 2026-12-01T14:16:05.952Z
 # yaml-language-server: $schema=https://json.schemastore.org/kustomization
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -9,6 +9,7 @@ resources:
   - bom
   - cert-manager
   - cnpg-system
+  - console
   - csi-driver-nfs
   - dawarich
   - default

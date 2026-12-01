@@ -1,0 +1,426 @@
+import { ChevronDown, Pause, Play, RefreshCw } from 'lucide-react';
+import { Suspense, useMemo, useState } from 'react';
+import { graphql, useFragment, useLazyLoadQuery, useSubscription } from 'react-relay';
+import { Link, NavLink, useParams } from 'react-router';
+import type { GraphQLSubscriptionConfig } from 'relay-runtime';
+import { Action } from '@/components/Action';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { Empty, External, Pill, Spinner, Tag } from '@/components/ui';
+import { cn } from '@/lib/cn';
+import { absolute, ago, shortSha } from '@/lib/format';
+import {
+  fluxKustomization,
+  forgejoCommit,
+  forgejoDir,
+  grafanaLogs,
+  grafanaMetrics,
+  registryRepository,
+} from '@/lib/links';
+import { appHealth } from '@/lib/status';
+import { DeliveryTab } from './app/DeliveryTab';
+import { HistoryTab } from './app/HistoryTab';
+import { LogsTab } from './app/LogsTab';
+import { SpecTab } from './app/SpecTab';
+import { TreeTab } from './app/TreeTab';
+import { WorkloadsTab } from './app/WorkloadsTab';
+import type { AppPage_app$data, AppPage_app$key } from './__generated__/AppPage_app.graphql';
+import type { AppPageQuery } from './__generated__/AppPageQuery.graphql';
+import type { AppPageReconcileMutation } from './__generated__/AppPageReconcileMutation.graphql';
+import type { AppPageResumeMutation } from './__generated__/AppPageResumeMutation.graphql';
+import type { AppPageSubscription } from './__generated__/AppPageSubscription.graphql';
+import type { AppPageSuspendMutation } from './__generated__/AppPageSuspendMutation.graphql';
+
+export type AppData = AppPage_app$data;
+
+// the query and the live subscription select the same fields, so every push updates the page
+const appFragment = graphql`
+  fragment AppPage_app on FluxApp {
+    id
+    name
+    ready
+    message
+    suspended
+    revision
+    lastDeployedAt
+    helmReleases {
+      name
+      ready
+      message
+      chartVersion
+      lastDeployedAt
+    }
+    images {
+      repository
+      desiredTag
+      selectedTag
+      lastScanAt
+      runningTags
+      stage
+      blocker
+      commit {
+        sha
+        title
+        author
+        committedAt
+        url
+      }
+      latestBuild {
+        id
+        number
+        status
+        title
+        workflow
+        startedAt
+        stoppedAt
+        url
+        jobs {
+          id
+          name
+          status
+          url
+        }
+      }
+    }
+    workloads {
+      kind
+      name
+      namespace
+      ready
+      desired
+      images
+      restarts
+      waitingReason
+      resources {
+        cpu
+        cpuRequest
+        cpuLimit
+        memory
+        memoryPeak
+        memoryRequest
+        memoryLimit
+      }
+      pods {
+        name
+        phase
+        node
+        ready
+        restarts
+        startedAt
+        containers {
+          name
+          image
+          imageDigest
+          ready
+          restarts
+          waitingReason
+          lastTermination {
+            reason
+            exitCode
+            finishedAt
+          }
+          resources {
+            cpu
+            cpuRequest
+            cpuLimit
+            memory
+            memoryRequest
+            memoryLimit
+          }
+        }
+      }
+      events(limit: 20) {
+        type
+        reason
+        message
+        count
+        object
+        lastSeenAt
+      }
+    }
+    source {
+      path
+      revision
+      url
+      yaml
+      changedOnMain
+      repository
+      resources {
+        name
+        type
+        spec
+      }
+      routes {
+        name
+        gateway
+        hosts
+      }
+    }
+  }
+`;
+
+const reconcile = graphql`
+  mutation AppPageReconcileMutation($name: String!) {
+    fluxReconcile(name: $name) {
+      id
+      ready
+      message
+    }
+  }
+`;
+
+const suspend = graphql`
+  mutation AppPageSuspendMutation($name: String!) {
+    fluxSuspend(name: $name) {
+      id
+      suspended
+    }
+  }
+`;
+
+const resume = graphql`
+  mutation AppPageResumeMutation($name: String!) {
+    fluxResume(name: $name) {
+      id
+      suspended
+    }
+  }
+`;
+
+const TABS = [
+  { id: 'tree', label: 'Tree' },
+  { id: 'delivery', label: 'Delivery' },
+  { id: 'workloads', label: 'Workloads' },
+  { id: 'logs', label: 'Logs' },
+  { id: 'spec', label: 'app.yaml' },
+  { id: 'history', label: 'History' },
+] as const;
+
+export function AppPage() {
+  const { name = '', tab = 'tree' } = useParams();
+  const data = useLazyLoadQuery<AppPageQuery>(
+    graphql`
+      query AppPageQuery($name: String!) {
+        fluxApp(name: $name) {
+          ...AppPage_app
+        }
+      }
+    `,
+    { name },
+    { fetchPolicy: 'store-and-network' },
+  );
+
+  const config = useMemo<GraphQLSubscriptionConfig<AppPageSubscription>>(
+    () => ({
+      subscription: graphql`
+        subscription AppPageSubscription($name: String!) {
+          fluxAppUpdates(name: $name) {
+            ...AppPage_app
+          }
+        }
+      `,
+      variables: { name },
+    }),
+    [name],
+  );
+  useSubscription(config);
+
+  if (!data.fluxApp) {
+    return (
+      <Empty>
+        No app named <span className="font-mono">{name}</span>.{' '}
+        <Link to="/" className="text-accent">
+          Back to applications
+        </Link>
+      </Empty>
+    );
+  }
+  return <AppView appRef={data.fluxApp} tab={tab} />;
+}
+
+function AppView({ appRef, tab }: { appRef: AppPage_app$key; tab: string }) {
+  const app = useFragment(appFragment, appRef);
+  const health = appHealth(app);
+  const sha = app.source?.revision ?? app.revision?.split(':').pop();
+
+  return (
+    <div>
+      <header className="border-b border-line bg-panel">
+        <div className="mx-auto max-w-[1600px] px-6 pt-5">
+          <nav className="text-xs text-muted">
+            <Link to="/" className="hover:text-fg">
+              Applications
+            </Link>{' '}
+            / <span className="text-fg">{app.name}</span>
+          </nav>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <h1 className="text-xl font-semibold tracking-tight">{app.name}</h1>
+            <Pill health={health} />
+            {app.source?.changedOnMain ? (
+              <Tag className="text-warn">app.yaml changed on main since this was applied</Tag>
+            ) : null}
+            <div className="ml-auto flex items-center gap-2">
+              <Links app={app} />
+              {app.suspended ? (
+                <Action<AppPageResumeMutation>
+                  mutation={resume}
+                  variables={{ name: app.name }}
+                  scope="flux:app:write"
+                  done={`Resumed ${app.name}`}
+                >
+                  <Play className="size-4" />
+                  Resume
+                </Action>
+              ) : (
+                <Action<AppPageSuspendMutation>
+                  mutation={suspend}
+                  variables={{ name: app.name }}
+                  scope="flux:app:write"
+                  done={`Suspended ${app.name}`}
+                  confirm={`Suspend ${app.name}? Flux stops applying it until it's resumed.`}
+                >
+                  <Pause className="size-4" />
+                  Suspend
+                </Action>
+              )}
+              <Action<AppPageReconcileMutation>
+                mutation={reconcile}
+                variables={{ name: app.name }}
+                scope="flux:app:write"
+                variant="primary"
+                done={`Asked Flux to reconcile ${app.name}`}
+              >
+                <RefreshCw className="size-4" />
+                Sync
+              </Action>
+            </div>
+          </div>
+          <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-xs">
+            <Meta label="Source">
+              {app.source ? (
+                <External href={app.source.url}>{app.source.path}</External>
+              ) : (
+                'hand-written under kubernetes/'
+              )}
+            </Meta>
+            <Meta label="Revision">
+              {sha && /^[0-9a-f]{7,40}$/.test(sha) ? (
+                <External href={forgejoCommit(sha)} className="font-mono">
+                  {shortSha(sha)}
+                </External>
+              ) : (
+                <span className="font-mono">{app.revision ?? '—'}</span>
+              )}
+            </Meta>
+            <Meta label="Last deployed">
+              <span title={absolute(app.lastDeployedAt)}>{ago(app.lastDeployedAt)}</span>
+            </Meta>
+            {app.source?.routes.flatMap((route) =>
+              route.hosts.map((host) => (
+                <Meta key={`${route.gateway}/${host}`} label={route.gateway}>
+                  <External href={`https://${host}`}>{host}</External>
+                </Meta>
+              )),
+            )}
+          </dl>
+          {app.message && health !== 'ready' ? (
+            <p className="mt-3 rounded-md bg-bad/8 px-3 py-2 font-mono text-xs text-bad">
+              {app.message}
+            </p>
+          ) : null}
+          <nav className="mt-4 -mb-px flex gap-1">
+            {TABS.map((t) => (
+              <NavLink
+                key={t.id}
+                to={`/apps/${app.name}${t.id === 'tree' ? '' : `/${t.id}`}`}
+                end
+                className={cn(
+                  'border-b-2 px-3 py-2 text-sm',
+                  tab === t.id
+                    ? 'border-accent font-medium text-fg'
+                    : 'border-transparent text-muted hover:text-fg',
+                )}
+              >
+                {t.label}
+              </NavLink>
+            ))}
+          </nav>
+        </div>
+      </header>
+      <div className="mx-auto max-w-[1600px] p-6">
+        <ErrorBoundary key={tab}>
+          <Suspense fallback={<Spinner />}>
+            {tab === 'tree' && <TreeTab app={app} />}
+            {tab === 'delivery' && <DeliveryTab app={app} />}
+            {tab === 'workloads' && <WorkloadsTab app={app} />}
+            {tab === 'logs' && <LogsTab app={app} />}
+            {tab === 'spec' && <SpecTab app={app} />}
+            {tab === 'history' && <HistoryTab app={app} />}
+          </Suspense>
+        </ErrorBoundary>
+      </div>
+    </div>
+  );
+}
+
+const Meta = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <div>
+    <dt className="text-muted">{label}</dt>
+    <dd className="mt-0.5">{children}</dd>
+  </div>
+);
+
+function Links({ app }: { app: AppData }) {
+  const [open, setOpen] = useState(false);
+  const namespace = app.workloads?.[0]?.namespace;
+  const links: { label: string; href: string }[] = [
+    ...(app.source ? [{ label: 'app.yaml in Forgejo', href: app.source.url }] : []),
+    ...(app.source
+      ? [{ label: 'App directory', href: forgejoDir(app.source.path.replace(/\/app\.yaml$/, '')) }]
+      : []),
+    ...(app.source?.repository
+      ? [{ label: 'Source repository', href: app.source.repository }]
+      : []),
+    { label: 'Kustomization in Flux', href: fluxKustomization(app.name) },
+    ...(namespace
+      ? [
+          { label: 'Logs in Grafana', href: grafanaLogs(namespace) },
+          { label: 'Metrics in Grafana', href: grafanaMetrics(namespace) },
+        ]
+      : []),
+    ...app.images.flatMap((image) => {
+      const href = registryRepository(image.repository);
+      return href ? [{ label: `Registry: ${image.repository.split('/').pop()}`, href }] : [];
+    }),
+    ...app.images.flatMap((image) =>
+      image.latestBuild ? [{ label: 'Latest build', href: image.latestBuild.url }] : [],
+    ),
+  ];
+
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line bg-panel px-3 text-sm font-medium hover:bg-subtle"
+      >
+        Links
+        <ChevronDown className="size-4" />
+      </button>
+      {open ? (
+        <div className="absolute right-0 z-20 mt-1 w-64 rounded-lg border border-line bg-panel py-1 shadow-lg">
+          {[...new Map(links.map((l) => [l.href, l])).values()].map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              target="_blank"
+              rel="noreferrer"
+              className="block truncate px-3 py-1.5 hover:bg-subtle"
+            >
+              {link.label}
+            </a>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}

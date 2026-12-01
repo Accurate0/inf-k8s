@@ -1,0 +1,55 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-idle: var(--idle);
+}
+
+:root {
+  --bg: #f6f7f9;
+  --panel: #ffffff;
+  --subtle: #f0f2f5;
+  --line: #e3e6eb;
+  --fg: #16191f;
+  --muted: #5f6774;
+  --accent: #2563eb;
+  --ok: #16a34a;
+  --warn: #d97706;
+  --bad: #dc2626;
+  --idle: #64748b;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0d1015;
+  --panel: #151920;
+  --subtle: #1c212a;
+  --line: #262c36;
+  --fg: #e6e9ee;
+  --muted: #8b94a3;
+  --accent: #5b8def;
+  --ok: #34c368;
+  --warn: #f0a23b;
+  --bad: #f06363;
+  --idle: #8391a5;
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-bg font-sans text-sm text-fg antialiased;
+}
