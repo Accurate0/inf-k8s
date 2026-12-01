@@ -71,5 +71,6 @@ export function secretPaths(
   ];
 }
 
+// openbao's ui is vault 1.14's: kv v2 secrets open at /secrets/<mount>/show/<path>
 export const openbaoSecret = (path: string) =>
-  `${VAULT}/ui/vault/secrets/kv/kv/${encodeURIComponent(path)}/details`;
+  `${VAULT}/ui/vault/secrets/kv/show/${path.split('/').map(encodeURIComponent).join('/')}`;

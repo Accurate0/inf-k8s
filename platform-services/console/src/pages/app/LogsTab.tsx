@@ -1,5 +1,5 @@
-import { Search } from 'lucide-react';
-import { Suspense, useState } from 'react';
+import { ArrowDownToLine, Search } from 'lucide-react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { graphql, useLazyLoadQuery } from 'react-relay';
 import { useSearchParams } from 'react-router';
 import { Ansi } from '@/components/Ansi';
@@ -100,7 +100,7 @@ export function LogsTab({ app }: { app: AppData }) {
           </External>
         ) : null}
       </form>
-      <ErrorBoundary key={`${workload}/${since}/${fetchKey}`}>
+      <ErrorBoundary key={`${workload}/${since}`}>
         <Suspense fallback={<Spinner label="Searching Loki…" />}>
           <Lines
             app={app.name}
@@ -115,6 +115,8 @@ export function LogsTab({ app }: { app: AppData }) {
     </div>
   );
 }
+
+const FOLLOW_MS = 5_000;
 
 function Lines({
   app,
@@ -131,6 +133,12 @@ function Lines({
   matches: string | null;
   fetchKey: number;
 }) {
+  const [follow, setFollow] = useState(true);
+  const [tick, setTick] = useState(0);
+  const pane = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number>();
+
+  // refreshes keep the lines on screen instead of suspending, so the scroll position survives
   const data = useLazyLoadQuery<LogsTabQuery>(
     graphql`
       query LogsTabQuery($name: String!, $since: Int!, $contains: String, $matches: String) {
@@ -148,39 +156,100 @@ function Lines({
       }
     `,
     { name: app, since, contains, matches },
-    { fetchKey, fetchPolicy: 'network-only' },
+    { fetchKey: `${fetchKey}/${tick}`, fetchPolicy: 'store-and-network' },
   );
 
   const lines = (data.fluxApp?.workloads ?? [])
     .filter((w) => !workload || w.name === workload)
     .flatMap((w) => (w.logs ?? []).map((l) => ({ ...l, workload: w.name })))
-    .sort((a, b) => b.at.localeCompare(a.at));
+    .sort((a, b) => a.at.localeCompare(b.at));
 
-  if (!lines.length) {
-    return <Empty>No log lines in that window.</Empty>;
-  }
+  useEffect(() => {
+    if (!follow) {
+      return;
+    }
+    const timer = setInterval(() => setTick((t) => t + 1), FOLLOW_MS);
+    return () => clearInterval(timer);
+  }, [follow]);
+
+  // the pane fills the window below where it starts, so only the logs scroll
+  useLayoutEffect(() => {
+    const fit = () => {
+      const top = pane.current?.getBoundingClientRect().top ?? 0;
+      setHeight(Math.max(240, window.innerHeight - top - 24));
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, []);
+
+  const newest = lines.at(-1)?.at;
+  useLayoutEffect(() => {
+    if (follow && pane.current) {
+      pane.current.scrollTop = pane.current.scrollHeight;
+    }
+  }, [follow, lines.length, newest, height]);
+
+  const onScroll = () => {
+    const el = pane.current;
+    if (!el) {
+      return;
+    }
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
+    if (atBottom !== follow) {
+      setFollow(atBottom);
+    }
+  };
+
   return (
-    <div className="overflow-auto rounded-lg border border-line bg-panel font-mono text-[11px] leading-relaxed">
-      <table className="w-full">
-        <tbody>
-          {lines.map((l, i) => (
-            <tr key={i} className="align-top hover:bg-subtle/60">
-              <td className="px-3 py-0.5 whitespace-nowrap text-muted">
-                {new Date(l.at).toLocaleTimeString()}
-              </td>
-              <td
-                className="max-w-48 truncate px-2 py-0.5 text-accent"
-                title={`${l.pod}/${l.container}`}
-              >
-                {l.pod.replace(`${l.workload}-`, '…')}
-              </td>
-              <td className="w-full px-2 py-0.5 break-all whitespace-pre-wrap">
-                <Ansi text={l.line} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="relative">
+      <div
+        ref={pane}
+        onScroll={onScroll}
+        style={{ height }}
+        className="overflow-auto rounded-lg border border-line bg-panel font-mono text-[11px] leading-relaxed"
+      >
+        {lines.length === 0 ? (
+          <Empty>No log lines in that window.</Empty>
+        ) : (
+          <table className="w-full">
+            <tbody>
+              {lines.map((l, i) => (
+                <tr key={i} className="align-top hover:bg-subtle/60">
+                  <td className="px-3 py-0.5 whitespace-nowrap text-muted">
+                    {new Date(l.at).toLocaleTimeString()}
+                  </td>
+                  <td
+                    className="max-w-48 truncate px-2 py-0.5 text-accent"
+                    title={`${l.pod}/${l.container}`}
+                  >
+                    {l.pod.replace(`${l.workload}-`, '…')}
+                  </td>
+                  <td className="w-full px-2 py-0.5 break-all whitespace-pre-wrap">
+                    <Ansi text={l.line} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+      <div className="pointer-events-none absolute right-4 bottom-3 flex items-center gap-2">
+        {follow ? (
+          <span className="rounded-full bg-panel/90 px-2.5 py-1 text-xs text-muted shadow ring-1 ring-line">
+            following · refreshes every {FOLLOW_MS / 1000}s
+          </span>
+        ) : (
+          <Button
+            variant="primary"
+            className="pointer-events-auto shadow-lg"
+            onClick={() => setFollow(true)}
+          >
+            <ArrowDownToLine className="size-4" />
+            Scroll to bottom
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

@@ -96,7 +96,11 @@ function Body({ app, selected }: { app: AppData; selected: Selected }) {
           {resource.type === 'secret' ? (
             <div className="space-y-1">
               {secretPaths(appNamespace(app), resource).map(({ label, path }) => (
-                <External key={path} href={openbaoSecret(path)} className="block font-mono text-xs">
+                <External
+                  key={path}
+                  href={openbaoSecret(path)}
+                  className="flex w-fit font-mono text-xs"
+                >
                   OpenBao {label}
                 </External>
               ))}
