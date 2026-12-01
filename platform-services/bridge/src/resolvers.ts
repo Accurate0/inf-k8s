@@ -27,6 +27,8 @@ import {
   reconciling,
   replicas,
   revision,
+  sameRepository,
+  setterTags,
   splitImage,
   tagSha,
   type Workload,
@@ -65,6 +67,7 @@ interface AppModel {
 
 interface AppYaml {
   repository?: string;
+  sources?: { type?: string; values?: string | string[] }[];
   resources?: {
     name?: string;
     type?: string;
@@ -334,7 +337,7 @@ export function resolvers(sources: Sources): Resolvers {
         workloadsFor(app, await workloads())
           .flatMap(containerImages)
           .map(splitImage)
-          .filter((parsed) => parsed.repository === image.repository && parsed.tag)
+          .filter((parsed) => sameRepository(parsed.repository, image.repository) && parsed.tag)
           .map((parsed) => parsed.tag!),
       ),
     ].sort();
@@ -425,7 +428,7 @@ export function resolvers(sources: Sources): Resolvers {
         const models = await appWorkloads(model.app);
         return delivery({
           selectedTag: model.image.policy?.status?.latestRef?.tag,
-          desiredTag: model.image.desiredTag,
+          desiredTag: await desiredOf(model),
           runningTags: await runningTags(model),
           lastScanAt: model.image.scan?.status?.lastScanResult?.scanTime,
           build: buildInfo,
@@ -445,6 +448,32 @@ export function resolvers(sources: Sources): Resolvers {
 
   const defaultBranch = async (repository: string) =>
     (await forgejo.repository(repository))?.default_branch ?? 'main';
+
+  // tracked third-party images pin their tag with a setter in the helm values app.yaml names
+  const valuesTags = async (target: App): Promise<Map<string, string>> => {
+    const source = await appSource(target);
+    if (!source) {
+      return new Map();
+    }
+    const dir = source.path.replace(/app\.yaml$/, '');
+    const files = (source.spec.sources ?? [])
+      .filter((s) => s.type === 'helm')
+      .flatMap((s) => (Array.isArray(s.values) ? s.values : s.values ? [s.values] : []));
+    const texts = await Promise.all(
+      files.map((file) =>
+        forgejo.file(source.repository, `${dir}${file}`, source.commit ?? 'main'),
+      ),
+    );
+    return new Map(texts.flatMap((text) => (text ? [...setterTags(text)] : [])));
+  };
+
+  const desiredOf = async ({ app, image }: ImageModel) => {
+    if (image.desiredTag) {
+      return image.desiredTag;
+    }
+    const policy = image.policy?.metadata.name;
+    return policy ? (await valuesTags(app)).get(policy) : undefined;
+  };
 
   const appSource = async (target: App): Promise<SourceModel | null> => {
     const path = appPath(target);
@@ -784,7 +813,7 @@ export function resolvers(sources: Sources): Resolvers {
 
     FluxImage: {
       repository: ({ image }: ImageModel) => image.repository,
-      desiredTag: ({ image }: ImageModel) => image.desiredTag ?? null,
+      desiredTag: async (model: ImageModel) => (await desiredOf(model)) ?? null,
       selectedTag: ({ image }: ImageModel) => image.policy?.status?.latestRef?.tag ?? null,
       lastScanAt: ({ image }: ImageModel) => image.scan?.status?.lastScanResult?.scanTime ?? null,
       runningTags: (model: ImageModel) => runningTags(model),
@@ -807,7 +836,9 @@ export function resolvers(sources: Sources): Resolvers {
         }
         const digests = (await appWorkloads(app))
           .flatMap(({ pods }) => pods.flatMap(containers))
-          .filter((container) => splitImage(container.image).repository === image.repository)
+          .filter((container) =>
+            sameRepository(splitImage(container.image).repository, image.repository),
+          )
           .map((container) => imageDigest(container.status))
           .filter((digest): digest is string => Boolean(digest));
         return [...new Set(digests)].sort().map((digest) => ({ repository: path, digest }));

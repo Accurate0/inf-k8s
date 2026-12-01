@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { InMemorySpanExporter } from '@opentelemetry/sdk-trace-base';
-import { type FluxObject, imageValues, reconciling } from '../src/flux.ts';
+import {
+  type FluxObject,
+  imageValues,
+  reconciling,
+  sameRepository,
+  setterTags,
+} from '../src/flux.ts';
 import { logQuery, podPattern } from '../src/loki.ts';
 import { parseQuantity } from '../src/prometheus.ts';
 import { startTracing } from '../src/tracing.ts';
@@ -30,6 +36,33 @@ test('image values lines parse into repository tags', () => {
       ['d', 'latest'],
     ],
   );
+});
+
+test('helm values pin tracked images with image automation setters', () => {
+  const values = `image:
+  repository: fireflyiii/core
+  tag: version-6.7.14 # {"$imagepolicy": "flux-system:firefly-core:tag"}
+sidecar:
+  tag: "1.2.3" #{"$imagepolicy":"flux-system:firefly-sidecar:tag"}
+  digest: sha256:abc # {"$imagepolicy": "flux-system:firefly-sidecar:digest"}
+plain:
+  tag: latest
+`;
+
+  assert.deepEqual(
+    [...setterTags(values)],
+    [
+      ['firefly-core', 'version-6.7.14'],
+      ['firefly-sidecar', '1.2.3'],
+    ],
+  );
+});
+
+test('docker hub repositories match with or without their registry', () => {
+  assert.ok(sameRepository('docker.io/fireflyiii/core', 'fireflyiii/core'));
+  assert.ok(sameRepository('docker.io/library/postgres', 'postgres'));
+  assert.ok(sameRepository('index.docker.io/fireflyiii/core', 'fireflyiii/core'));
+  assert.ok(!sameRepository('ghcr.io/fireflyiii/core', 'fireflyiii/core'));
 });
 
 test('objects being applied are reconciling, failed ones are not', () => {

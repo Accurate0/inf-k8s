@@ -306,5 +306,24 @@ export function health(pods: Pod[]): {
   };
 }
 
+// docker hub images are named with or without docker.io/ (and library/ for official ones)
+const canonical = (repository: string) =>
+  repository.replace(/^(index\.)?docker\.io\//, '').replace(/^library\//, '');
+
+export const sameRepository = (a: string, b: string) => canonical(a) === canonical(b);
+
+// `tag: version-6.7.14 # {"$imagepolicy": "flux-system:firefly-core:tag"}`, as image automation's setters mark them
+export function setterTags(text: string): Map<string, string> {
+  const tags = new Map<string, string>();
+  const setter = /:\s*"?([^\s"#]+)"?\s*#\s*\{\s*"\$imagepolicy"\s*:\s*"[^":]+:([^":]+):tag"\s*\}/;
+  for (const line of text.split('\n')) {
+    const match = setter.exec(line);
+    if (match) {
+      tags.set(match[2]!, match[1]!);
+    }
+  }
+  return tags;
+}
+
 // v1.0.<n>-<sha7>, as `ortzi app version` tags releases
 export const tagSha = (tag: string | undefined) => /-([0-9a-f]{7})$/.exec(tag ?? '')?.[1];
