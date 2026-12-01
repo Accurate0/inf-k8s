@@ -10,7 +10,7 @@ import {
 } from 'graphql';
 import { AuthError, type Authenticator, PASSPORT_HEADER } from './auth.ts';
 import { socket } from './socket.ts';
-import { failed, SpanKind, traced, withParent } from './tracing.ts';
+import { collectCalls, collected, failed, SpanKind, traced, withParent } from './tracing.ts';
 
 export const GRAPHQL_PATH = '/v1/graphql';
 
@@ -52,63 +52,74 @@ export function server(schema: GraphQLSchema, auth: Authenticator): FastifyInsta
       traced(
         `POST ${GRAPHQL_PATH}`,
         { 'http.request.method': 'POST', 'url.path': GRAPHQL_PATH },
-        async () => {
-          let principal;
-          try {
-            const passport = request.headers[PASSPORT_HEADER];
-            principal = await auth.authenticate(
-              typeof passport === 'string' ? passport : undefined,
+        () =>
+          collectCalls(async () => {
+            let principal;
+            try {
+              const passport = request.headers[PASSPORT_HEADER];
+              principal = await auth.authenticate(
+                typeof passport === 'string' ? passport : undefined,
+              );
+            } catch (error) {
+              if (error instanceof AuthError) {
+                return send(reply, error.status, errors(error.message, error.code));
+              }
+              throw error;
+            }
+
+            const { query, variables, operationName } = request.body ?? {};
+            if (!query) {
+              return send(reply, 400, errors('missing query', 'BAD_REQUEST'));
+            }
+
+            let document;
+            try {
+              document = await traced('graphql.parse', {}, () => parse(query));
+            } catch (error) {
+              return send(reply, 400, errors((error as Error).message, 'GRAPHQL_PARSE_FAILED'));
+            }
+            const invalid = await traced('graphql.validate', {}, () =>
+              validate(schema, document, specifiedRules),
             );
-          } catch (error) {
-            if (error instanceof AuthError) {
-              return send(reply, error.status, errors(error.message, error.code));
+            if (invalid.length) {
+              return send(reply, 400, { errors: invalid.map((error) => error.toJSON()) });
             }
-            throw error;
-          }
 
-          const { query, variables, operationName } = request.body ?? {};
-          if (!query) {
-            return send(reply, 400, errors('missing query', 'BAD_REQUEST'));
-          }
-
-          let document;
-          try {
-            document = await traced('graphql.parse', {}, () => parse(query));
-          } catch (error) {
-            return send(reply, 400, errors((error as Error).message, 'GRAPHQL_PARSE_FAILED'));
-          }
-          const invalid = await traced('graphql.validate', {}, () =>
-            validate(schema, document, specifiedRules),
-          );
-          if (invalid.length) {
-            return send(reply, 400, { errors: invalid.map((error) => error.toJSON()) });
-          }
-
-          const name =
-            operationName ??
-            document.definitions.find(
-              (definition): definition is OperationDefinitionNode =>
-                definition.kind === Kind.OPERATION_DEFINITION,
-            )?.name?.value;
-          const result = await traced(
-            `graphql.${name ?? 'anonymous'}`,
-            { 'graphql.operation.name': name ?? '' },
-            () =>
-              execute({
-                schema,
-                document,
-                variableValues: variables,
-                operationName,
-                contextValue: { principal },
-              }),
-          );
-          for (const error of result.errors ?? []) {
-            if (error.originalError && !error.extensions?.code) {
-              console.error(`${error.path?.join('.') ?? 'query'}: ${error.originalError.message}`);
+            const name =
+              operationName ??
+              document.definitions.find(
+                (definition): definition is OperationDefinitionNode =>
+                  definition.kind === Kind.OPERATION_DEFINITION,
+              )?.name?.value;
+            const result = await traced(
+              `graphql.${name ?? 'anonymous'}`,
+              { 'graphql.operation.name': name ?? '' },
+              () =>
+                execute({
+                  schema,
+                  document,
+                  variableValues: variables,
+                  operationName,
+                  contextValue: { principal },
+                }),
+            );
+            for (const error of result.errors ?? []) {
+              if (error.originalError && !error.extensions?.code) {
+                console.error(
+                  `${error.path?.join('.') ?? 'query'}: ${error.originalError.message}`,
+                );
+              }
             }
-          }
-          return send(reply, 200, result);
-        },
+
+            const connections = collected();
+            if (!connections.length) {
+              return send(reply, 200, result);
+            }
+            return send(reply, 200, {
+              ...result,
+              extensions: { ...result.extensions, diagnostics: { connections } },
+            });
+          }),
         SpanKind.SERVER,
       ),
     ),

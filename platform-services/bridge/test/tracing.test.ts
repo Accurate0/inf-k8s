@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { redactedPath } from '../src/tracing.ts';
+import { collectCalls, collected, connections, redactedPath, tracedFetch } from '../src/tracing.ts';
 
 test('paths without a template hide ids, opaque tokens and queries', () => {
   assert.equal(
@@ -15,4 +15,42 @@ test('paths without a template hide ids, opaque tokens and queries', () => {
     redactedPath(new URL('https://idm/oauth2/openid/graph/userinfo?x=1')),
     '/oauth2/openid/graph/userinfo?{redacted}',
   );
+});
+
+test('calls group per connection by count, span and failures, in start order', () => {
+  assert.deepEqual(
+    connections([
+      { connection: 'forgejo', start: 5, end: 40.04, failed: false },
+      { connection: 'kubernetes', start: 2, end: 3, failed: false },
+      { connection: 'forgejo', start: 10, end: 20, failed: true },
+    ]),
+    [
+      { name: 'kubernetes', calls: 1, startMs: 2, durationMs: 1, errors: 0 },
+      { name: 'forgejo', calls: 2, startMs: 5, durationMs: 35, errors: 1 },
+    ],
+  );
+});
+
+test('only calls made inside a collection are recorded', async () => {
+  const ok = tracedFetch('git', (async () => new Response('{}')) as typeof fetch);
+  const down = tracedFetch('kube', (async () => {
+    throw new Error('refused');
+  }) as typeof fetch);
+
+  await ok('https://git/outside');
+  const found = await collectCalls(async () => {
+    await ok('https://git/a');
+    await ok('https://git/b');
+    await assert.rejects(down('https://kube/c'));
+    return collected();
+  });
+
+  assert.deepEqual(
+    found.map(({ name, calls, errors }) => ({ name, calls, errors })),
+    [
+      { name: 'git', calls: 2, errors: 0 },
+      { name: 'kube', calls: 1, errors: 1 },
+    ],
+  );
+  assert.deepEqual(collected(), []);
 });

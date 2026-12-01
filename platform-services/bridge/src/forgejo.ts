@@ -60,7 +60,7 @@ export class Forgejo {
     this.#url = url.replace(/\/+$/, '');
     this.#token = token;
     this.#publicUrl = publicUrl.replace(/\/+$/, '');
-    this.#fetch = tracedFetch(fetcher);
+    this.#fetch = tracedFetch('forgejo', fetcher);
   }
 
   get publicUrl(): string {

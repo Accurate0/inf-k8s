@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use hive_router::{
     async_trait,
-    executor::execution::client_request_details::JwtRequestDetails,
+    executor::{execution::client_request_details::JwtRequestDetails, response::value::Value},
     ntex::http::header::{HeaderName, HeaderValue},
     plugins::{
         hooks::{
@@ -49,6 +49,7 @@ struct Fetch {
     start: Duration,
     duration: Duration,
     errors: usize,
+    connections: Vec<Connection>,
 }
 
 #[derive(Serialize)]
@@ -75,6 +76,19 @@ struct Cost {
 #[serde(rename_all = "camelCase")]
 struct SubgraphTiming {
     name: String,
+    start_ms: f64,
+    duration_ms: f64,
+    errors: usize,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    connections: Vec<Connection>,
+}
+
+// a subgraph's own outbound calls, as bridge reports them in its response extensions
+#[derive(Debug, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct Connection {
+    name: String,
+    calls: usize,
     start_ms: f64,
     duration_ms: f64,
     errors: usize,
@@ -179,14 +193,17 @@ impl RouterPlugin for DiagnosticsPlugin {
         let name = payload.subgraph_name.to_owned();
         let start = since_start(payload.context);
         let started = Instant::now();
-        payload.on_end(move |end| {
+        payload.on_end(move |mut end| {
+            let duration = started.elapsed();
             let errors = end.execution_result.errors.as_ref().map_or(0, Vec::len);
+            let connections = take_connections(&mut end.execution_result.extensions);
             if let Some(mut timings) = end.context.get_mut::<Timings>() {
                 timings.fetches.push(Fetch {
                     name,
                     start,
-                    duration: started.elapsed(),
+                    duration,
                     errors,
+                    connections,
                 });
             }
             end.proceed()
@@ -241,6 +258,14 @@ impl DiagnosticsPlugin {
                     start_ms: ms(fetch.start),
                     duration_ms: ms(fetch.duration),
                     errors: fetch.errors,
+                    connections: fetch
+                        .connections
+                        .into_iter()
+                        .map(|connection| Connection {
+                            start_ms: ms(fetch.start) + connection.start_ms,
+                            ..connection
+                        })
+                        .collect(),
                 })
                 .collect(),
             cost: cost.map(|cost| Cost {
@@ -280,6 +305,26 @@ impl DiagnosticsPlugin {
     }
 }
 
+fn take_connections(extensions: &mut Option<Value<'_>>) -> Vec<Connection> {
+    let Some(Value::Object(fields)) = extensions else {
+        return Vec::new();
+    };
+    let Some(index) = fields.iter().position(|(key, _)| *key == "diagnostics") else {
+        return Vec::new();
+    };
+
+    let (_, diagnostics) = fields.remove(index);
+    if fields.is_empty() {
+        *extensions = None;
+    }
+
+    serde_json::to_value(&diagnostics)
+        .ok()
+        .and_then(|mut value| value.get_mut("connections").map(serde_json::Value::take))
+        .and_then(|value| serde_json::from_value(value).ok())
+        .unwrap_or_default()
+}
+
 fn identifiers() -> (Option<String>, Option<String>) {
     REQUEST_IDENTIFIERS
         .try_with(|ids| {
@@ -311,5 +356,45 @@ mod tests {
         assert_eq!(ms(Duration::from_micros(1_249)), 1.2);
         assert_eq!(ms(Duration::from_micros(1_260)), 1.3);
         assert_eq!(ms(Duration::ZERO), 0.0);
+    }
+
+    #[test]
+    fn subgraph_connections_are_taken_from_extensions() {
+        let connection = Value::Object(vec![
+            ("name", Value::String("forgejo".into())),
+            ("calls", Value::U64(7)),
+            ("startMs", Value::F64(2.6)),
+            ("durationMs", Value::F64(690.1)),
+            ("errors", Value::U64(0)),
+        ]);
+        let diagnostics = |connections| Value::Object(vec![("connections", connections)]);
+
+        let mut extensions = Some(Value::Object(vec![
+            ("diagnostics", diagnostics(Value::Array(vec![connection]))),
+            ("other", Value::Bool(true)),
+        ]));
+        assert_eq!(
+            take_connections(&mut extensions),
+            vec![Connection {
+                name: "forgejo".into(),
+                calls: 7,
+                start_ms: 2.6,
+                duration_ms: 690.1,
+                errors: 0,
+            }],
+        );
+        assert!(matches!(&extensions, Some(Value::Object(fields)) if fields.len() == 1));
+
+        let mut malformed = Some(Value::Object(vec![(
+            "diagnostics",
+            diagnostics(Value::String("nope".into())),
+        )]));
+        assert!(take_connections(&mut malformed).is_empty());
+        assert!(malformed.is_none());
+
+        let mut absent = Some(Value::Object(vec![("other", Value::Null)]));
+        assert!(take_connections(&mut absent).is_empty());
+        assert!(absent.is_some());
+        assert!(take_connections(&mut None).is_empty());
     }
 }

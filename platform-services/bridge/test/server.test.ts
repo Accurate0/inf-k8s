@@ -365,3 +365,27 @@ test('registry images show the workloads and apps running them', async () => {
     await s.close();
   }
 });
+
+test('responses report the rest calls made per connection', async () => {
+  const s = await stack();
+  try {
+    const { body } = await s.post(
+      ALL,
+      '{ forgejoRepository(fullName: "anurag/k8s") { fullName } }',
+    );
+    const found = body.extensions.diagnostics.connections;
+    assert.deepEqual(
+      found.map(({ name, calls, errors }: any) => ({ name, calls, errors })),
+      [
+        { name: 'jwks', calls: 1, errors: 0 },
+        { name: 'forgejo', calls: 1, errors: 0 },
+      ],
+    );
+    assert.ok(found.every((c: any) => c.startMs >= 0 && c.durationMs >= 0));
+
+    const cached = await s.post(ALL, '{ fluxApp(name: "graph") { name } }');
+    assert.equal(cached.body.extensions, undefined);
+  } finally {
+    await s.close();
+  }
+});

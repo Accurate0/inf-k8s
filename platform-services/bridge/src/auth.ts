@@ -98,7 +98,7 @@ export class Authenticator {
 
   constructor(config: AuthConfig, fetcher: typeof fetch = fetch) {
     this.#config = config;
-    this.#fetch = tracedFetch(fetcher);
+    this.#fetch = tracedFetch('jwks', fetcher);
   }
 
   async authenticate(passport: string | undefined): Promise<Principal> {

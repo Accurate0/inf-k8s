@@ -66,7 +66,7 @@ export class Kubernetes {
     this.#url = options.url ?? 'https://kubernetes.default.svc';
     this.#token = options.token ?? (async () => (await readFile(SERVICE_ACCOUNT, 'utf8')).trim());
     this.#raw = options.fetcher ?? fetch;
-    this.#fetch = tracedFetch(options.fetcher);
+    this.#fetch = tracedFetch('kubernetes', options.fetcher);
     this.#ttl = options.ttlMs ?? 10_000;
   }
 

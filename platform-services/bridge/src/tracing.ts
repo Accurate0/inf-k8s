@@ -6,6 +6,7 @@ import {
   SpanStatusCode,
   trace,
 } from '@opentelemetry/api';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { W3CTraceContextPropagator } from '@opentelemetry/core';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
@@ -74,6 +75,71 @@ export type TracedFetch = (
   init?: RequestInit & { template?: string },
 ) => Promise<Response>;
 
+interface Call {
+  connection: string;
+  start: number;
+  end: number;
+  failed: boolean;
+}
+
+export interface Connection {
+  name: string;
+  calls: number;
+  startMs: number;
+  durationMs: number;
+  errors: number;
+}
+
+const calls = new AsyncLocalStorage<{ origin: number; calls: Call[] }>();
+
+const ms = (value: number) => Math.round(value * 10) / 10;
+
+export function connections(list: Call[]): Connection[] {
+  const groups = new Map<string, { start: number; end: number; calls: number; errors: number }>();
+  for (const call of [...list].sort((a, b) => a.start - b.start)) {
+    const group = groups.get(call.connection);
+    if (!group) {
+      groups.set(call.connection, {
+        start: call.start,
+        end: call.end,
+        calls: 1,
+        errors: Number(call.failed),
+      });
+      continue;
+    }
+
+    group.end = Math.max(group.end, call.end);
+    group.calls += 1;
+    group.errors += Number(call.failed);
+  }
+
+  return [...groups].map(([name, group]) => ({
+    name,
+    calls: group.calls,
+    startMs: ms(group.start),
+    durationMs: ms(group.end - group.start),
+    errors: group.errors,
+  }));
+}
+
+export function collectCalls<T>(run: () => T): T {
+  return calls.run({ origin: performance.now(), calls: [] }, run);
+}
+
+export function collected(): Connection[] {
+  return connections(calls.getStore()?.calls ?? []);
+}
+
+function record(connection: string, started: number, failed: boolean) {
+  const store = calls.getStore();
+  store?.calls.push({
+    connection,
+    start: started - store.origin,
+    end: performance.now() - store.origin,
+    failed,
+  });
+}
+
 const REDACTED = '{redacted}';
 
 function placeholder(segment: string): string {
@@ -90,7 +156,7 @@ export function redactedPath(url: URL): string {
 }
 
 // every outbound call is a client span named `<method> <host><template>`, as home-gateway names them
-export function tracedFetch(fetcher: typeof fetch = fetch): TracedFetch {
+export function tracedFetch(connection: string, fetcher: typeof fetch = fetch): TracedFetch {
   return (input, init) => {
     const { template: given, ...rest } = init ?? {};
     const url = new URL(String(input));
@@ -105,7 +171,16 @@ export function tracedFetch(fetcher: typeof fetch = fetch): TracedFetch {
         'url.full': `${url.origin}${redactedPath(url)}`,
       },
       async () => {
-        const response = await fetcher(input, rest);
+        const started = performance.now();
+        let response;
+        try {
+          response = await fetcher(input, rest);
+        } catch (error) {
+          record(connection, started, true);
+          throw error;
+        }
+
+        record(connection, started, response.status >= 400);
         trace.getActiveSpan()?.setAttribute('http.response.status_code', response.status);
         if (response.status >= 400) {
           failed(`${response.status}`);
