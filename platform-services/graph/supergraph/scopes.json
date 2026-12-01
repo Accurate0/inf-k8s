@@ -207,6 +207,8 @@
         "FluxApp",
         "Query.fluxApp",
         "Query.fluxApps",
+        "RegistryImage.fluxApps",
+        "RegistryImageRepository.fluxApps",
         "Subscription.fluxAppUpdates"
       ]
     },
@@ -241,8 +243,24 @@
       ]
     },
     {
+      "name": "forgejo:pull:read",
+      "description": "read pull requests",
+      "subgraph": "bridge",
+      "groups": [
+        "platform_admins"
+      ],
+      "clients": [
+        "graph"
+      ],
+      "fields": [
+        "ForgejoPullRequest",
+        "ForgejoRepository.pullRequests",
+        "Query.forgejoPullRequest"
+      ]
+    },
+    {
       "name": "forgejo:run:read",
-      "description": "read commits, ci runs and their jobs",
+      "description": "read repositories, commits, ci runs and their jobs",
       "subgraph": "bridge",
       "groups": [
         "platform_admins"
@@ -254,8 +272,12 @@
         "FluxImage.commit",
         "FluxImage.latestBuild",
         "ForgejoCommit",
+        "ForgejoPullRequest.head",
+        "ForgejoPullRequest.runs",
+        "ForgejoRepository",
         "ForgejoRun",
         "Query.forgejoCommit",
+        "Query.forgejoRepository",
         "Query.forgejoRuns"
       ]
     },
@@ -363,6 +385,7 @@
       "fields": [
         "FluxApp.workloads",
         "Query.kubernetesWorkloads",
+        "RegistryImage.workloads",
         "Subscription.kubernetesWorkloadUpdates"
       ]
     },

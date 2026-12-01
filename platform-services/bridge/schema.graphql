@@ -26,6 +26,15 @@ type Query {
 		@requiresScopes(scopes: [["forgejo:run:read"]])
 		@cost(weight: 5)
 		@listSize(slicingArguments: ["limit"], requireOneSlicingArgument: false)
+	"""
+	A repository by its `owner/repo` name.
+	"""
+	forgejoRepository(fullName: String!): ForgejoRepository
+		@requiresScopes(scopes: [["forgejo:run:read"]])
+		@cost(weight: 5)
+	forgejoPullRequest(repository: String!, number: Int!): ForgejoPullRequest
+		@requiresScopes(scopes: [["forgejo:pull:read"]])
+		@cost(weight: 5)
 }
 
 type Mutation {
@@ -70,7 +79,7 @@ type Subscription {
 		@requiresScopes(scopes: [["kubernetes:workload:read"]])
 }
 
-type FluxApp implements Node @key(fields: "id") @requiresScopes(scopes: [["flux:app:read"]]) {
+type FluxApp implements Node @key(fields: "id") @key(fields: "name") @requiresScopes(scopes: [["flux:app:read"]]) {
 	id: ID!
 	name: String!
 	ready: Boolean!
@@ -229,9 +238,12 @@ type KubernetesEvent {
 	lastSeenAt: DateTime
 }
 
-type ForgejoCommit implements Node @key(fields: "id") @requiresScopes(scopes: [["forgejo:run:read"]]) {
+type ForgejoCommit implements Node
+	@key(fields: "id")
+	@key(fields: "repository { fullName } sha")
+	@requiresScopes(scopes: [["forgejo:run:read"]]) {
 	id: ID!
-	repository: String!
+	repository: ForgejoRepository!
 	sha: String!
 	title: String
 	author: String
@@ -240,9 +252,16 @@ type ForgejoCommit implements Node @key(fields: "id") @requiresScopes(scopes: [[
 	runs: [ForgejoRun!] @cost(weight: 5) @listSize(assumedSize: 5)
 }
 
-type ForgejoRun implements Node @key(fields: "id") @requiresScopes(scopes: [["forgejo:run:read"]]) {
+type ForgejoRun implements Node
+	@key(fields: "id")
+	@key(fields: "repository { fullName } runId")
+	@requiresScopes(scopes: [["forgejo:run:read"]]) {
 	id: ID!
-	repository: String!
+	repository: ForgejoRepository!
+	"""
+	Forgejo's own id for the run, as in its api and the actions token's `run_id`.
+	"""
+	runId: Int!
 	number: Int!
 	workflow: String!
 	sha: String!
@@ -265,11 +284,84 @@ type ForgejoJob {
 	logTail(lines: Int! = 40): String @requiresScopes(scopes: [["forgejo:log:read"]]) @cost(weight: 25)
 }
 
-type RegistryImageRepository @key(fields: "id", resolvable: false) {
+type ForgejoRepository implements Node
+	@key(fields: "id")
+	@key(fields: "fullName")
+	@requiresScopes(scopes: [["forgejo:run:read"]]) {
 	id: ID!
+	"""
+	`owner/repo`.
+	"""
+	fullName: String!
+	url: String!
+	defaultBranch: String!
+	description: String
+	commit(sha: String!): ForgejoCommit @cost(weight: 5)
+	runs(workflow: String, limit: Int! = 20): [ForgejoRun!]
+		@cost(weight: 5)
+		@listSize(slicingArguments: ["limit"], requireOneSlicingArgument: false)
+	"""
+	Pull requests, most recently updated first.
+	"""
+	pullRequests(state: ForgejoPullRequestState! = OPEN, limit: Int! = 20): [ForgejoPullRequest!]
+		@requiresScopes(scopes: [["forgejo:pull:read"]])
+		@cost(weight: 5)
+		@listSize(slicingArguments: ["limit"], requireOneSlicingArgument: false)
 }
 
-type RegistryImage @key(fields: "repository digest", resolvable: false) {
+enum ForgejoPullRequestState {
+	OPEN
+	CLOSED
+	ALL
+}
+
+type ForgejoPullRequest implements Node
+	@key(fields: "id")
+	@key(fields: "repository { fullName } number")
+	@requiresScopes(scopes: [["forgejo:pull:read"]]) {
+	id: ID!
+	repository: ForgejoRepository!
+	number: Int!
+	title: String!
+	"""
+	`open` or `closed`.
+	"""
+	state: String!
+	merged: Boolean!
+	mergedAt: DateTime
+	author: String
+	url: String!
+	headRef: String
+	headSha: String!
+	head: ForgejoCommit @requiresScopes(scopes: [["forgejo:run:read"]]) @cost(weight: 5)
+	"""
+	Runs of the head commit.
+	"""
+	runs: [ForgejoRun!]
+		@requiresScopes(scopes: [["forgejo:run:read"]])
+		@cost(weight: 5)
+		@listSize(assumedSize: 5)
+}
+
+type RegistryImageRepository @key(fields: "id") {
+	id: ID!
+	"""
+	Flux apps that deploy an image from this repository.
+	"""
+	fluxApps: [FluxApp!] @requiresScopes(scopes: [["flux:app:read"]]) @listSize(assumedSize: 2)
+}
+
+type RegistryImage @key(fields: "repository digest") {
 	repository: String!
 	digest: String!
+	"""
+	Workloads with a pod running this exact image.
+	"""
+	workloads: [KubernetesWorkload!]
+		@requiresScopes(scopes: [["kubernetes:workload:read"]])
+		@listSize(assumedSize: 2)
+	"""
+	Flux apps with a pod running this exact image.
+	"""
+	fluxApps: [FluxApp!] @requiresScopes(scopes: [["flux:app:read"]]) @listSize(assumedSize: 2)
 }

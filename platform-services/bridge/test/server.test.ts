@@ -269,3 +269,99 @@ test('images link to the registry by repository and by the digests the pods run'
     await s.close();
   }
 });
+
+test('entities resolve by their compound keys', async () => {
+  const s = await stack();
+  try {
+    const { body } = await s.post(
+      `${ALL} forgejo:pull:read`,
+      `{ _entities(representations: [
+          {__typename: "FluxApp", name: "graph"},
+          {__typename: "ForgejoCommit", repository: {fullName: "anurag/k8s"}, sha: "20740f6"},
+          {__typename: "ForgejoRun", repository: {fullName: "anurag/k8s"}, runId: 3703},
+          {__typename: "ForgejoRepository", fullName: "anurag/k8s"},
+          {__typename: "ForgejoPullRequest", repository: {fullName: "anurag/k8s"}, number: 7}
+        ]) {
+          ... on FluxApp { id }
+          ... on ForgejoCommit { title repository { fullName } }
+          ... on ForgejoRun { runId number repository { defaultBranch } }
+          ... on ForgejoRepository { id url }
+          ... on ForgejoPullRequest { id merged }
+      } }`,
+    );
+    assert.equal(body.errors, undefined, JSON.stringify(body.errors));
+    assert.deepEqual(body.data._entities, [
+      { id: 'flux:app:graph' },
+      { title: 'update schemas', repository: { fullName: 'anurag/k8s' } },
+      { runId: 3703, number: 2682, repository: { defaultBranch: 'main' } },
+      { id: 'forgejo:repository:anurag/k8s', url: 'https://git/anurag/k8s' },
+      { id: 'forgejo:pullRequest:anurag/k8s:7', merged: true },
+    ]);
+  } finally {
+    await s.close();
+  }
+});
+
+test('repositories list pull requests, and pull requests their head runs', async () => {
+  const s = await stack();
+  try {
+    const { body } = await s.post(
+      `${ALL} forgejo:pull:read`,
+      `{ forgejoRepository(fullName: "anurag/k8s") { fullName description
+          pullRequests { number title author headRef runs { runId status } } } }`,
+    );
+    assert.equal(body.errors, undefined, JSON.stringify(body.errors));
+    assert.deepEqual(body.data.forgejoRepository, {
+      fullName: 'anurag/k8s',
+      description: 'cluster',
+      pullRequests: [
+        {
+          number: 7,
+          title: 'graph joins',
+          author: 'anurag',
+          headRef: 'joins',
+          runs: [{ runId: 3703, status: 'success' }],
+        },
+      ],
+    });
+
+    const missing = await s.post(ALL, '{ forgejoRepository(fullName: "anurag/nope") { id } }');
+    assert.deepEqual(missing.body.data, { forgejoRepository: null });
+
+    const noPulls = await s.post(
+      ALL,
+      '{ forgejoPullRequest(repository: "anurag/k8s", number: 7) { id } }',
+    );
+    assert.equal(noPulls.body.errors[0].message, 'missing scope forgejo:pull:read');
+  } finally {
+    await s.close();
+  }
+});
+
+test('registry images show the workloads and apps running them', async () => {
+  const s = await stack();
+  try {
+    const { body } = await s.post(
+      ALL,
+      `{ _entities(representations: [
+          {__typename: "RegistryImage", repository: "containers/graph-router", digest: "${DIGEST}"},
+          {__typename: "RegistryImage", repository: "containers/graph-router", digest: "sha256:other"},
+          {__typename: "RegistryImageRepository", id: "registry:imageRepository:containers/graph-router"}
+        ]) {
+          ... on RegistryImage { workloads { kind name namespace } fluxApps { name } }
+          ... on RegistryImageRepository { fluxApps { name } }
+      } }`,
+    );
+    assert.equal(body.errors, undefined, JSON.stringify(body.errors));
+    assert.deepEqual(body.data._entities, [
+      {
+        workloads: [{ kind: 'Deployment', name: 'router', namespace: 'graph' }],
+        fluxApps: [{ name: 'graph' }],
+      },
+      { workloads: [], fluxApps: [] },
+      { fluxApps: [{ name: 'graph' }] },
+    ]);
+  } finally {
+    await s.close();
+  }
+});

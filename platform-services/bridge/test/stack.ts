@@ -241,6 +241,32 @@ export const FORGEJO_ROUTES = {
     },
   ],
   '/actions/jobs/6108/logs': 'line 1\nline 2\npushed v1.0.75-204a20c\n',
+  '/repos/anurag/k8s': {
+    full_name: 'anurag/k8s',
+    html_url: 'https://git/anurag/k8s',
+    default_branch: 'main',
+    description: 'cluster',
+  },
+  '/pulls?state=open&sort=recentupdate&page=1&limit=20': [
+    {
+      number: 7,
+      title: 'graph joins',
+      state: 'open',
+      html_url: 'https://git/anurag/k8s/pulls/7',
+      user: { login: 'anurag' },
+      head: { sha: '204a20cbb3b0bf88', ref: 'joins' },
+    },
+  ],
+  '/pulls/7': {
+    number: 7,
+    title: 'graph joins',
+    state: 'closed',
+    merged: true,
+    merged_at: '2026-11-30T10:00:00Z',
+    html_url: 'https://git/anurag/k8s/pulls/7',
+    user: { login: 'anurag' },
+    head: { sha: '204a20cbb3b0bf88', ref: 'joins' },
+  },
   '/git/commits/20740f6': {
     sha: '20740f6aaa',
     commit: {

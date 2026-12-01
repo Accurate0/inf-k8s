@@ -27,7 +27,14 @@ import {
   type Workload,
   workloadsFor,
 } from './flux.ts';
-import type { Forgejo, ForgejoCommitJson, ForgejoJobJson, ForgejoRunJson } from './forgejo.ts';
+import type {
+  Forgejo,
+  ForgejoCommitJson,
+  ForgejoJobJson,
+  ForgejoPullJson,
+  ForgejoRepositoryJson,
+  ForgejoRunJson,
+} from './forgejo.ts';
 import { type Kubernetes, paths } from './kubernetes.ts';
 import type { Context, Resolvers } from './schema.ts';
 import { changed, updates } from './updates.ts';
@@ -81,6 +88,40 @@ interface JobModel {
   json: ForgejoJobJson;
 }
 
+interface RepositoryModel {
+  __typename: 'ForgejoRepository';
+  fullName: string;
+}
+
+interface PullModel {
+  __typename: 'ForgejoPullRequest';
+  repository: string;
+  json: ForgejoPullJson;
+}
+
+interface ImageRef {
+  __typename: 'RegistryImage';
+  repository: string;
+  digest: string;
+}
+
+interface ImageRepositoryRef {
+  __typename: 'RegistryImageRepository';
+  id: string;
+}
+
+interface Representation {
+  __typename?: string;
+  id?: string;
+  name?: string;
+  repository?: string | { fullName?: string };
+  sha?: string;
+  runId?: number;
+  fullName?: string;
+  number?: number;
+  digest?: string;
+}
+
 interface KubeEvent {
   metadata: Metadata & { creationTimestamp?: string };
   type?: string;
@@ -94,6 +135,8 @@ interface KubeEvent {
 }
 
 const RUN_PAGE = 50;
+const PULL_PAGE = 50;
+const IMAGE_REPOSITORY_ID = 'registry:imageRepository:';
 const BUILD_POLL_MS = 15_000;
 const RESTARTABLE = new Set(['Deployment', 'StatefulSet', 'DaemonSet']);
 const FAILED = ['failure', 'cancelled'];
@@ -184,6 +227,40 @@ export function resolvers(sources: Sources): Resolvers {
     return repository && digest ? { repository, digest } : null;
   };
 
+  const runsImage = (pod: Pod, repository: string, digest: string) =>
+    containers(pod).some((container) => {
+      const found = registryImage(container.image, imageDigest(container.status));
+      return found?.repository === repository && found.digest === digest;
+    });
+
+  const imageWorkloads = async ({ repository, digest }: ImageRef) =>
+    (await withPods(await workloads())).filter(({ pods }) =>
+      pods.some((pod) => runsImage(pod, repository, digest)),
+    );
+
+  const allApps = async () => {
+    const state = await cluster();
+    return appNames(state).flatMap((name) => {
+      const found = assemble(name, state);
+      return found ? [found] : [];
+    });
+  };
+
+  const imageApps = async ({ repository, digest }: ImageRef) => {
+    const [apps, all, pods] = await Promise.all([
+      allApps(),
+      workloads(),
+      kubernetes.list<Pod>(paths.pods),
+    ]);
+    return apps
+      .filter((candidate) =>
+        workloadsFor(candidate, all).some((workload) =>
+          podsOf(workload, pods).some((pod) => runsImage(pod, repository, digest)),
+        ),
+      )
+      .map(app);
+  };
+
   const runningTags = async ({ app, image }: ImageModel) =>
     [
       ...new Set(
@@ -213,6 +290,40 @@ export function resolvers(sources: Sources): Resolvers {
     const json = await forgejo.commit(repository, sha);
     return json && { __typename: 'ForgejoCommit', repository, json };
   };
+
+  const repositoryRef = (fullName: string): RepositoryModel => ({
+    __typename: 'ForgejoRepository',
+    fullName,
+  });
+
+  const repositoryOf = async (fullName: string) =>
+    (await forgejo.repository(fullName)) ? repositoryRef(fullName) : null;
+
+  const repositoryJson = async (fullName: string): Promise<ForgejoRepositoryJson> => {
+    const json = await forgejo.repository(fullName);
+    if (!json) {
+      throw userError(`no repository ${fullName}`, 'NOT_FOUND');
+    }
+    return json;
+  };
+
+  const pull =
+    (repository: string) =>
+    (json: ForgejoPullJson): PullModel => ({
+      __typename: 'ForgejoPullRequest',
+      repository,
+      json,
+    });
+
+  const pullOf = async (repository: string, number: number) => {
+    const json = await forgejo.pull(repository, number);
+    return json ? pull(repository)(json) : null;
+  };
+
+  const runsOf = async (repository: string, sha: string) =>
+    (await forgejo.runs(repository, RUN_PAGE))
+      .filter((candidate) => candidate.commit_sha === sha)
+      .map(run(repository));
 
   const run =
     (repository: string) =>
@@ -329,21 +440,59 @@ export function resolvers(sources: Sources): Resolvers {
     ]);
   };
 
-  const entity = async (representation: { __typename?: string; id?: string }) => {
-    const [service, node, ...rest] = (representation.id ?? '').split(':');
+  const entity = async (representation: Representation) => {
+    const { __typename: type, id = '' } = representation;
+    const owner =
+      typeof representation.repository === 'object'
+        ? representation.repository.fullName
+        : undefined;
+    const [service, node, ...rest] = id.split(':');
     const key = rest.join(':');
-    if (representation.__typename === 'FluxApp' && service === 'flux' && node === 'app') {
-      return findApp(key);
-    }
+    const parsed = forgejoKey(id);
 
-    const parsed = forgejoKey(representation.id ?? '');
-    if (representation.__typename === 'ForgejoCommit' && parsed?.node === 'commit') {
-      return (await commit(parsed.repository, parsed.key)) ?? null;
+    switch (type) {
+      case 'FluxApp':
+        if (representation.name !== undefined) {
+          return findApp(representation.name);
+        }
+        return service === 'flux' && node === 'app' ? findApp(key) : null;
+      case 'ForgejoCommit':
+        if (owner !== undefined && representation.sha !== undefined) {
+          return (await commit(owner, representation.sha)) ?? null;
+        }
+        return parsed?.node === 'commit'
+          ? ((await commit(parsed.repository, parsed.key)) ?? null)
+          : null;
+      case 'ForgejoRun':
+        if (owner !== undefined && representation.runId !== undefined) {
+          return freshRun(owner, representation.runId);
+        }
+        return parsed?.node === 'run' ? freshRun(parsed.repository, Number(parsed.key)) : null;
+      case 'ForgejoRepository':
+        if (representation.fullName !== undefined) {
+          return repositoryRef(representation.fullName);
+        }
+        return service === 'forgejo' && node === 'repository' && key ? repositoryOf(key) : null;
+      case 'ForgejoPullRequest':
+        if (owner !== undefined && representation.number !== undefined) {
+          return pullOf(owner, representation.number);
+        }
+        return parsed?.node === 'pullRequest' && /^\d+$/.test(parsed.key)
+          ? pullOf(parsed.repository, Number(parsed.key))
+          : null;
+      case 'RegistryImage':
+        return typeof representation.repository === 'string' && representation.digest !== undefined
+          ? {
+              __typename: type,
+              repository: representation.repository,
+              digest: representation.digest,
+            }
+          : null;
+      case 'RegistryImageRepository':
+        return id.startsWith(IMAGE_REPOSITORY_ID) ? { __typename: type, id } : null;
+      default:
+        return null;
     }
-    if (representation.__typename === 'ForgejoRun' && parsed?.node === 'run') {
-      return freshRun(parsed.repository, Number(parsed.key));
-    }
-    return null;
   };
 
   return {
@@ -368,10 +517,11 @@ export function resolvers(sources: Sources): Resolvers {
           .filter((json) => !workflow || json.workflow_id === workflow)
           .slice(0, clamp(limit, 1, RUN_PAGE))
           .map(run(repository)),
-      _entities: (
-        _,
-        { representations }: { representations: { __typename?: string; id?: string }[] },
-      ) => Promise.all(representations.map(entity)),
+      forgejoRepository: (_, { fullName }: { fullName: string }) => repositoryOf(fullName),
+      forgejoPullRequest: (_, { repository, number }: { repository: string; number: number }) =>
+        pullOf(repository, number),
+      _entities: (_, { representations }: { representations: Representation[] }) =>
+        Promise.all(representations.map(entity)),
       _service: () => ({ sdl: '' }),
     },
 
@@ -623,22 +773,20 @@ export function resolvers(sources: Sources): Resolvers {
 
     ForgejoCommit: {
       id: ({ repository, json }: CommitModel) => `forgejo:commit:${repository}:${json.sha}`,
-      repository: ({ repository }: CommitModel) => repository,
+      repository: ({ repository }: CommitModel) => repositoryRef(repository),
       sha: ({ json }: CommitModel) => json.sha,
       title: ({ json }: CommitModel) => json.commit.message.split('\n')[0] ?? null,
       author: ({ json }: CommitModel) => json.commit.author?.name ?? null,
       committedAt: ({ json }: CommitModel) => json.commit.author?.date ?? null,
       url: ({ repository, json }: CommitModel) =>
         json.html_url ?? `${forgejo.publicUrl}/${repository}/commit/${json.sha}`,
-      runs: async ({ repository, json }: CommitModel) =>
-        (await forgejo.runs(repository, RUN_PAGE))
-          .filter((candidate) => candidate.commit_sha === json.sha)
-          .map(run(repository)),
+      runs: ({ repository, json }: CommitModel) => runsOf(repository, json.sha),
     },
 
     ForgejoRun: {
       id: ({ repository, json }: RunModel) => `forgejo:run:${repository}:${json.id}`,
-      repository: ({ repository }: RunModel) => repository,
+      repository: ({ repository }: RunModel) => repositoryRef(repository),
+      runId: ({ json }: RunModel) => json.id,
       number: ({ json }: RunModel) => json.index_in_repo,
       workflow: ({ json }: RunModel) => json.workflow_id,
       sha: ({ json }: RunModel) => json.commit_sha,
@@ -661,6 +809,66 @@ export function resolvers(sources: Sources): Resolvers {
       url: ({ json }: JobModel) => json.html_url,
       logTail: ({ repository, json }: JobModel, { lines }: { lines: number }) =>
         forgejo.logTail(repository, json.id, lines),
+    },
+
+    ForgejoRepository: {
+      id: ({ fullName }: RepositoryModel) => `forgejo:repository:${fullName}`,
+      fullName: ({ fullName }: RepositoryModel) => fullName,
+      url: async ({ fullName }: RepositoryModel) => (await repositoryJson(fullName)).html_url,
+      defaultBranch: async ({ fullName }: RepositoryModel) =>
+        (await repositoryJson(fullName)).default_branch,
+      description: async ({ fullName }: RepositoryModel) =>
+        (await repositoryJson(fullName)).description || null,
+      commit: async ({ fullName }: RepositoryModel, { sha }: { sha: string }) =>
+        (await commit(fullName, sha)) ?? null,
+      runs: async (
+        { fullName }: RepositoryModel,
+        { workflow, limit }: { workflow?: string; limit: number },
+      ) =>
+        (await forgejo.runs(fullName, RUN_PAGE))
+          .filter((candidate) => !workflow || candidate.workflow_id === workflow)
+          .slice(0, clamp(limit, 1, RUN_PAGE))
+          .map(run(fullName)),
+      pullRequests: async (
+        { fullName }: RepositoryModel,
+        { state, limit }: { state: string; limit: number },
+      ) =>
+        (await forgejo.pulls(fullName, state.toLowerCase(), clamp(limit, 1, PULL_PAGE))).map(
+          pull(fullName),
+        ),
+    },
+
+    ForgejoPullRequest: {
+      id: ({ repository, json }: PullModel) => `forgejo:pullRequest:${repository}:${json.number}`,
+      repository: ({ repository }: PullModel) => repositoryRef(repository),
+      number: ({ json }: PullModel) => json.number,
+      title: ({ json }: PullModel) => json.title,
+      state: ({ json }: PullModel) => json.state,
+      merged: ({ json }: PullModel) => json.merged ?? Boolean(json.merged_at),
+      mergedAt: ({ json }: PullModel) => json.merged_at ?? null,
+      author: ({ json }: PullModel) => json.user?.login ?? null,
+      url: ({ json }: PullModel) => json.html_url,
+      headRef: ({ json }: PullModel) => json.head.ref ?? null,
+      headSha: ({ json }: PullModel) => json.head.sha,
+      head: async ({ repository, json }: PullModel) =>
+        (await commit(repository, json.head.sha)) ?? null,
+      runs: ({ repository, json }: PullModel) => runsOf(repository, json.head.sha),
+    },
+
+    RegistryImage: {
+      workloads: (ref: ImageRef) => imageWorkloads(ref),
+      fluxApps: (ref: ImageRef) => imageApps(ref),
+    },
+
+    RegistryImageRepository: {
+      fluxApps: async ({ id }: ImageRepositoryRef) => {
+        const path = id.slice(IMAGE_REPOSITORY_ID.length);
+        return (await allApps())
+          .filter((candidate) =>
+            candidate.images.some((image) => registryPath(image.repository) === path),
+          )
+          .map(app);
+      },
     },
   };
 }

@@ -27,6 +27,24 @@ export interface ForgejoCommitJson {
   commit: { message: string; author?: { name?: string; date?: string } };
 }
 
+export interface ForgejoRepositoryJson {
+  full_name: string;
+  html_url: string;
+  default_branch: string;
+  description?: string;
+}
+
+export interface ForgejoPullJson {
+  number: number;
+  title: string;
+  state: string;
+  html_url: string;
+  merged?: boolean;
+  merged_at?: string | null;
+  user?: { login?: string };
+  head: { sha: string; ref?: string };
+}
+
 const TIMEOUT_MS = 8_000;
 const TTL_MS = 15_000;
 
@@ -91,6 +109,26 @@ export class Forgejo {
     return this.#json(
       `/repos/${repository}/git/commits/${sha}`,
       '/repos/{owner}/{repo}/git/commits/{sha}',
+    );
+  }
+
+  repository(repository: string): Promise<ForgejoRepositoryJson | undefined> {
+    return this.#json(`/repos/${repository}`, '/repos/{owner}/{repo}');
+  }
+
+  pull(repository: string, number: number): Promise<ForgejoPullJson | undefined> {
+    return this.#json(
+      `/repos/${repository}/pulls/${number}`,
+      '/repos/{owner}/{repo}/pulls/{index}',
+    );
+  }
+
+  async pulls(repository: string, state: string, limit: number): Promise<ForgejoPullJson[]> {
+    return (
+      (await this.#json<ForgejoPullJson[]>(
+        `/repos/${repository}/pulls?state=${state}&sort=recentupdate&page=1&limit=${limit}`,
+        '/repos/{owner}/{repo}/pulls',
+      )) ?? []
     );
   }
 

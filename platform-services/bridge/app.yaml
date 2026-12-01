@@ -49,9 +49,10 @@ resources:
           grantedBy:
             - {groups: [platform_admins]}
         - name: forgejo:run:read
-          description: 'read commits, ci runs and their jobs'
+          description: 'read repositories, commits, ci runs and their jobs'
           grantedBy:
             - {groups: [platform_admins]}
+        - {name: forgejo:pull:read, description: read pull requests, grantedBy: [{groups: [platform_admins]}]}
         - {name: forgejo:log:read, description: read ci job logs, grantedBy: [{groups: [platform_admins]}]}
         - name: flux:app:write
           description: "reconcile, suspend and resume flux apps"
