@@ -14,7 +14,9 @@ import {
   forgejoDir,
   grafanaLogs,
   grafanaMetrics,
+  openbaoSecret,
   registryRepository,
+  secretPaths,
 } from '@/lib/links';
 import { appHealth } from '@/lib/status';
 import { DeliveryTab } from './app/DeliveryTab';
@@ -381,6 +383,14 @@ function Links({ app }: { app: AppData }) {
       ? [{ label: 'Source repository', href: app.source.repository }]
       : []),
     { label: 'Kustomization in Flux', href: fluxKustomization(app.name) },
+    ...(app.source?.resources ?? [])
+      .filter((resource) => resource.type === 'secret')
+      .flatMap((resource) =>
+        secretPaths(namespace ?? app.name, resource).map(({ label, path }) => ({
+          label: `OpenBao ${label}`,
+          href: openbaoSecret(path),
+        })),
+      ),
     ...(namespace
       ? [
           { label: 'Logs in Grafana', href: grafanaLogs(namespace) },

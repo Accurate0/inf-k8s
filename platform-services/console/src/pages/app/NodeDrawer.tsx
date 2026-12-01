@@ -4,7 +4,13 @@ import { Link } from 'react-router';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { Button, External, Field, Meter, Pill, Spinner } from '@/components/ui';
 import { ago, bytes, cores } from '@/lib/format';
-import { fluxHelmRelease, fluxKustomization, grafanaLogs } from '@/lib/links';
+import {
+  fluxHelmRelease,
+  fluxKustomization,
+  grafanaLogs,
+  openbaoSecret,
+  secretPaths,
+} from '@/lib/links';
 import { appHealth, workloadHealth } from '@/lib/status';
 import type { AppData } from '../AppPage';
 import { ContainerRow, Events, Json, LogTail, RestartButton } from './parts';
@@ -38,6 +44,9 @@ export function NodeDrawer({
     </aside>
   );
 }
+
+// app.yaml's namespace isn't in the graph; the app's workloads run in it, or it's named after the app
+const appNamespace = (app: AppData) => app.workloads?.[0]?.namespace ?? app.name;
 
 const Title = ({ kind, name }: { kind: string; name: string }) => (
   <div>
@@ -84,6 +93,15 @@ function Body({ app, selected }: { app: AppData; selected: Selected }) {
                   </External>
                 ))
             : null}
+          {resource.type === 'secret' ? (
+            <div className="space-y-1">
+              {secretPaths(appNamespace(app), resource).map(({ label, path }) => (
+                <External key={path} href={openbaoSecret(path)} className="block font-mono text-xs">
+                  OpenBao {label}
+                </External>
+              ))}
+            </div>
+          ) : null}
           <Json value={resource.spec} />
           <Link to={`/apps/${app.name}/spec`} className="text-xs text-accent hover:underline">
             Show in app.yaml
