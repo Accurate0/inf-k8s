@@ -36,6 +36,7 @@ test('flux renders an app kustomization over the cluster artifact', () => {
   assert.equal(ks.metadata.name, 'foo');
   assert.equal(ks.metadata.namespace, 'flux-system');
   assert.equal(ks.metadata.annotations['kustomize.toolkit.fluxcd.io/prune'], 'disabled');
+  assert.equal(ks.metadata.annotations['app.ortzi.cloud/path'], `${target.location}/foo/app.yaml`);
   assert.deepEqual(ks.spec.sourceRef, {
     kind: 'OCIRepository',
     name: 'flux-system',

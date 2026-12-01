@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-11-20T14:48:21.101Z
+# generated at 2026-12-01T14:04:08.399Z
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/kustomize.toolkit.fluxcd.io/kustomization_v1.json
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
@@ -8,6 +8,7 @@ metadata:
   namespace: flux-system
   annotations:
     event.toolkit.fluxcd.io/app: home-gateway
+    app.ortzi.cloud/path: projects/home-gateway/app.yaml
     kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   interval: 1h

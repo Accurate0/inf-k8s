@@ -5,6 +5,7 @@ import { HEADER } from '../generated.ts';
 import { sourceProvider } from '../providers/index.ts';
 import {
   APP_ANNOTATION,
+  APP_PATH_ANNOTATION,
   appPath,
   chartRepository,
   FLUX_NAMESPACE,
@@ -150,7 +151,11 @@ export function renderFlux(plan: Plan, overrides: FluxOverrides = {}): Map<strin
     metadata: {
       name: plan.name,
       namespace: FLUX_NAMESPACE,
-      annotations: { [APP_ANNOTATION]: plan.name, ...PRUNE_DISABLED },
+      annotations: {
+        [APP_ANNOTATION]: plan.name,
+        [APP_PATH_ANNOTATION]: `${plan.location}/${plan.name}/app.yaml`,
+        ...PRUNE_DISABLED,
+      },
     },
     spec: {
       interval: '1h',
