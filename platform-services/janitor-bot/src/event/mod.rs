@@ -75,6 +75,28 @@ impl BotEvent<'_> {
         }
     }
 
+    pub fn forgejo_repository(&self) -> Option<String> {
+        match self {
+            BotEvent::ForgejoPr(pr) => Some(format!("{}/{}", pr.owner, pr.repo)),
+            BotEvent::ForgejoPush(push) => Some(push.repository.clone()),
+            _ => None,
+        }
+    }
+
+    pub fn pr_number(&self) -> Option<u64> {
+        match self {
+            BotEvent::ForgejoPr(pr) => Some(pr.pr_number),
+            _ => None,
+        }
+    }
+
+    pub fn app_name(&self) -> Option<&str> {
+        match self {
+            BotEvent::Sync(sync) => Some(&sync.app_name),
+            _ => None,
+        }
+    }
+
     pub fn template_vars(&self) -> HashMap<String, String> {
         let mut vars: HashMap<String, String> = self
             .event_vars()

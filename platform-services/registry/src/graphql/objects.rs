@@ -205,12 +205,7 @@ impl Version {
     }
 
     async fn source(&self) -> Option<Source> {
-        self.0.source.clone().map(|source| Source {
-            repository: source.repository,
-            git_ref: source.git_ref,
-            sha: source.sha,
-            run_id: source.run_id,
-        })
+        self.0.source.clone().map(Source::from)
     }
 
     async fn yanked(&self) -> Option<Yanked> {
@@ -247,10 +242,77 @@ pub fn split_version_key(key: &str) -> Result<(&str, &str)> {
 #[derive(SimpleObject)]
 #[graphql(name = "RegistrySource")]
 pub struct Source {
-    repository: Option<String>,
+    repository: Option<ForgejoRepository>,
     git_ref: Option<String>,
     sha: Option<String>,
     run_id: Option<String>,
+    commit: Option<ForgejoCommit>,
+    run: Option<ForgejoRun>,
+}
+
+impl From<registry_api::Source> for Source {
+    fn from(source: registry_api::Source) -> Self {
+        let repository = source.repository.map(ForgejoRepository::new);
+        let commit = repository
+            .clone()
+            .zip(source.sha.clone())
+            .map(|(repository, sha)| ForgejoCommit { repository, sha });
+        let run = repository
+            .clone()
+            .zip(source.run_id.as_deref().and_then(|id| id.parse().ok()))
+            .map(|(repository, run_id)| ForgejoRun { repository, run_id });
+
+        Self {
+            repository,
+            git_ref: source.git_ref,
+            sha: source.sha,
+            run_id: source.run_id,
+            commit,
+            run,
+        }
+    }
+}
+
+#[derive(SimpleObject, Clone)]
+#[graphql(name = "ForgejoRepository", complex)]
+pub struct ForgejoRepository {
+    full_name: String,
+}
+
+impl ForgejoRepository {
+    pub fn new(full_name: String) -> Self {
+        Self { full_name }
+    }
+}
+
+#[ComplexObject]
+impl ForgejoRepository {
+    /// Trusted publishers that let this repository's workflows publish.
+    #[graphql(requires_scopes = "registry:publisher:manage")]
+    async fn registry_trusted_publishers(
+        &self,
+        ctx: &Context<'_>,
+    ) -> Result<Vec<TrustedPublisher>> {
+        Ok(TrustedPublisher::list(ctx, None)
+            .await?
+            .into_iter()
+            .filter(|publisher| publisher.0.repository == self.full_name)
+            .collect())
+    }
+}
+
+#[derive(SimpleObject)]
+#[graphql(name = "ForgejoCommit", unresolvable = "repository { fullName } sha")]
+pub struct ForgejoCommit {
+    repository: ForgejoRepository,
+    sha: String,
+}
+
+#[derive(SimpleObject)]
+#[graphql(name = "ForgejoRun", unresolvable = "repository { fullName } runId")]
+pub struct ForgejoRun {
+    repository: ForgejoRepository,
+    run_id: i32,
 }
 
 #[derive(SimpleObject)]
@@ -445,8 +507,8 @@ impl TrustedPublisher {
         &self.0.issuer
     }
 
-    async fn repository(&self) -> &str {
-        &self.0.repository
+    async fn repository(&self) -> ForgejoRepository {
+        ForgejoRepository::new(self.0.repository.clone())
     }
 
     async fn repository_id(&self) -> Option<&str> {
@@ -610,12 +672,7 @@ impl Image {
     }
 
     async fn source(&self) -> Option<Source> {
-        self.0.source.clone().map(|source| Source {
-            repository: source.repository,
-            git_ref: source.git_ref,
-            sha: source.sha,
-            run_id: source.run_id,
-        })
+        self.0.source.clone().map(Source::from)
     }
 
     async fn workflow_ref(&self) -> Option<&str> {

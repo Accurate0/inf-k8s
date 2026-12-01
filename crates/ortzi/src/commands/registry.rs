@@ -189,7 +189,7 @@ fn publisher_row(publisher: gql::TrustedPublisher) -> [String; 5] {
             publisher.ecosystem,
             publisher.package.map(|p| p.name).unwrap_or_default()
         ),
-        publisher.repository,
+        publisher.repository.full_name,
         publisher.ref_pattern.unwrap_or_else(|| "*".to_owned()),
         publisher.workflow.unwrap_or_else(|| "*".to_owned()),
     ]
@@ -215,7 +215,7 @@ async fn add_publisher(client: &Client, package: &str, trust: TrustArgs) -> anyh
         .registry_create_trusted_publisher;
     println!(
         "trusted {} ({}{}) to publish {package} [{}]",
-        publisher.repository,
+        publisher.repository.full_name,
         publisher.ref_pattern.as_deref().unwrap_or("any ref"),
         publisher
             .workflow

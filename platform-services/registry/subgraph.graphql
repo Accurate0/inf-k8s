@@ -5,6 +5,24 @@ The input/output is a string in RFC3339 format.
 """
 scalar DateTime
 
+type ForgejoCommit @key(fields: "repository { fullName } sha", resolvable: false) {
+	repository: ForgejoRepository!
+	sha: String!
+}
+
+type ForgejoRepository @key(fields: "fullName") {
+	fullName: String!
+	"""
+	Trusted publishers that let this repository's workflows publish.
+	"""
+	registryTrustedPublishers: [RegistryTrustedPublisher!]! @requiresScopes(scopes: [["registry:publisher:manage"]])
+}
+
+type ForgejoRun @key(fields: "repository { fullName } runId", resolvable: false) {
+	repository: ForgejoRepository!
+	runId: Int!
+}
+
 """
 A scalar that can represent any JSON value.
 """
@@ -312,10 +330,12 @@ type RegistrySigningKey implements Node @key(fields: "id") {
 }
 
 type RegistrySource {
-	repository: String
+	repository: ForgejoRepository
 	gitRef: String
 	sha: String
 	runId: String
+	commit: ForgejoCommit
+	run: ForgejoRun
 }
 
 enum RegistryTarget {
@@ -330,7 +350,7 @@ type RegistryTrustedPublisher implements Node @key(fields: "id") {
 	package: RegistryPackage
 	provider: String!
 	issuer: String!
-	repository: String!
+	repository: ForgejoRepository!
 	repositoryId: String
 	refPattern: String
 	workflow: String

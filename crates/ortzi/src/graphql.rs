@@ -75,12 +75,18 @@ pub struct PackageName {
 }
 
 #[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "ForgejoRepository")]
+pub struct ForgejoRepository {
+    pub full_name: String,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
 #[cynic(graphql_type = "RegistryTrustedPublisher")]
 pub struct TrustedPublisher {
     pub id: cynic::Id,
     pub ecosystem: String,
     pub package: Option<PackageName>,
-    pub repository: String,
+    pub repository: ForgejoRepository,
     pub ref_pattern: Option<String>,
     pub workflow: Option<String>,
 }

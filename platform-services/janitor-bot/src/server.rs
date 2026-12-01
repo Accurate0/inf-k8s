@@ -282,7 +282,9 @@ async fn handle_evaluate(
 
             let sync_event = flux_event.to_sync(app, sha);
             let matched = orchestrator.explain_sync(&state.clients, &sync_event).await;
-            orchestrator.evaluate_sync(&state.clients, &sync_event).await;
+            orchestrator
+                .evaluate_sync(&state.clients, &sync_event)
+                .await;
 
             (
                 StatusCode::OK,

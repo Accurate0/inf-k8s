@@ -5,6 +5,35 @@ The input/output is a string in RFC3339 format.
 """
 scalar DateTime
 
+type FluxApp @key(fields: "name") {
+	name: String!
+	"""
+	Recent rule evaluations of this app's flux sync events, oldest first.
+	"""
+	janitorEvaluations: [JanitorEvaluation!]! @requiresScopes(scopes: [["janitor:rule:read"]])
+}
+
+type ForgejoPullRequest @key(fields: "repository { fullName } number") {
+	repository: ForgejoRepository!
+	number: Int!
+	"""
+	Recent rule evaluations of this pull request, oldest first.
+	"""
+	janitorEvaluations: [JanitorEvaluation!]! @requiresScopes(scopes: [["janitor:rule:read"]])
+	"""
+	Which rules would match the pull request now, and which actions would run, without running them.
+	"""
+	janitorDryRun: [JanitorMatchedRule!]! @requiresScopes(scopes: [["janitor:rule:read"]])
+}
+
+type ForgejoRepository @key(fields: "fullName") {
+	fullName: String!
+	"""
+	Recent rule evaluations of events from this repository, oldest first.
+	"""
+	janitorEvaluations: [JanitorEvaluation!]! @requiresScopes(scopes: [["janitor:rule:read"]])
+}
+
 """
 A scalar that can represent any JSON value.
 """
@@ -32,6 +61,18 @@ type JanitorEvaluation {
 	eventKey: String!
 	matchedRules: [JanitorMatchedRule!]!
 	elapsedMs: Int!
+	"""
+	The Forgejo repository the event came from.
+	"""
+	repository: ForgejoRepository
+	"""
+	The pull request a `pr` event was about.
+	"""
+	pullRequest: ForgejoPullRequest
+	"""
+	The app a `flux_sync` event was about.
+	"""
+	fluxApp: FluxApp
 }
 
 type JanitorMatchedRule {

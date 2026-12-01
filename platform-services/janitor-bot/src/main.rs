@@ -11,8 +11,8 @@ use axum_tracing_opentelemetry::middleware::{OtelAxumLayer, OtelInResponseLayer}
 use chrono_tz::Australia;
 use janitor_bot::auth::{self, Authenticator, OAuthConfig};
 use janitor_bot::{
-    cache::CacheAccessor, clients::Clients, github::GitHubClient,
-    harbor::HarborClient, metrics, registry::RegistryClient,
+    cache::CacheAccessor, clients::Clients, github::GitHubClient, harbor::HarborClient, metrics,
+    registry::RegistryClient,
 };
 use janitor_bot::{event, rules, tracing_setup};
 use janitor_bot::{feature_flag::FeatureFlagClient, forgejo::ForgejoClient};

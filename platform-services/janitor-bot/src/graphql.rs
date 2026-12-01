@@ -13,6 +13,8 @@ use serde_json::Value;
 use subgraph::node::Ids;
 use subgraph::{AuthConfig, Authenticator};
 
+use janitor_bot::rules::EvalLogEntry;
+
 use crate::AppState;
 use crate::routes;
 
@@ -127,13 +129,57 @@ impl From<janitor_bot::rules::MatchedRule> for MatchedRule {
 }
 
 #[derive(SimpleObject, Clone)]
-#[graphql(name = "JanitorEvaluation")]
+#[graphql(name = "JanitorEvaluation", complex)]
 pub struct Evaluation {
     pub timestamp: DateTime<Utc>,
     pub event_kind: String,
     pub event_key: String,
     pub matched_rules: Vec<MatchedRule>,
     pub elapsed_ms: u64,
+    #[graphql(skip)]
+    pub repository: Option<String>,
+    #[graphql(skip)]
+    pub pr_number: Option<u64>,
+    #[graphql(skip)]
+    pub app: Option<String>,
+}
+
+impl From<EvalLogEntry> for Evaluation {
+    fn from(e: EvalLogEntry) -> Self {
+        Self {
+            timestamp: e.timestamp,
+            event_kind: e.event_kind,
+            event_key: e.event_key,
+            matched_rules: e.matched_rules.into_iter().map(Into::into).collect(),
+            elapsed_ms: e.elapsed_ms.try_into().unwrap_or(u64::MAX),
+            repository: e.repository,
+            pr_number: e.pr_number,
+            app: e.app,
+        }
+    }
+}
+
+#[ComplexObject]
+impl Evaluation {
+    /// The Forgejo repository the event came from.
+    async fn repository(&self) -> Option<ForgejoRepository> {
+        self.repository.clone().map(ForgejoRepository::new)
+    }
+
+    /// The pull request a `pr` event was about.
+    async fn pull_request(&self) -> Option<ForgejoPullRequest> {
+        let repository = self.repository.clone()?;
+        let number = i32::try_from(self.pr_number?).ok()?;
+        Some(ForgejoPullRequest {
+            repository: ForgejoRepository::new(repository),
+            number,
+        })
+    }
+
+    /// The app a `flux_sync` event was about.
+    async fn flux_app(&self) -> Option<FluxApp> {
+        self.app.clone().map(|name| FluxApp { name })
+    }
 }
 
 async fn evaluations(ctx: &Context<'_>) -> Vec<Evaluation> {
@@ -142,14 +188,113 @@ async fn evaluations(ctx: &Context<'_>) -> Vec<Evaluation> {
         .get_eval_log()
         .await
         .into_iter()
-        .map(|e| Evaluation {
-            timestamp: e.timestamp,
-            event_kind: e.event_kind,
-            event_key: e.event_key,
-            matched_rules: e.matched_rules.into_iter().map(Into::into).collect(),
-            elapsed_ms: e.elapsed_ms.try_into().unwrap_or(u64::MAX),
-        })
+        .map(Evaluation::from)
         .collect()
+}
+
+#[derive(SimpleObject, Clone)]
+#[graphql(name = "ForgejoRepository", complex)]
+pub struct ForgejoRepository {
+    full_name: String,
+}
+
+impl ForgejoRepository {
+    fn new(full_name: String) -> Self {
+        Self { full_name }
+    }
+}
+
+#[ComplexObject]
+impl ForgejoRepository {
+    /// Recent rule evaluations of events from this repository, oldest first.
+    #[graphql(requires_scopes = "janitor:rule:read")]
+    async fn janitor_evaluations(&self, ctx: &Context<'_>) -> Vec<Evaluation> {
+        let mut found = evaluations(ctx).await;
+        found.retain(|e| e.repository.as_deref() == Some(self.full_name.as_str()));
+        found
+    }
+}
+
+#[derive(InputObject)]
+#[graphql(name = "JanitorForgejoRepositoryKey")]
+pub struct ForgejoRepositoryKey {
+    full_name: String,
+}
+
+#[derive(SimpleObject)]
+#[graphql(name = "ForgejoPullRequest", complex)]
+pub struct ForgejoPullRequest {
+    repository: ForgejoRepository,
+    number: i32,
+}
+
+#[ComplexObject]
+impl ForgejoPullRequest {
+    /// Recent rule evaluations of this pull request, oldest first.
+    #[graphql(requires_scopes = "janitor:rule:read")]
+    async fn janitor_evaluations(&self, ctx: &Context<'_>) -> Vec<Evaluation> {
+        let number = u64::try_from(self.number).ok();
+        let mut found = evaluations(ctx).await;
+        found.retain(|e| {
+            e.repository.as_deref() == Some(self.repository.full_name.as_str())
+                && e.pr_number == number
+        });
+        found
+    }
+
+    /// Which rules would match the pull request now, and which actions would run, without running them.
+    #[graphql(requires_scopes = "janitor:rule:read")]
+    async fn janitor_dry_run(&self, ctx: &Context<'_>) -> Result<Vec<MatchedRule>> {
+        let (owner, repo) = self.repository.full_name.split_once('/').ok_or_else(|| {
+            Error::new(format!("{} is not owner/repo", self.repository.full_name))
+        })?;
+        dry_run(ctx, owner.to_owned(), repo.to_owned(), self.number.into()).await
+    }
+}
+
+#[derive(SimpleObject)]
+#[graphql(name = "FluxApp", complex)]
+pub struct FluxApp {
+    name: String,
+}
+
+#[ComplexObject]
+impl FluxApp {
+    /// Recent rule evaluations of this app's flux sync events, oldest first.
+    #[graphql(requires_scopes = "janitor:rule:read")]
+    async fn janitor_evaluations(&self, ctx: &Context<'_>) -> Vec<Evaluation> {
+        let mut found = evaluations(ctx).await;
+        found.retain(|e| e.app.as_deref() == Some(self.name.as_str()));
+        found
+    }
+}
+
+async fn dry_run(
+    ctx: &Context<'_>,
+    owner: String,
+    repo: String,
+    number: i64,
+) -> Result<Vec<MatchedRule>> {
+    let matched = outcome(
+        routes::handle_admin_dry_run(State(state(ctx)), Path((owner, repo, number))).await,
+    )?;
+    let matched: Vec<Value> = serde_json::from_value(matched.0)?;
+    Ok(matched
+        .into_iter()
+        .map(|m| MatchedRule {
+            name: m["name"].as_str().unwrap_or_default().to_owned(),
+            dry_run: m["dry_run"].as_bool().unwrap_or(false),
+            actions: m["actions"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|a| RuleAction {
+                    action: a["action"].as_str().unwrap_or_default().to_owned(),
+                    ran: a["ran"].as_bool().unwrap_or(false),
+                })
+                .collect(),
+        })
+        .collect())
 }
 
 #[derive(SimpleObject)]
@@ -266,26 +411,29 @@ impl QueryRoot {
         repo: String,
         number: i64,
     ) -> Result<Vec<MatchedRule>> {
-        let matched = outcome(
-            routes::handle_admin_dry_run(State(state(ctx)), Path((owner, repo, number))).await,
-        )?;
-        let matched: Vec<Value> = serde_json::from_value(matched.0)?;
-        Ok(matched
-            .into_iter()
-            .map(|m| MatchedRule {
-                name: m["name"].as_str().unwrap_or_default().to_owned(),
-                dry_run: m["dry_run"].as_bool().unwrap_or(false),
-                actions: m["actions"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .map(|a| RuleAction {
-                        action: a["action"].as_str().unwrap_or_default().to_owned(),
-                        ran: a["ran"].as_bool().unwrap_or(false),
-                    })
-                    .collect(),
-            })
-            .collect())
+        dry_run(ctx, owner, repo, number).await
+    }
+
+    #[graphql(entity)]
+    async fn find_forgejo_repository_by_full_name(&self, full_name: String) -> ForgejoRepository {
+        ForgejoRepository::new(full_name)
+    }
+
+    #[graphql(entity)]
+    async fn find_forgejo_pull_request(
+        &self,
+        repository: ForgejoRepositoryKey,
+        number: i32,
+    ) -> ForgejoPullRequest {
+        ForgejoPullRequest {
+            repository: ForgejoRepository::new(repository.full_name),
+            number,
+        }
+    }
+
+    #[graphql(entity)]
+    async fn find_flux_app_by_name(&self, name: String) -> FluxApp {
+        FluxApp { name }
     }
 
     #[graphql(entity)]
@@ -456,13 +604,7 @@ impl SubscriptionRoot {
                         continue;
                     }
                     since = Some(e.timestamp);
-                    yield Evaluation {
-                        timestamp: e.timestamp,
-                        event_kind: e.event_kind,
-                        event_key: e.event_key,
-                        matched_rules: e.matched_rules.into_iter().map(Into::into).collect(),
-                        elapsed_ms: e.elapsed_ms.try_into().unwrap_or(u64::MAX),
-                    };
+                    yield Evaluation::from(e);
                 }
             }
         }

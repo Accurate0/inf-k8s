@@ -105,7 +105,10 @@ mod tests {
     fn an_app_is_touched_by_its_source_or_its_kubernetes_dir() {
         assert!(touches("platform-services/graph/app.yaml", "graph"));
         assert!(touches("kubernetes/graph/app/helmrelease.yaml", "graph"));
-        assert!(touches("kubernetes/kube-system/etcd-backup/ks.yaml", "etcd-backup"));
+        assert!(touches(
+            "kubernetes/kube-system/etcd-backup/ks.yaml",
+            "etcd-backup"
+        ));
         assert!(!touches("kubernetes/graph-db/ks.yaml", "graph"));
         assert!(!touches("platform-services/graphite/app.yaml", "graph"));
     }

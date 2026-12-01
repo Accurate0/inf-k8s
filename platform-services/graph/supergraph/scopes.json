@@ -337,6 +337,10 @@
         "graph"
       ],
       "fields": [
+        "FluxApp.janitorEvaluations",
+        "ForgejoPullRequest.janitorDryRun",
+        "ForgejoPullRequest.janitorEvaluations",
+        "ForgejoRepository.janitorEvaluations",
         "Query.janitorDryRun",
         "Query.janitorEvaluations",
         "Query.janitorHealth",
@@ -580,6 +584,7 @@
         "registry"
       ],
       "fields": [
+        "ForgejoRepository.registryTrustedPublishers",
         "Mutation.registryCreateTrustedPublisher",
         "Mutation.registryDeleteTrustedPublisher",
         "Query.registryTrustedPublishers"

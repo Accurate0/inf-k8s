@@ -2,8 +2,8 @@ use async_graphql::{Context, ID, Object, Result};
 use uuid::Uuid;
 
 use super::objects::{
-    Artifact, AuditEntry, Image, ImageRepository, Package, PublishToken, SigningKey,
-    TrustedPublisher, Version, WhoAmI, split_version_key,
+    Artifact, AuditEntry, ForgejoRepository, Image, ImageRepository, Package, PublishToken,
+    SigningKey, TrustedPublisher, Version, WhoAmI, split_version_key,
 };
 use super::publishing::CatalogRef;
 use super::{Gql, IDS, principal, state};
@@ -118,6 +118,11 @@ impl QueryRoot {
         digest: String,
     ) -> Result<Image> {
         Image::by_digest(ctx, repository, digest).await
+    }
+
+    #[graphql(entity)]
+    async fn find_forgejo_repository_by_full_name(&self, full_name: String) -> ForgejoRepository {
+        ForgejoRepository::new(full_name)
     }
 
     #[graphql(entity)]

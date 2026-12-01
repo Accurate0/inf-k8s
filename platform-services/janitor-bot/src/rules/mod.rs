@@ -5,7 +5,7 @@ pub mod schema;
 
 use crate::clients::Clients;
 use crate::event::{
-    SyncEvent, BotEvent, CheckRunEvent, CommitStatusEvent, PrEvent, PushEvent, RawRequest,
+    BotEvent, CheckRunEvent, CommitStatusEvent, PrEvent, PushEvent, RawRequest, SyncEvent,
     WorkflowEvent,
 };
 use crate::metrics;
@@ -90,6 +90,9 @@ pub struct EvalLogEntry {
     pub timestamp: chrono::DateTime<chrono::Utc>,
     pub event_kind: String,
     pub event_key: String,
+    pub repository: Option<String>,
+    pub pr_number: Option<u64>,
+    pub app: Option<String>,
     pub matched_rules: Vec<MatchedRule>,
     pub elapsed_ms: u128,
 }
@@ -393,11 +396,7 @@ impl RulesOrchestrator {
         self.run_rules(clients, &bot_event, None).await;
     }
 
-    pub async fn explain_sync(
-        &self,
-        clients: &Clients,
-        event: &SyncEvent,
-    ) -> Vec<MatchedRule> {
+    pub async fn explain_sync(&self, clients: &Clients, event: &SyncEvent) -> Vec<MatchedRule> {
         let bot_event = BotEvent::Sync(event);
         self.explain_rules(&bot_event, clients).await
     }
@@ -655,6 +654,9 @@ impl RulesOrchestrator {
             timestamp: Utc::now(),
             event_kind: event.event_kind().to_string(),
             event_key: event.event_key(),
+            repository: event.forgejo_repository(),
+            pr_number: event.pr_number(),
+            app: event.app_name().map(str::to_owned),
             matched_rules: matched_rules_log,
             elapsed_ms: elapsed.as_millis(),
         })
