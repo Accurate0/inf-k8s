@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<229f37a56982aa79022e826a7d16f3c3>>
+ * @generated SignedSource<<cb9d0ae169b93f4a54600ac1e6883e43>>
  * @lightSyntaxTransform
  */
 
@@ -17,6 +17,7 @@ export type AppPage_app$data = {
     readonly message: string | null | undefined;
     readonly name: string;
     readonly ready: boolean;
+    readonly reconciling: boolean;
   }>;
   readonly id: string;
   readonly images: ReadonlyArray<{
@@ -55,6 +56,7 @@ export type AppPage_app$data = {
   readonly message: string | null | undefined;
   readonly name: string;
   readonly ready: boolean;
+  readonly reconciling: boolean;
   readonly revision: string | null | undefined;
   readonly source: {
     readonly changedOnMain: boolean | null | undefined;
@@ -164,122 +166,129 @@ v3 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "message",
+  "name": "reconciling",
   "storageKey": null
 },
 v4 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "revision",
+  "name": "message",
   "storageKey": null
 },
 v5 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "lastDeployedAt",
+  "name": "revision",
   "storageKey": null
 },
 v6 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "repository",
+  "name": "lastDeployedAt",
   "storageKey": null
 },
 v7 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "title",
+  "name": "repository",
   "storageKey": null
 },
 v8 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "url",
+  "name": "title",
   "storageKey": null
 },
 v9 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "status",
+  "name": "url",
   "storageKey": null
 },
 v10 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "startedAt",
+  "name": "status",
   "storageKey": null
 },
 v11 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "restarts",
+  "name": "startedAt",
   "storageKey": null
 },
 v12 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "waitingReason",
+  "name": "restarts",
   "storageKey": null
 },
 v13 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "cpu",
+  "name": "waitingReason",
   "storageKey": null
 },
 v14 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "cpuRequest",
+  "name": "cpu",
   "storageKey": null
 },
 v15 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "cpuLimit",
+  "name": "cpuRequest",
   "storageKey": null
 },
 v16 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "memory",
+  "name": "cpuLimit",
   "storageKey": null
 },
 v17 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "memoryRequest",
+  "name": "memory",
   "storageKey": null
 },
 v18 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "memoryLimit",
+  "name": "memoryRequest",
   "storageKey": null
 },
 v19 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "reason",
+  "name": "memoryLimit",
   "storageKey": null
 },
 v20 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "reason",
+  "storageKey": null
+},
+v21 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
@@ -296,6 +305,7 @@ return {
     (v1/*:: as any*/),
     (v2/*:: as any*/),
     (v3/*:: as any*/),
+    (v4/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -303,8 +313,8 @@ return {
       "name": "suspended",
       "storageKey": null
     },
-    (v4/*:: as any*/),
     (v5/*:: as any*/),
+    (v6/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -316,6 +326,7 @@ return {
         (v1/*:: as any*/),
         (v2/*:: as any*/),
         (v3/*:: as any*/),
+        (v4/*:: as any*/),
         {
           "alias": null,
           "args": null,
@@ -323,7 +334,7 @@ return {
           "name": "chartVersion",
           "storageKey": null
         },
-        (v5/*:: as any*/)
+        (v6/*:: as any*/)
       ],
       "storageKey": null
     },
@@ -335,7 +346,7 @@ return {
       "name": "images",
       "plural": true,
       "selections": [
-        (v6/*:: as any*/),
+        (v7/*:: as any*/),
         {
           "alias": null,
           "args": null,
@@ -393,7 +404,7 @@ return {
               "name": "sha",
               "storageKey": null
             },
-            (v7/*:: as any*/),
+            (v8/*:: as any*/),
             {
               "alias": null,
               "args": null,
@@ -408,7 +419,7 @@ return {
               "name": "committedAt",
               "storageKey": null
             },
-            (v8/*:: as any*/)
+            (v9/*:: as any*/)
           ],
           "storageKey": null
         },
@@ -428,8 +439,8 @@ return {
               "name": "number",
               "storageKey": null
             },
-            (v9/*:: as any*/),
-            (v7/*:: as any*/),
+            (v10/*:: as any*/),
+            (v8/*:: as any*/),
             {
               "alias": null,
               "args": null,
@@ -437,7 +448,7 @@ return {
               "name": "workflow",
               "storageKey": null
             },
-            (v10/*:: as any*/),
+            (v11/*:: as any*/),
             {
               "alias": null,
               "args": null,
@@ -445,7 +456,7 @@ return {
               "name": "stoppedAt",
               "storageKey": null
             },
-            (v8/*:: as any*/),
+            (v9/*:: as any*/),
             {
               "alias": null,
               "args": null,
@@ -456,8 +467,8 @@ return {
               "selections": [
                 (v0/*:: as any*/),
                 (v1/*:: as any*/),
-                (v9/*:: as any*/),
-                (v8/*:: as any*/)
+                (v10/*:: as any*/),
+                (v9/*:: as any*/)
               ],
               "storageKey": null
             }
@@ -505,8 +516,8 @@ return {
           "name": "images",
           "storageKey": null
         },
-        (v11/*:: as any*/),
         (v12/*:: as any*/),
+        (v13/*:: as any*/),
         {
           "alias": null,
           "args": null,
@@ -515,10 +526,10 @@ return {
           "name": "resources",
           "plural": false,
           "selections": [
-            (v13/*:: as any*/),
             (v14/*:: as any*/),
             (v15/*:: as any*/),
             (v16/*:: as any*/),
+            (v17/*:: as any*/),
             {
               "alias": null,
               "args": null,
@@ -526,8 +537,8 @@ return {
               "name": "memoryPeak",
               "storageKey": null
             },
-            (v17/*:: as any*/),
-            (v18/*:: as any*/)
+            (v18/*:: as any*/),
+            (v19/*:: as any*/)
           ],
           "storageKey": null
         },
@@ -555,8 +566,8 @@ return {
               "storageKey": null
             },
             (v2/*:: as any*/),
+            (v12/*:: as any*/),
             (v11/*:: as any*/),
-            (v10/*:: as any*/),
             {
               "alias": null,
               "args": null,
@@ -581,8 +592,8 @@ return {
                   "storageKey": null
                 },
                 (v2/*:: as any*/),
-                (v11/*:: as any*/),
                 (v12/*:: as any*/),
+                (v13/*:: as any*/),
                 {
                   "alias": null,
                   "args": null,
@@ -591,7 +602,7 @@ return {
                   "name": "lastTermination",
                   "plural": false,
                   "selections": [
-                    (v19/*:: as any*/),
+                    (v20/*:: as any*/),
                     {
                       "alias": null,
                       "args": null,
@@ -617,12 +628,12 @@ return {
                   "name": "resources",
                   "plural": false,
                   "selections": [
-                    (v13/*:: as any*/),
                     (v14/*:: as any*/),
                     (v15/*:: as any*/),
                     (v16/*:: as any*/),
                     (v17/*:: as any*/),
-                    (v18/*:: as any*/)
+                    (v18/*:: as any*/),
+                    (v19/*:: as any*/)
                   ],
                   "storageKey": null
                 }
@@ -646,9 +657,9 @@ return {
           "name": "events",
           "plural": true,
           "selections": [
+            (v21/*:: as any*/),
             (v20/*:: as any*/),
-            (v19/*:: as any*/),
-            (v3/*:: as any*/),
+            (v4/*:: as any*/),
             {
               "alias": null,
               "args": null,
@@ -691,8 +702,8 @@ return {
           "name": "path",
           "storageKey": null
         },
-        (v4/*:: as any*/),
-        (v8/*:: as any*/),
+        (v5/*:: as any*/),
+        (v9/*:: as any*/),
         {
           "alias": null,
           "args": null,
@@ -707,7 +718,7 @@ return {
           "name": "changedOnMain",
           "storageKey": null
         },
-        (v6/*:: as any*/),
+        (v7/*:: as any*/),
         {
           "alias": null,
           "args": null,
@@ -717,7 +728,7 @@ return {
           "plural": true,
           "selections": [
             (v1/*:: as any*/),
-            (v20/*:: as any*/),
+            (v21/*:: as any*/),
             {
               "alias": null,
               "args": null,
@@ -763,6 +774,6 @@ return {
 };
 })();
 
-(node as any).hash = "dea56a1a69e3b47d6343b674dae6078c";
+(node as any).hash = "e3917f9dd56ee0937a6beaf69cc1f790";
 
 export default node;

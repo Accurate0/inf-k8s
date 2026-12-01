@@ -11,7 +11,7 @@ import {
   openbaoSecret,
   secretPaths,
 } from '@/lib/links';
-import { appHealth, inProgress, workloadHealth } from '@/lib/status';
+import { appHealth, releaseHealth, workloadHealth } from '@/lib/status';
 import type { AppData } from '../AppPage';
 import { ContainerRow, Events, Json, LogTail, RestartButton } from './parts';
 
@@ -71,9 +71,7 @@ function Body({ app, selected }: { app: AppData; selected: Selected }) {
             <Field label="Suspended">{app.suspended ? 'yes' : 'no'}</Field>
           </dl>
           {app.message ? (
-            <p
-              className={`font-mono text-xs ${inProgress(app.message) ? 'text-warn' : 'text-bad'}`}
-            >
+            <p className={`font-mono text-xs ${app.reconciling ? 'text-warn' : 'text-bad'}`}>
               {app.message}
             </p>
           ) : null}
@@ -128,11 +126,7 @@ function Body({ app, selected }: { app: AppData; selected: Selected }) {
       return (
         <>
           <Title kind="HelmRelease" name={release.name} />
-          <Pill
-            health={
-              release.ready ? 'ready' : inProgress(release.message) ? 'progressing' : 'degraded'
-            }
-          />
+          <Pill health={releaseHealth(release)} />
           <dl className="grid grid-cols-2 gap-3">
             <Field label="Chart version">{release.chartVersion ?? '—'}</Field>
             <Field label="Deployed">{ago(release.lastDeployedAt)}</Field>

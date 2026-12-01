@@ -21,7 +21,7 @@ import { useMemo, useState } from 'react';
 import { Dot } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { ago } from '@/lib/format';
-import { appHealth, type Health, inProgress, workloadHealth } from '@/lib/status';
+import { appHealth, type Health, releaseHealth, workloadHealth } from '@/lib/status';
 import type { AppData } from '../AppPage';
 import { NodeDrawer, type Selected } from './NodeDrawer';
 
@@ -96,7 +96,7 @@ function build(app: AppData): Node[] {
       kind: 'HelmRelease',
       label: release.name.replace(`${app.name}-`, ''),
       detail: release.chartVersion ? `chart ${release.chartVersion}` : undefined,
-      health: release.ready ? 'ready' : inProgress(release.message) ? 'progressing' : 'degraded',
+      health: releaseHealth(release),
       icon: Layers,
       parent: 'app',
       selected: { kind: 'release', name: release.name },

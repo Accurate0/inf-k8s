@@ -30,6 +30,7 @@ export function AppsPage() {
           id
           name
           ready
+          reconciling
           suspended
           message
           revision

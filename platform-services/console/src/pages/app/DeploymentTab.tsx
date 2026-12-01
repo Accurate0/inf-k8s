@@ -7,6 +7,7 @@ import {
   Clock,
   Loader2,
   MinusCircle,
+  RefreshCw,
   RotateCw,
   ShieldCheck,
   XCircle,
@@ -25,9 +26,21 @@ import type { AppData } from '../AppPage';
 import type { DeploymentTabCancelMutation } from './__generated__/DeploymentTabCancelMutation.graphql';
 import type { DeploymentTabJobLogQuery } from './__generated__/DeploymentTabJobLogQuery.graphql';
 import type { DeploymentTabRegistryQuery } from './__generated__/DeploymentTabRegistryQuery.graphql';
+import type { DeploymentTabUpdateImagesMutation } from './__generated__/DeploymentTabUpdateImagesMutation.graphql';
 import type { DeploymentTabRerunMutation } from './__generated__/DeploymentTabRerunMutation.graphql';
 
 type Image = AppData['images'][number];
+
+const updateImages = graphql`
+  mutation DeploymentTabUpdateImagesMutation($name: String!) {
+    fluxUpdateImages(name: $name) {
+      id
+    }
+  }
+`;
+
+// stuck before git has the tag: a rescan or an automation run moves it along
+const NUDGEABLE = ['SCAN_PENDING', 'SELECTED'];
 
 const rerun = graphql`
   mutation DeploymentTabRerunMutation($id: ID!) {
@@ -54,7 +67,7 @@ export function DeploymentTab({ app }: { app: AppData }) {
   return (
     <div className="space-y-4">
       {app.images.map((image) => (
-        <ImageCard key={image.repository} image={image} />
+        <ImageCard key={image.repository} app={app.name} image={image} />
       ))}
       <ErrorBoundary
         fallback={(error) => (
@@ -129,7 +142,7 @@ function Pipeline({ stage }: { stage: string | null | undefined }) {
   );
 }
 
-function ImageCard({ image }: { image: Image }) {
+function ImageCard({ app, image }: { app: string; image: Image }) {
   const [log, setLog] = useState<string | null>(null);
   const build = image.latestBuild;
   const registry = registryRepository(image.repository);
@@ -149,7 +162,20 @@ function ImageCard({ image }: { image: Image }) {
       <div className="space-y-4 p-4">
         {image.stage ? <Pipeline stage={image.stage} /> : null}
         {image.blocker ? (
-          <p className="rounded-md bg-warn/10 px-3 py-2 text-xs text-warn">{image.blocker}</p>
+          <div className="flex items-center gap-3 rounded-md bg-warn/10 px-3 py-2 text-xs text-warn">
+            <p className="flex-1">{image.blocker}</p>
+            {NUDGEABLE.includes(image.stage ?? '') ? (
+              <Action<DeploymentTabUpdateImagesMutation>
+                mutation={updateImages}
+                variables={{ name: app }}
+                scope="flux:app:write"
+                done={`Asked Flux to rescan and update ${app}'s images`}
+              >
+                <RefreshCw className="size-4" />
+                Update images
+              </Action>
+            ) : null}
+          </div>
         ) : null}
 
         <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">

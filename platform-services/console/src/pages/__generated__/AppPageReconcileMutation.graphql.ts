@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<b7137c1a184fb37a1baab4b4f82d84e5>>
+ * @generated SignedSource<<f982d7643fb4f09b466d7347755ac60d>>
  * @lightSyntaxTransform
  */
 
@@ -16,6 +16,7 @@ export type AppPageReconcileMutation$data = {
     readonly id: string;
     readonly message: string | null | undefined;
     readonly ready: boolean;
+    readonly reconciling: boolean;
   } | null | undefined;
 };
 export type AppPageReconcileMutation = {
@@ -64,6 +65,13 @@ v1 = [
         "alias": null,
         "args": null,
         "kind": "ScalarField",
+        "name": "reconciling",
+        "storageKey": null
+      },
+      {
+        "alias": null,
+        "args": null,
+        "kind": "ScalarField",
         "name": "message",
         "storageKey": null
       }
@@ -89,16 +97,16 @@ return {
     "selections": (v1/*:: as any*/)
   },
   "params": {
-    "cacheID": "e1bdad368817adeacf3258ea34ca255b",
+    "cacheID": "2c468297cad141cb4fe3481a65bb5b88",
     "id": null,
     "metadata": {},
     "name": "AppPageReconcileMutation",
     "operationKind": "mutation",
-    "text": "mutation AppPageReconcileMutation(\n  $name: String!\n) {\n  fluxReconcile(name: $name) {\n    id\n    ready\n    message\n  }\n}\n"
+    "text": "mutation AppPageReconcileMutation(\n  $name: String!\n) {\n  fluxReconcile(name: $name) {\n    id\n    ready\n    reconciling\n    message\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "83e9c3bd226d55f0a9be4b112a962cef";
+(node as any).hash = "3a727dd297987eb9953b6c7cc4378f27";
 
 export default node;

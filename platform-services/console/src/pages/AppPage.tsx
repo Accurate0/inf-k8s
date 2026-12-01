@@ -40,6 +40,7 @@ const appFragment = graphql`
     id
     name
     ready
+    reconciling
     message
     suspended
     revision
@@ -47,6 +48,7 @@ const appFragment = graphql`
     helmReleases {
       name
       ready
+      reconciling
       message
       chartVersion
       lastDeployedAt
@@ -165,6 +167,7 @@ const reconcile = graphql`
     fluxReconcile(name: $name) {
       id
       ready
+      reconciling
       message
     }
   }

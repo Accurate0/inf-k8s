@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<44cc98dab096014830911d3a0b3f6d34>>
+ * @generated SignedSource<<eb06ca3dfc4e1fbfb4f98716f9677e52>>
  * @lightSyntaxTransform
  */
 
@@ -62,122 +62,129 @@ v5 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "message",
+  "name": "reconciling",
   "storageKey": null
 },
 v6 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "revision",
+  "name": "message",
   "storageKey": null
 },
 v7 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "lastDeployedAt",
+  "name": "revision",
   "storageKey": null
 },
 v8 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "repository",
+  "name": "lastDeployedAt",
   "storageKey": null
 },
 v9 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "title",
+  "name": "repository",
   "storageKey": null
 },
 v10 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "url",
+  "name": "title",
   "storageKey": null
 },
 v11 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "status",
+  "name": "url",
   "storageKey": null
 },
 v12 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "startedAt",
+  "name": "status",
   "storageKey": null
 },
 v13 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "restarts",
+  "name": "startedAt",
   "storageKey": null
 },
 v14 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "waitingReason",
+  "name": "restarts",
   "storageKey": null
 },
 v15 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "cpu",
+  "name": "waitingReason",
   "storageKey": null
 },
 v16 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "cpuRequest",
+  "name": "cpu",
   "storageKey": null
 },
 v17 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "cpuLimit",
+  "name": "cpuRequest",
   "storageKey": null
 },
 v18 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "memory",
+  "name": "cpuLimit",
   "storageKey": null
 },
 v19 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "memoryRequest",
+  "name": "memory",
   "storageKey": null
 },
 v20 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "memoryLimit",
+  "name": "memoryRequest",
   "storageKey": null
 },
 v21 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "reason",
+  "name": "memoryLimit",
   "storageKey": null
 },
 v22 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "reason",
+  "storageKey": null
+},
+v23 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
@@ -229,6 +236,7 @@ return {
           (v3/*:: as any*/),
           (v4/*:: as any*/),
           (v5/*:: as any*/),
+          (v6/*:: as any*/),
           {
             "alias": null,
             "args": null,
@@ -236,8 +244,8 @@ return {
             "name": "suspended",
             "storageKey": null
           },
-          (v6/*:: as any*/),
           (v7/*:: as any*/),
+          (v8/*:: as any*/),
           {
             "alias": null,
             "args": null,
@@ -249,6 +257,7 @@ return {
               (v3/*:: as any*/),
               (v4/*:: as any*/),
               (v5/*:: as any*/),
+              (v6/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -256,7 +265,7 @@ return {
                 "name": "chartVersion",
                 "storageKey": null
               },
-              (v7/*:: as any*/)
+              (v8/*:: as any*/)
             ],
             "storageKey": null
           },
@@ -268,7 +277,7 @@ return {
             "name": "images",
             "plural": true,
             "selections": [
-              (v8/*:: as any*/),
+              (v9/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -326,7 +335,7 @@ return {
                     "name": "sha",
                     "storageKey": null
                   },
-                  (v9/*:: as any*/),
+                  (v10/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -341,7 +350,7 @@ return {
                     "name": "committedAt",
                     "storageKey": null
                   },
-                  (v10/*:: as any*/),
+                  (v11/*:: as any*/),
                   (v2/*:: as any*/)
                 ],
                 "storageKey": null
@@ -362,8 +371,8 @@ return {
                     "name": "number",
                     "storageKey": null
                   },
-                  (v11/*:: as any*/),
-                  (v9/*:: as any*/),
+                  (v12/*:: as any*/),
+                  (v10/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -371,7 +380,7 @@ return {
                     "name": "workflow",
                     "storageKey": null
                   },
-                  (v12/*:: as any*/),
+                  (v13/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -379,7 +388,7 @@ return {
                     "name": "stoppedAt",
                     "storageKey": null
                   },
-                  (v10/*:: as any*/),
+                  (v11/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -390,8 +399,8 @@ return {
                     "selections": [
                       (v2/*:: as any*/),
                       (v3/*:: as any*/),
-                      (v11/*:: as any*/),
-                      (v10/*:: as any*/)
+                      (v12/*:: as any*/),
+                      (v11/*:: as any*/)
                     ],
                     "storageKey": null
                   }
@@ -439,8 +448,8 @@ return {
                 "name": "images",
                 "storageKey": null
               },
-              (v13/*:: as any*/),
               (v14/*:: as any*/),
+              (v15/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -449,10 +458,10 @@ return {
                 "name": "resources",
                 "plural": false,
                 "selections": [
-                  (v15/*:: as any*/),
                   (v16/*:: as any*/),
                   (v17/*:: as any*/),
                   (v18/*:: as any*/),
+                  (v19/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -460,8 +469,8 @@ return {
                     "name": "memoryPeak",
                     "storageKey": null
                   },
-                  (v19/*:: as any*/),
-                  (v20/*:: as any*/)
+                  (v20/*:: as any*/),
+                  (v21/*:: as any*/)
                 ],
                 "storageKey": null
               },
@@ -489,8 +498,8 @@ return {
                     "storageKey": null
                   },
                   (v4/*:: as any*/),
+                  (v14/*:: as any*/),
                   (v13/*:: as any*/),
-                  (v12/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -515,8 +524,8 @@ return {
                         "storageKey": null
                       },
                       (v4/*:: as any*/),
-                      (v13/*:: as any*/),
                       (v14/*:: as any*/),
+                      (v15/*:: as any*/),
                       {
                         "alias": null,
                         "args": null,
@@ -525,7 +534,7 @@ return {
                         "name": "lastTermination",
                         "plural": false,
                         "selections": [
-                          (v21/*:: as any*/),
+                          (v22/*:: as any*/),
                           {
                             "alias": null,
                             "args": null,
@@ -551,12 +560,12 @@ return {
                         "name": "resources",
                         "plural": false,
                         "selections": [
-                          (v15/*:: as any*/),
                           (v16/*:: as any*/),
                           (v17/*:: as any*/),
                           (v18/*:: as any*/),
                           (v19/*:: as any*/),
-                          (v20/*:: as any*/)
+                          (v20/*:: as any*/),
+                          (v21/*:: as any*/)
                         ],
                         "storageKey": null
                       }
@@ -580,9 +589,9 @@ return {
                 "name": "events",
                 "plural": true,
                 "selections": [
+                  (v23/*:: as any*/),
                   (v22/*:: as any*/),
-                  (v21/*:: as any*/),
-                  (v5/*:: as any*/),
+                  (v6/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -625,8 +634,8 @@ return {
                 "name": "path",
                 "storageKey": null
               },
-              (v6/*:: as any*/),
-              (v10/*:: as any*/),
+              (v7/*:: as any*/),
+              (v11/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -641,7 +650,7 @@ return {
                 "name": "changedOnMain",
                 "storageKey": null
               },
-              (v8/*:: as any*/),
+              (v9/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -651,7 +660,7 @@ return {
                 "plural": true,
                 "selections": [
                   (v3/*:: as any*/),
-                  (v22/*:: as any*/),
+                  (v23/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -697,12 +706,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "768871c71e8eb15a970ea40aeffd3e42",
+    "cacheID": "645d51ec7cd52c269857536ff9bd82b3",
     "id": null,
     "metadata": {},
     "name": "AppPageSubscription",
     "operationKind": "subscription",
-    "text": "subscription AppPageSubscription(\n  $name: String!\n) {\n  fluxAppUpdates(name: $name) {\n    ...AppPage_app\n    id\n  }\n}\n\nfragment AppPage_app on FluxApp {\n  id\n  name\n  ready\n  message\n  suspended\n  revision\n  lastDeployedAt\n  helmReleases {\n    name\n    ready\n    message\n    chartVersion\n    lastDeployedAt\n  }\n  images {\n    repository\n    desiredTag\n    selectedTag\n    lastScanAt\n    runningTags\n    stage\n    blocker\n    commit {\n      sha\n      title\n      author\n      committedAt\n      url\n      id\n    }\n    latestBuild {\n      id\n      number\n      status\n      title\n      workflow\n      startedAt\n      stoppedAt\n      url\n      jobs {\n        id\n        name\n        status\n        url\n      }\n    }\n  }\n  workloads {\n    kind\n    name\n    namespace\n    ready\n    desired\n    images\n    restarts\n    waitingReason\n    resources {\n      cpu\n      cpuRequest\n      cpuLimit\n      memory\n      memoryPeak\n      memoryRequest\n      memoryLimit\n    }\n    pods {\n      name\n      phase\n      node\n      ready\n      restarts\n      startedAt\n      containers {\n        name\n        image\n        imageDigest\n        ready\n        restarts\n        waitingReason\n        lastTermination {\n          reason\n          exitCode\n          finishedAt\n        }\n        resources {\n          cpu\n          cpuRequest\n          cpuLimit\n          memory\n          memoryRequest\n          memoryLimit\n        }\n      }\n    }\n    events(limit: 20) {\n      type\n      reason\n      message\n      count\n      object\n      lastSeenAt\n    }\n  }\n  source {\n    path\n    revision\n    url\n    yaml\n    changedOnMain\n    repository\n    resources {\n      name\n      type\n      spec\n    }\n    routes {\n      name\n      gateway\n      hosts\n    }\n  }\n}\n"
+    "text": "subscription AppPageSubscription(\n  $name: String!\n) {\n  fluxAppUpdates(name: $name) {\n    ...AppPage_app\n    id\n  }\n}\n\nfragment AppPage_app on FluxApp {\n  id\n  name\n  ready\n  reconciling\n  message\n  suspended\n  revision\n  lastDeployedAt\n  helmReleases {\n    name\n    ready\n    reconciling\n    message\n    chartVersion\n    lastDeployedAt\n  }\n  images {\n    repository\n    desiredTag\n    selectedTag\n    lastScanAt\n    runningTags\n    stage\n    blocker\n    commit {\n      sha\n      title\n      author\n      committedAt\n      url\n      id\n    }\n    latestBuild {\n      id\n      number\n      status\n      title\n      workflow\n      startedAt\n      stoppedAt\n      url\n      jobs {\n        id\n        name\n        status\n        url\n      }\n    }\n  }\n  workloads {\n    kind\n    name\n    namespace\n    ready\n    desired\n    images\n    restarts\n    waitingReason\n    resources {\n      cpu\n      cpuRequest\n      cpuLimit\n      memory\n      memoryPeak\n      memoryRequest\n      memoryLimit\n    }\n    pods {\n      name\n      phase\n      node\n      ready\n      restarts\n      startedAt\n      containers {\n        name\n        image\n        imageDigest\n        ready\n        restarts\n        waitingReason\n        lastTermination {\n          reason\n          exitCode\n          finishedAt\n        }\n        resources {\n          cpu\n          cpuRequest\n          cpuLimit\n          memory\n          memoryRequest\n          memoryLimit\n        }\n      }\n    }\n    events(limit: 20) {\n      type\n      reason\n      message\n      count\n      object\n      lastSeenAt\n    }\n  }\n  source {\n    path\n    revision\n    url\n    yaml\n    changedOnMain\n    repository\n    resources {\n      name\n      type\n      spec\n    }\n    routes {\n      name\n      gateway\n      hosts\n    }\n  }\n}\n"
   }
 };
 })();

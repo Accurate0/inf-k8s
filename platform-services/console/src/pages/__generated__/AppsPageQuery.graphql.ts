@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<0f29bb8ed1e3270557ba1fc6cbd6a526>>
+ * @generated SignedSource<<4477de610c4142dd19863779b02118ae>>
  * @lightSyntaxTransform
  */
 
@@ -16,6 +16,7 @@ export type AppsPageQuery$data = {
     readonly message: string | null | undefined;
     readonly name: string;
     readonly ready: boolean;
+    readonly reconciling: boolean;
     readonly revision: string | null | undefined;
     readonly source: {
       readonly changedOnMain: boolean | null | undefined;
@@ -68,6 +69,13 @@ v1 = [
         "storageKey": null
       },
       (v0/*:: as any*/),
+      {
+        "alias": null,
+        "args": null,
+        "kind": "ScalarField",
+        "name": "reconciling",
+        "storageKey": null
+      },
       {
         "alias": null,
         "args": null,
@@ -180,16 +188,16 @@ return {
     "selections": (v1/*:: as any*/)
   },
   "params": {
-    "cacheID": "be5f26b91edeec3b9e255d9727a071d0",
+    "cacheID": "ea143077a1d73561ecf2da674b3e78eb",
     "id": null,
     "metadata": {},
     "name": "AppsPageQuery",
     "operationKind": "query",
-    "text": "query AppsPageQuery {\n  fluxApps {\n    id\n    name\n    ready\n    suspended\n    message\n    revision\n    lastDeployedAt\n    source {\n      path\n      changedOnMain\n      routes {\n        hosts\n      }\n    }\n    workloads {\n      ready\n      desired\n    }\n  }\n}\n"
+    "text": "query AppsPageQuery {\n  fluxApps {\n    id\n    name\n    ready\n    reconciling\n    suspended\n    message\n    revision\n    lastDeployedAt\n    source {\n      path\n      changedOnMain\n      routes {\n        hosts\n      }\n    }\n    workloads {\n      ready\n      desired\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "ef60bb38681ea50397c9dc76e5d95237";
+(node as any).hash = "2d56172aec36111f4103b20742744d5c";
 
 export default node;
