@@ -120,7 +120,7 @@ export function LogTail({ app, pod, container }: { app: string; pod: string; con
       }
     `,
     { name: app, previous },
-    { fetchKey, fetchPolicy: 'network-only' },
+    { fetchKey, fetchPolicy: 'store-and-network' },
   );
   const tail = data.fluxApp?.workloads
     ?.flatMap((w) => w.pods ?? [])

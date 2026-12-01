@@ -319,7 +319,7 @@ function JobLog({ runId, jobId }: { runId: string; jobId: string }) {
       }
     `,
     { id: runId },
-    { fetchKey: tick, fetchPolicy: tick === 0 ? 'network-only' : 'store-and-network' },
+    { fetchKey: tick, fetchPolicy: 'store-and-network' },
   );
   const job = data.node?.jobs?.find((j) => j.id === jobId);
   const live = Boolean(job && !FINISHED.includes(job.status));
