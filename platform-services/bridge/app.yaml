@@ -29,6 +29,8 @@ resources:
       - {apiGroups: [apps], resources: [deployments, statefulsets, daemonsets], verbs: [patch]}
   - {name: forgejo, type: platform, export: forgejo-internal}
   - {name: traces, type: platform, export: tracing}
+  - {name: metrics, type: platform, export: metrics}
+  - {name: logs, type: platform, export: logs}
   - name: bridge
     type: subgraph
     prefixes: [flux, forgejo, kubernetes]
@@ -77,6 +79,8 @@ workloads:
       SUBGRAPH_AUTH: {subgraph: bridge}
       FORGEJO_URL: {resource: forgejo}
       OTEL_TRACING_URL: {resource: traces}
+      PROMETHEUS_URL: {resource: metrics}
+      LOKI_URL: {resource: logs}
       NODE_EXTRA_CA_CERTS: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
     envFrom:
       - {secret: bridge}

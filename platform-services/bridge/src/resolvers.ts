@@ -7,6 +7,7 @@ import {
   assemble,
   type Cluster,
   type ConfigMap,
+  type ContainerResources,
   type ContainerStatus,
   containerImages,
   type FluxObject,
@@ -36,12 +37,16 @@ import type {
   ForgejoRunJson,
 } from './forgejo.ts';
 import { type Kubernetes, paths } from './kubernetes.ts';
+import { type Loki, podPattern } from './loki.ts';
+import { parseQuantity, type Prometheus } from './prometheus.ts';
 import type { Context, Resolvers } from './schema.ts';
 import { changed, updates } from './updates.ts';
 
 export interface Sources {
   kubernetes: Kubernetes;
   forgejo: Forgejo;
+  prometheus: Prometheus;
+  loki: Loki;
   // the repository in-repo apps are built from, by their app-<name>.yaml workflow
   buildRepository: string;
   // images on this host are in the registry subgraph's ledger
@@ -68,7 +73,18 @@ interface ContainerModel {
   pod: Pod;
   name: string;
   image: string;
+  resources?: ContainerResources;
   status?: ContainerStatus;
+}
+
+interface ResourcesModel {
+  cpu?: number;
+  cpuRequest?: number;
+  cpuLimit?: number;
+  memory?: number;
+  memoryPeak?: number;
+  memoryRequest?: number;
+  memoryLimit?: number;
 }
 
 interface CommitModel {
@@ -169,7 +185,7 @@ const eventSeenAt = (event: KubeEvent) =>
   event.metadata.creationTimestamp;
 
 export function resolvers(sources: Sources): Resolvers {
-  const { kubernetes, forgejo } = sources;
+  const { kubernetes, forgejo, prometheus, loki } = sources;
   const registryHost = sources.registryHost ?? 'registry.anurag.sh';
   const debounceMs = sources.debounceMs ?? 1_000;
 
@@ -210,12 +226,42 @@ export function resolvers(sources: Sources): Resolvers {
   const appWorkloads = async (app: App) => withPods(workloadsFor(app, await workloads()));
 
   const containers = (pod: Pod): ContainerModel[] =>
-    (pod.spec?.containers ?? []).map(({ name, image }) => ({
+    (pod.spec?.containers ?? []).map(({ name, image, resources }) => ({
       pod,
       name,
       image,
+      resources,
       status: pod.status?.containerStatuses?.find((status) => status.name === name),
     }));
+
+  const containerResources = async ({
+    pod,
+    name,
+    resources,
+  }: ContainerModel): Promise<ResourcesModel> => {
+    const usage = (await prometheus.namespaceUsage(pod.metadata.namespace ?? 'default')).get(
+      `${pod.metadata.name}/${name}`,
+    );
+    return {
+      ...usage,
+      cpuRequest: parseQuantity(resources?.requests?.cpu),
+      cpuLimit: parseQuantity(resources?.limits?.cpu),
+      memoryRequest: parseQuantity(resources?.requests?.memory),
+      memoryLimit: parseQuantity(resources?.limits?.memory),
+    };
+  };
+
+  const summed = (list: ResourcesModel[]): ResourcesModel | null => {
+    const total: ResourcesModel = {};
+    for (const resources of list) {
+      for (const [key, value] of Object.entries(resources) as [keyof ResourcesModel, number?][]) {
+        if (value !== undefined) {
+          total[key] = (total[key] ?? 0) + value;
+        }
+      }
+    }
+    return Object.keys(total).length ? total : null;
+  };
 
   const registryPath = (repository: string) =>
     repository.startsWith(`${registryHost}/`)
@@ -716,6 +762,23 @@ export function resolvers(sources: Sources): Resolvers {
           .sort((a, b) => (eventSeenAt(b) ?? '').localeCompare(eventSeenAt(a) ?? ''))
           .slice(0, clamp(limit, 1, 100));
       },
+      resources: async ({ pods }: WorkloadModel) =>
+        summed(await Promise.all(pods.flatMap(containers).map(containerResources))),
+      logs: (
+        { workload }: WorkloadModel,
+        args: {
+          contains?: string | null;
+          matches?: string | null;
+          container?: string | null;
+          sinceMinutes: number;
+          limit: number;
+        },
+      ) =>
+        loki.search({
+          ...args,
+          namespace: workload.metadata.namespace ?? 'default',
+          podPattern: podPattern(workload.kind, workload.metadata.name),
+        }),
     },
 
     KubernetesPod: {
@@ -753,6 +816,7 @@ export function resolvers(sources: Sources): Resolvers {
       },
       registryImage: ({ image, status }: ContainerModel) =>
         registryImage(image, imageDigest(status)),
+      resources: containerResources,
     },
 
     KubernetesTermination: {

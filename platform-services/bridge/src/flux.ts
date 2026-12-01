@@ -43,6 +43,11 @@ export interface ConfigMap {
   data?: Record<string, string>;
 }
 
+export interface ContainerResources {
+  requests?: Record<string, string>;
+  limits?: Record<string, string>;
+}
+
 interface PodSpec {
   containers?: { name: string; image: string }[];
   initContainers?: { name: string; image: string }[];
@@ -79,7 +84,10 @@ export interface ContainerStatus {
 
 export interface Pod {
   metadata: Metadata;
-  spec?: { nodeName?: string; containers?: { name: string; image: string }[] };
+  spec?: {
+    nodeName?: string;
+    containers?: { name: string; image: string; resources?: ContainerResources }[];
+  };
   status?: {
     phase?: string;
     startTime?: string;

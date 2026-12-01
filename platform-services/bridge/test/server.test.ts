@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { InMemorySpanExporter } from '@opentelemetry/sdk-trace-base';
 import { imageValues } from '../src/flux.ts';
+import { logQuery, podPattern } from '../src/loki.ts';
+import { parseQuantity } from '../src/prometheus.ts';
 import { startTracing } from '../src/tracing.ts';
 import { DIGEST, READ as ALL, stack } from './stack.ts';
 
@@ -385,6 +387,118 @@ test('responses report the rest calls made per connection', async () => {
 
     const cached = await s.post(ALL, '{ fluxApp(name: "graph") { name } }');
     assert.equal(cached.body.extensions, undefined);
+  } finally {
+    await s.close();
+  }
+});
+
+test('quantities parse into cores and bytes', () => {
+  assert.equal(parseQuantity('250m'), 0.25);
+  assert.equal(parseQuantity('2'), 2);
+  assert.equal(parseQuantity('128Mi'), 134217728);
+  assert.equal(parseQuantity('1G'), 1e9);
+  assert.equal(parseQuantity('1.5Gi'), 1.5 * 2 ** 30);
+  assert.equal(parseQuantity(undefined), undefined);
+  assert.equal(parseQuantity('lots'), undefined);
+});
+
+test("log queries match each controller's pod names and escape filters", () => {
+  assert.equal(podPattern('Deployment', 'a.b'), 'a\\.b-[a-z0-9]{6,10}-[a-z0-9]{5}');
+  assert.equal(podPattern('StatefulSet', 'garage'), 'garage-[0-9]+');
+  assert.equal(podPattern('CronJob', 'sync'), 'sync-[0-9]+-[a-z0-9]{5}');
+  assert.equal(podPattern('DaemonSet', 'alloy'), 'alloy-[a-z0-9]{5}');
+
+  const pattern = podPattern('Deployment', 'router');
+  assert.ok(new RegExp(`^${pattern}$`).test('router-6f9c7d8b4-x2k4q'));
+  assert.ok(!new RegExp(`^${pattern}$`).test('router-canary-6f9c7d8b4-x2k4q'));
+
+  assert.equal(
+    logQuery({
+      namespace: 'graph',
+      podPattern: 'router-[0-9]+',
+      container: 'router',
+      contains: 'say "hi"',
+      matches: 'a\\d',
+      sinceMinutes: 60,
+      limit: 10,
+    }),
+    '{namespace="graph", pod=~"router-[0-9]+", container="router"} |= "say \\"hi\\"" |~ "a\\\\d"',
+  );
+});
+
+test('containers and workloads report usage against requests and limits', async () => {
+  const s = await stack();
+  try {
+    const { body } = await s.post(
+      ALL,
+      `{ kubernetesWorkloads(namespace: "graph") {
+          name
+          resources { cpu cpuRequest cpuLimit memory memoryPeak memoryRequest memoryLimit }
+          pods { containers { name resources { cpu memory memoryLimit } } }
+        } }`,
+    );
+    assert.equal(body.errors, undefined);
+
+    const [router, upload] = [...body.data.kubernetesWorkloads].sort((a: any, b: any) =>
+      a.name.localeCompare(b.name),
+    );
+    assert.deepEqual(router.resources, {
+      cpu: 0.25,
+      cpuRequest: 0.1,
+      cpuLimit: null,
+      memory: 134217728,
+      memoryPeak: 201326592,
+      memoryRequest: 67108864,
+      memoryLimit: 268435456,
+    });
+    assert.deepEqual(router.pods[0].containers, [
+      { name: 'router', resources: { cpu: 0.25, memory: 134217728, memoryLimit: 268435456 } },
+    ]);
+    assert.equal(upload.resources, null);
+
+    assert.equal(s.queries.length, 3);
+    assert.ok(s.queries.every((query) => query.includes('namespace="graph"')));
+  } finally {
+    await s.close();
+  }
+});
+
+test('workload logs search loki newest first, including pods that are gone', async () => {
+  const s = await stack();
+  try {
+    const query = `{ kubernetesWorkloads(namespace: "graph") {
+        name
+        logs(contains: "error", limit: 2) { at pod container line }
+      } }`;
+    const { body } = await s.post(ALL, query);
+    assert.equal(body.errors, undefined);
+
+    const router = body.data.kubernetesWorkloads.find((w: any) => w.name === 'router');
+    assert.deepEqual(router.logs, [
+      {
+        at: '2025-11-25T13:26:40.000Z',
+        pod: 'router-1',
+        container: 'router',
+        line: 'error: newest',
+      },
+      {
+        at: '2025-11-25T13:25:00.000Z',
+        pod: 'router-6f9c-x2k4q',
+        container: 'router',
+        line: 'error: old pod',
+      },
+    ]);
+    assert.ok(
+      s.queries.includes(
+        '{namespace="graph", pod=~"router-[a-z0-9]{6,10}-[a-z0-9]{5}"} |= "error"',
+      ),
+    );
+
+    const denied = await s.post(
+      'kubernetes:workload:read',
+      '{ kubernetesWorkloads(namespace: "graph") { logs { line } } }',
+    );
+    assert.ok(denied.body.errors?.length);
   } finally {
     await s.close();
   }

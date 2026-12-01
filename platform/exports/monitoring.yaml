@@ -5,3 +5,6 @@ exports:
   - name: logs
     type: platform
     url: http://monitoring-loki.monitoring.svc.cluster.local:3100
+  - name: metrics
+    type: platform
+    url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090

@@ -41,11 +41,15 @@ type Mutation {
 	"""
 	Asks Flux to reconcile the app's kustomization now.
 	"""
-	fluxReconcile(name: String!): FluxApp @requiresScopes(scopes: [["flux:app:write"]]) @cost(weight: 10)
+	fluxReconcile(name: String!): FluxApp
+		@requiresScopes(scopes: [["flux:app:write"]])
+		@cost(weight: 10)
 	"""
 	Stops Flux applying the app: every kustomization and helm release it owns is suspended.
 	"""
-	fluxSuspend(name: String!): FluxApp @requiresScopes(scopes: [["flux:app:write"]]) @cost(weight: 10)
+	fluxSuspend(name: String!): FluxApp
+		@requiresScopes(scopes: [["flux:app:write"]])
+		@cost(weight: 10)
 	"""
 	Resumes what fluxSuspend stopped, then reconciles.
 	"""
@@ -79,7 +83,10 @@ type Subscription {
 		@requiresScopes(scopes: [["kubernetes:workload:read"]])
 }
 
-type FluxApp implements Node @key(fields: "id") @key(fields: "name") @requiresScopes(scopes: [["flux:app:read"]]) {
+type FluxApp implements Node
+	@key(fields: "id")
+	@key(fields: "name")
+	@requiresScopes(scopes: [["flux:app:read"]]) {
 	id: ID!
 	name: String!
 	ready: Boolean!
@@ -182,6 +189,26 @@ type KubernetesWorkload {
 	events(limit: Int! = 20): [KubernetesEvent!]
 		@cost(weight: 5)
 		@listSize(slicingArguments: ["limit"], requireOneSlicingArgument: false)
+	"""
+	Its pods' containers, summed.
+	"""
+	resources: KubernetesResources @cost(weight: 5)
+	"""
+	Log lines from the workload's pods, including pods that are gone, newest first. Loki keeps 14 days.
+	"""
+	logs(
+		contains: String
+		"""
+		An RE2 regular expression.
+		"""
+		matches: String
+		container: String
+		sinceMinutes: Int! = 60
+		limit: Int! = 100
+	): [KubernetesLogLine!]
+		@requiresScopes(scopes: [["kubernetes:log:read"]])
+		@cost(weight: 25)
+		@listSize(slicingArguments: ["limit"], requireOneSlicingArgument: false)
 }
 
 type KubernetesPod {
@@ -218,6 +245,36 @@ type KubernetesContainer {
 	The registry's record of the image the container runs, for images on registry.anurag.sh.
 	"""
 	registryImage: RegistryImage
+	resources: KubernetesResources @cost(weight: 5)
+}
+
+"""
+Cores and bytes; usage is null when Prometheus has no series for it.
+"""
+type KubernetesResources {
+	"""
+	CPU cores in use, averaged over the last 5 minutes.
+	"""
+	cpu: Float
+	cpuRequest: Float
+	cpuLimit: Float
+	"""
+	Working set bytes.
+	"""
+	memory: Float
+	"""
+	Highest working set in the last 24 hours.
+	"""
+	memoryPeak: Float
+	memoryRequest: Float
+	memoryLimit: Float
+}
+
+type KubernetesLogLine {
+	at: DateTime!
+	pod: String!
+	container: String!
+	line: String!
 }
 
 type KubernetesTermination {
@@ -281,7 +338,9 @@ type ForgejoJob {
 	"""
 	The last lines of the job's log.
 	"""
-	logTail(lines: Int! = 40): String @requiresScopes(scopes: [["forgejo:log:read"]]) @cost(weight: 25)
+	logTail(lines: Int! = 40): String
+		@requiresScopes(scopes: [["forgejo:log:read"]])
+		@cost(weight: 25)
 }
 
 type ForgejoRepository implements Node

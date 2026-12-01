@@ -2,6 +2,8 @@ import type { AddressInfo } from 'node:net';
 import { Authenticator } from '../src/auth.ts';
 import { Forgejo } from '../src/forgejo.ts';
 import { Kubernetes, watched } from '../src/kubernetes.ts';
+import { Loki } from '../src/loki.ts';
+import { Prometheus } from '../src/prometheus.ts';
 import { resolvers } from '../src/resolvers.ts';
 import { executableSchema } from '../src/schema.ts';
 import { server } from '../src/server.ts';
@@ -55,7 +57,11 @@ export const ROUTER_POD = {
   spec: {
     nodeName: 'k8s-1',
     containers: [
-      { name: 'router', image: 'registry.anurag.sh/containers/graph-router:v1.0.69-20740f6' },
+      {
+        name: 'router',
+        image: 'registry.anurag.sh/containers/graph-router:v1.0.69-20740f6',
+        resources: { requests: { cpu: '100m', memory: '64Mi' }, limits: { memory: '256Mi' } },
+      },
     ],
   },
   status: {
@@ -276,6 +282,54 @@ export const FORGEJO_ROUTES = {
   },
 };
 
+const sample = (pod: string, container: string, value: string) => ({
+  metric: { namespace: 'graph', pod, container },
+  value: [1764077400, value],
+});
+
+// answers by what the query asks for, and records every query it was sent
+export function monitoring() {
+  const queries: string[] = [];
+  const respond = (body: unknown) =>
+    new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
+
+  const fetcher = (async (input: string | URL | Request) => {
+    const url = new URL(String(input));
+    const query = url.searchParams.get('query') ?? '';
+    queries.push(query);
+
+    if (url.pathname === '/loki/api/v1/query_range') {
+      return respond({
+        data: {
+          resultType: 'streams',
+          result: [
+            {
+              stream: { namespace: 'graph', pod: 'router-6f9c-x2k4q', container: 'router' },
+              values: [
+                ['1764077100000000000', 'error: old pod'],
+                ['1764077000000000000', 'error: oldest'],
+              ],
+            },
+            {
+              stream: { namespace: 'graph', pod: 'router-1', container: 'router' },
+              values: [['1764077200000000000', 'error: newest']],
+            },
+          ],
+        },
+      });
+    }
+
+    const result = query.includes('cpu')
+      ? [sample('router-1', 'router', '0.25')]
+      : query.includes('max_over_time')
+        ? [sample('router-1', 'router', '201326592')]
+        : [sample('router-1', 'router', '134217728'), sample('router-1', 'POD', '1')];
+    return respond({ data: { resultType: 'vector', result } });
+  }) as typeof fetch;
+
+  return { queries, fetcher };
+}
+
 export const READ =
   'flux:app:read forgejo:run:read forgejo:log:read kubernetes:workload:read kubernetes:log:read';
 export const WRITE = 'flux:app:write kubernetes:workload:write forgejo:run:write';
@@ -291,6 +345,7 @@ export async function stack() {
     fetcher: kube.fetcher,
   });
   await kubernetes.watch(watched);
+  const metrics = monitoring();
 
   const schema = executableSchema(
     resolvers({
@@ -302,6 +357,8 @@ export async function stack() {
         forgejoCalls.push({ method: init?.method ?? 'GET', url: String(input) });
         return forgejoFetch(input, init);
       }) as typeof fetch),
+      prometheus: new Prometheus('https://prometheus', metrics.fetcher),
+      loki: new Loki('https://loki', metrics.fetcher),
       buildRepository: 'anurag/k8s',
       debounceMs: 10,
     }),
@@ -338,6 +395,7 @@ export async function stack() {
     url,
     kube,
     forgejoCalls,
+    queries: metrics.queries,
     token,
     post,
     close: async () => {

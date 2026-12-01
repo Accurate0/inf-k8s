@@ -373,7 +373,8 @@
         "graph"
       ],
       "fields": [
-        "KubernetesContainer.logTail"
+        "KubernetesContainer.logTail",
+        "KubernetesWorkload.logs"
       ]
     },
     {
