@@ -21,12 +21,17 @@ export const fluxKustomization = (name: string) =>
 export const fluxHelmRelease = (name: string) =>
   `${FLUX_UI}/resource/HelmRelease/flux-system/${encodeURIComponent(name)}`;
 
+// harbor's ui loads a project through its api, which takes the project's name as well as its id
 export function registryRepository(repository: string): string | null {
   const host = new URL(REGISTRY).host;
   if (!repository.startsWith(`${host}/`)) {
     return null;
   }
-  return `${REGISTRY}/harbor/search?query=${encodeURIComponent(repository.slice(host.length + 1))}`;
+  const [project, ...rest] = repository.slice(host.length + 1).split('/');
+  if (!project || !rest.length) {
+    return null;
+  }
+  return `${REGISTRY}/harbor/projects/${encodeURIComponent(project)}/repositories/${encodeURIComponent(rest.join('/'))}`;
 }
 
 const explore = (query: string, datasource: string) =>

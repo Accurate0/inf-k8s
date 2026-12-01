@@ -1,10 +1,22 @@
-import { Ban, Check, RotateCw, ShieldCheck } from 'lucide-react';
-import { Suspense, useState } from 'react';
+import {
+  Ban,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  CircleDashed,
+  Clock,
+  Loader2,
+  MinusCircle,
+  RotateCw,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react';
+import { Fragment, Suspense, useState } from 'react';
 import { graphql, useLazyLoadQuery } from 'react-relay';
 import { Action } from '@/components/Action';
 import { Tail } from '@/components/Tail';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { Button, Card, Empty, External, Field, Pill, Spinner, Tag } from '@/components/ui';
+import { Card, Empty, External, Field, Pill, Spinner, Tag } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { absolute, ago, shortSha } from '@/lib/format';
 import { forgejoActions, registryRepository } from '@/lib/links';
@@ -73,19 +85,23 @@ function Pipeline({ stage }: { stage: string | null | undefined }) {
     failedAt >= 0 ? failedAt : stage ? STAGES.indexOf(stage as (typeof STAGES)[number]) : -1;
 
   return (
-    <ol className="flex items-start">
+    <ol className="flex w-full items-start">
       {STAGES.map((s, i) => {
         const done = i < reached || (i === reached && s === 'LIVE');
         const current = i === reached && s !== 'LIVE';
         const failed = i === failedAt;
         return (
-          <li key={s} className="flex items-start">
+          <Fragment key={s}>
             {i > 0 ? (
-              <span
-                className={cn('mt-[11px] h-0.5 w-10', i <= reached ? 'bg-accent' : 'bg-line')}
+              <li
+                aria-hidden
+                className={cn(
+                  'mt-[11px] h-0.5 min-w-4 flex-1',
+                  i <= reached ? 'bg-accent' : 'bg-line',
+                )}
               />
             ) : null}
-            <span className="flex w-20 flex-col items-center gap-1">
+            <li className="flex w-20 shrink-0 flex-col items-center gap-1">
               <span
                 className={cn(
                   'flex size-6 items-center justify-center rounded-full border-2 text-[10px]',
@@ -105,8 +121,8 @@ function Pipeline({ stage }: { stage: string | null | undefined }) {
               >
                 {failed ? STAGE_LABEL[stage ?? ''] : STEP[s]}
               </span>
-            </span>
-          </li>
+            </li>
+          </Fragment>
         );
       })}
     </ol>
@@ -168,80 +184,118 @@ function ImageCard({ image }: { image: Image }) {
 
         {build ? (
           <div className="rounded-md border border-line">
-            <div className="flex flex-wrap items-center gap-3 border-b border-line px-3 py-2">
-              <Pill health={runHealth(build.status)}>{build.status}</Pill>
-              <External href={build.url}>
-                {build.workflow} #{build.number}
-              </External>
-              <span className="min-w-0 flex-1 truncate">{build.title}</span>
-              <span
-                className="shrink-0 text-[11px] whitespace-nowrap text-muted"
-                title={absolute(build.stoppedAt ?? build.startedAt)}
-              >
-                {build.stoppedAt ? 'finished' : 'started'} {ago(build.stoppedAt ?? build.startedAt)}
-              </span>
-              <span className="flex shrink-0 gap-2">
-                <External href={forgejoActions(build.workflow)} className="text-xs">
-                  All runs
-                </External>
-                {finished ? (
-                  <Action<DeploymentTabRerunMutation>
-                    mutation={rerun}
-                    variables={{ id: build.id }}
-                    scope="forgejo:run:write"
-                    done={`Rerunning #${build.number}`}
-                  >
-                    <RotateCw className="size-4" />
-                    Rerun
-                  </Action>
-                ) : (
-                  <Action<DeploymentTabCancelMutation>
-                    mutation={cancel}
-                    variables={{ id: build.id }}
-                    scope="forgejo:run:write"
-                    variant="danger"
-                    done={`Cancelled #${build.number}`}
-                    confirm={`Cancel run #${build.number}?`}
-                  >
-                    <Ban className="size-4" />
-                    Cancel
-                  </Action>
-                )}
-              </span>
+            <div className="flex items-start gap-3 border-b border-line px-3 py-2.5">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <Pill health={runHealth(build.status)}>{build.status}</Pill>
+                  <span className="truncate font-medium">{build.title}</span>
+                </div>
+                <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+                  <External href={build.url}>
+                    {build.workflow} #{build.number}
+                  </External>
+                  <span>·</span>
+                  <span title={absolute(build.stoppedAt ?? build.startedAt)}>
+                    {build.stoppedAt ? 'finished' : 'started'}{' '}
+                    {ago(build.stoppedAt ?? build.startedAt)}
+                  </span>
+                  <span>·</span>
+                  <External href={forgejoActions(build.workflow)}>all runs</External>
+                </p>
+              </div>
+              {finished ? (
+                <Action<DeploymentTabRerunMutation>
+                  mutation={rerun}
+                  variables={{ id: build.id }}
+                  scope="forgejo:run:write"
+                  done={`Rerunning #${build.number}`}
+                >
+                  <RotateCw className="size-4" />
+                  Rerun
+                </Action>
+              ) : (
+                <Action<DeploymentTabCancelMutation>
+                  mutation={cancel}
+                  variables={{ id: build.id }}
+                  scope="forgejo:run:write"
+                  variant="danger"
+                  done={`Cancelled #${build.number}`}
+                  confirm={`Cancel run #${build.number}?`}
+                >
+                  <Ban className="size-4" />
+                  Cancel
+                </Action>
+              )}
             </div>
             <ul className="divide-y divide-line">
-              {build.jobs?.map((job) => (
-                <li key={job.id} className="px-3 py-1.5">
-                  <div className="flex items-center gap-3 text-xs">
-                    <span className="w-28 shrink-0">
-                      <Pill health={runHealth(job.status)} className="max-w-full truncate">
-                        {job.name}
-                      </Pill>
-                    </span>
-                    <External href={job.url}>job</External>
-                    <Button
-                      variant="ghost"
-                      className="h-6 px-1.5 text-xs"
-                      onClick={() => setLog(log === job.id ? null : job.id)}
+              {build.jobs?.map((job) => {
+                const open = log === job.id;
+                return (
+                  <li key={job.id}>
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setLog(open ? null : job.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setLog(open ? null : job.id);
+                        }
+                      }}
+                      className="flex cursor-pointer items-center gap-2.5 px-3 py-2 hover:bg-subtle/60"
                     >
-                      {log === job.id ? 'hide log' : 'log tail'}
-                    </Button>
-                  </div>
-                  {log === job.id ? (
-                    <ErrorBoundary>
-                      <Suspense fallback={<Spinner label="Fetching job log…" />}>
-                        <JobLog runId={build.id} jobId={job.id} />
-                      </Suspense>
-                    </ErrorBoundary>
-                  ) : null}
-                </li>
-              ))}
+                      <JobIcon status={job.status} />
+                      <span className="font-medium">{job.name}</span>
+                      <span className="text-xs text-muted">{job.status}</span>
+                      <span className="ml-auto flex items-center gap-4 text-xs">
+                        <span onClick={(e) => e.stopPropagation()}>
+                          <External href={job.url}>View job</External>
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-muted">
+                          Log
+                          <ChevronDown
+                            className={cn('size-3.5 transition-transform', open && 'rotate-180')}
+                          />
+                        </span>
+                      </span>
+                    </div>
+                    {open ? (
+                      <div className="px-3 pb-3">
+                        <ErrorBoundary>
+                          <Suspense fallback={<Spinner label="Fetching job log…" />}>
+                            <JobLog runId={build.id} jobId={job.id} />
+                          </Suspense>
+                        </ErrorBoundary>
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ) : null}
       </div>
     </Card>
   );
+}
+
+function JobIcon({ status }: { status: string }) {
+  if (status === 'success') {
+    return <CheckCircle2 className="size-4 shrink-0 text-ok" />;
+  }
+  if (status === 'failure') {
+    return <XCircle className="size-4 shrink-0 text-bad" />;
+  }
+  if (status === 'running') {
+    return <Loader2 className="size-4 shrink-0 animate-spin text-warn" />;
+  }
+  if (status === 'waiting' || status === 'blocked') {
+    return <Clock className="size-4 shrink-0 text-warn" />;
+  }
+  if (status === 'cancelled' || status === 'skipped') {
+    return <MinusCircle className="size-4 shrink-0 text-idle" />;
+  }
+  return <CircleDashed className="size-4 shrink-0 text-muted" />;
 }
 
 function JobLog({ runId, jobId }: { runId: string; jobId: string }) {
