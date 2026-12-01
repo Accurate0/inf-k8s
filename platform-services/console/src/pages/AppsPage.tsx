@@ -220,7 +220,14 @@ function Tile({ app }: { app: AppRow }) {
         {host ? <Tag>{host}</Tag> : null}
       </div>
       {app.message && health !== 'ready' ? (
-        <p className="mt-2 line-clamp-2 text-xs text-bad">{app.message}</p>
+        <p
+          className={cn(
+            'mt-2 line-clamp-2 text-xs',
+            health === 'progressing' ? 'text-warn' : 'text-bad',
+          )}
+        >
+          {app.message}
+        </p>
       ) : null}
     </Link>
   );

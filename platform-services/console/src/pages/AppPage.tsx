@@ -325,7 +325,12 @@ function AppView({ appRef, tab }: { appRef: AppPage_app$key; tab: string }) {
             )}
           </dl>
           {app.message && health !== 'ready' ? (
-            <p className="mt-3 rounded-md bg-bad/8 px-3 py-2 font-mono text-xs text-bad">
+            <p
+              className={cn(
+                'mt-3 rounded-md px-3 py-2 font-mono text-xs',
+                health === 'progressing' ? 'bg-warn/8 text-warn' : 'bg-bad/8 text-bad',
+              )}
+            >
               {app.message}
             </p>
           ) : null}

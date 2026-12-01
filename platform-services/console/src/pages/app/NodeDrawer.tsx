@@ -11,7 +11,7 @@ import {
   openbaoSecret,
   secretPaths,
 } from '@/lib/links';
-import { appHealth, workloadHealth } from '@/lib/status';
+import { appHealth, inProgress, workloadHealth } from '@/lib/status';
 import type { AppData } from '../AppPage';
 import { ContainerRow, Events, Json, LogTail, RestartButton } from './parts';
 
@@ -70,7 +70,13 @@ function Body({ app, selected }: { app: AppData; selected: Selected }) {
             <Field label="Source">{app.source?.path ?? 'hand-written'}</Field>
             <Field label="Suspended">{app.suspended ? 'yes' : 'no'}</Field>
           </dl>
-          {app.message ? <p className="font-mono text-xs text-bad">{app.message}</p> : null}
+          {app.message ? (
+            <p
+              className={`font-mono text-xs ${inProgress(app.message) ? 'text-warn' : 'text-bad'}`}
+            >
+              {app.message}
+            </p>
+          ) : null}
           <External href={fluxKustomization(app.name)}>Open in Flux</External>
         </>
       );
@@ -122,7 +128,11 @@ function Body({ app, selected }: { app: AppData; selected: Selected }) {
       return (
         <>
           <Title kind="HelmRelease" name={release.name} />
-          <Pill health={release.ready ? 'ready' : 'degraded'} />
+          <Pill
+            health={
+              release.ready ? 'ready' : inProgress(release.message) ? 'progressing' : 'degraded'
+            }
+          />
           <dl className="grid grid-cols-2 gap-3">
             <Field label="Chart version">{release.chartVersion ?? '—'}</Field>
             <Field label="Deployed">{ago(release.lastDeployedAt)}</Field>
