@@ -2,6 +2,7 @@ import { RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { graphql, useLazyLoadQuery } from 'react-relay';
 import { Action } from '@/components/Action';
+import { Ansi } from '@/components/Ansi';
 import { Button, Empty, Pill, Tag } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { ago, bytes, cores } from '@/lib/format';
@@ -138,7 +139,7 @@ export function LogTail({ app, pod, container }: { app: string; pod: string; con
         </Button>
       </div>
       <pre className="max-h-96 overflow-auto rounded-md bg-subtle p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap">
-        {tail ?? 'No log.'}
+        {tail ? <Ansi text={tail} /> : 'No log.'}
       </pre>
     </div>
   );

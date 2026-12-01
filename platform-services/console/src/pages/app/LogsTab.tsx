@@ -2,6 +2,7 @@ import { Search } from 'lucide-react';
 import { Suspense, useState } from 'react';
 import { graphql, useLazyLoadQuery } from 'react-relay';
 import { useSearchParams } from 'react-router';
+import { Ansi } from '@/components/Ansi';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { Button, Empty, External, Spinner } from '@/components/ui';
 import { grafanaLogs } from '@/lib/links';
@@ -173,7 +174,9 @@ function Lines({
               >
                 {l.pod.replace(`${l.workload}-`, '…')}
               </td>
-              <td className="w-full px-2 py-0.5 break-all whitespace-pre-wrap">{l.line}</td>
+              <td className="w-full px-2 py-0.5 break-all whitespace-pre-wrap">
+                <Ansi text={l.line} />
+              </td>
             </tr>
           ))}
         </tbody>
