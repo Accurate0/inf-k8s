@@ -173,9 +173,14 @@ function ImageCard({ image }: { image: Image }) {
               <External href={build.url}>
                 {build.workflow} #{build.number}
               </External>
-              <span className="truncate text-xs text-muted">{build.title}</span>
-              <span className="text-xs text-muted">{ago(build.stoppedAt ?? build.startedAt)}</span>
-              <span className="ml-auto flex gap-2">
+              <span className="min-w-0 flex-1 truncate">{build.title}</span>
+              <span
+                className="shrink-0 text-[11px] whitespace-nowrap text-muted"
+                title={absolute(build.stoppedAt ?? build.startedAt)}
+              >
+                {build.stoppedAt ? 'finished' : 'started'} {ago(build.stoppedAt ?? build.startedAt)}
+              </span>
+              <span className="flex shrink-0 gap-2">
                 <External href={forgejoActions(build.workflow)} className="text-xs">
                   All runs
                 </External>
