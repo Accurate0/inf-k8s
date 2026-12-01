@@ -19,7 +19,7 @@ import {
   secretPaths,
 } from '@/lib/links';
 import { appHealth } from '@/lib/status';
-import { DeliveryTab } from './app/DeliveryTab';
+import { DeploymentTab } from './app/DeploymentTab';
 import { HistoryTab } from './app/HistoryTab';
 import { LogsTab } from './app/LogsTab';
 import { SpecTab } from './app/SpecTab';
@@ -190,7 +190,7 @@ const resume = graphql`
 
 const TABS = [
   { id: 'tree', label: 'Tree' },
-  { id: 'delivery', label: 'Delivery' },
+  { id: 'deployment', label: 'Deployment' },
   { id: 'workloads', label: 'Workloads' },
   { id: 'logs', label: 'Logs' },
   { id: 'spec', label: 'app.yaml' },
@@ -352,7 +352,7 @@ function AppView({ appRef, tab }: { appRef: AppPage_app$key; tab: string }) {
         <ErrorBoundary key={tab}>
           <Suspense fallback={<Spinner />}>
             {tab === 'tree' && <TreeTab app={app} />}
-            {tab === 'delivery' && <DeliveryTab app={app} />}
+            {tab === 'deployment' && <DeploymentTab app={app} />}
             {tab === 'workloads' && <WorkloadsTab app={app} />}
             {tab === 'logs' && <LogsTab app={app} />}
             {tab === 'spec' && <SpecTab app={app} />}

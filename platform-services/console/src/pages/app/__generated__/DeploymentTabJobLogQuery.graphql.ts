@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<e0020a6fc7ff37424a6fc8fb9f3e807c>>
+ * @generated SignedSource<<dda540b6f817f7201696bc7fb91d79c0>>
  * @lightSyntaxTransform
  */
 
@@ -8,10 +8,10 @@
 // @ts-nocheck
 
 import { ConcreteRequest } from 'relay-runtime';
-export type DeliveryTabJobLogQuery$variables = {
+export type DeploymentTabJobLogQuery$variables = {
   id: string;
 };
-export type DeliveryTabJobLogQuery$data = {
+export type DeploymentTabJobLogQuery$data = {
   readonly node: {
     readonly jobs?: ReadonlyArray<{
       readonly id: string;
@@ -19,9 +19,9 @@ export type DeliveryTabJobLogQuery$data = {
     }> | null | undefined;
   } | null | undefined;
 };
-export type DeliveryTabJobLogQuery = {
-  response: DeliveryTabJobLogQuery$data;
-  variables: DeliveryTabJobLogQuery$variables;
+export type DeploymentTabJobLogQuery = {
+  response: DeploymentTabJobLogQuery$data;
+  variables: DeploymentTabJobLogQuery$variables;
 };
 
 const node: ConcreteRequest = (function(){
@@ -83,7 +83,7 @@ return {
     "argumentDefinitions": (v0/*:: as any*/),
     "kind": "Fragment",
     "metadata": null,
-    "name": "DeliveryTabJobLogQuery",
+    "name": "DeploymentTabJobLogQuery",
     "selections": [
       {
         "alias": null,
@@ -105,7 +105,7 @@ return {
   "operation": {
     "argumentDefinitions": (v0/*:: as any*/),
     "kind": "Operation",
-    "name": "DeliveryTabJobLogQuery",
+    "name": "DeploymentTabJobLogQuery",
     "selections": [
       {
         "alias": null,
@@ -130,16 +130,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "065f881e96c75d312cf093516219224a",
+    "cacheID": "34b1f7532a35fd7ef89e7f5cb43124fd",
     "id": null,
     "metadata": {},
-    "name": "DeliveryTabJobLogQuery",
+    "name": "DeploymentTabJobLogQuery",
     "operationKind": "query",
-    "text": "query DeliveryTabJobLogQuery(\n  $id: ID!\n) {\n  node(id: $id) {\n    __typename\n    ... on ForgejoRun {\n      jobs {\n        id\n        logTail(lines: 120)\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query DeploymentTabJobLogQuery(\n  $id: ID!\n) {\n  node(id: $id) {\n    __typename\n    ... on ForgejoRun {\n      jobs {\n        id\n        logTail(lines: 120)\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "7b02af35d5392655e72b3918276709e0";
+(node as any).hash = "c08f15e6c5b08f38e7d5ed48bae095f9";
 
 export default node;

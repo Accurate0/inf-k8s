@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<1cece7e0b41b00aad1c4d704a40b6a49>>
+ * @generated SignedSource<<362b5e7b55a9f81b18ed49f601e5e552>>
  * @lightSyntaxTransform
  */
 
@@ -8,18 +8,18 @@
 // @ts-nocheck
 
 import { ConcreteRequest } from 'relay-runtime';
-export type DeliveryTabCancelMutation$variables = {
+export type DeploymentTabRerunMutation$variables = {
   id: string;
 };
-export type DeliveryTabCancelMutation$data = {
-  readonly forgejoCancel: {
+export type DeploymentTabRerunMutation$data = {
+  readonly forgejoRerun: {
     readonly id: string;
     readonly status: string;
   } | null | undefined;
 };
-export type DeliveryTabCancelMutation = {
-  response: DeliveryTabCancelMutation$data;
-  variables: DeliveryTabCancelMutation$variables;
+export type DeploymentTabRerunMutation = {
+  response: DeploymentTabRerunMutation$data;
+  variables: DeploymentTabRerunMutation$variables;
 };
 
 const node: ConcreteRequest = (function(){
@@ -42,7 +42,7 @@ v1 = [
     ],
     "concreteType": "ForgejoRun",
     "kind": "LinkedField",
-    "name": "forgejoCancel",
+    "name": "forgejoRerun",
     "plural": false,
     "selections": [
       {
@@ -68,7 +68,7 @@ return {
     "argumentDefinitions": (v0/*:: as any*/),
     "kind": "Fragment",
     "metadata": null,
-    "name": "DeliveryTabCancelMutation",
+    "name": "DeploymentTabRerunMutation",
     "selections": (v1/*:: as any*/),
     "type": "Mutation",
     "abstractKey": null
@@ -77,20 +77,20 @@ return {
   "operation": {
     "argumentDefinitions": (v0/*:: as any*/),
     "kind": "Operation",
-    "name": "DeliveryTabCancelMutation",
+    "name": "DeploymentTabRerunMutation",
     "selections": (v1/*:: as any*/)
   },
   "params": {
-    "cacheID": "f40b4325c8031daacecaff315205fca4",
+    "cacheID": "010c7a3bf7a0c8878226d11be100cf1a",
     "id": null,
     "metadata": {},
-    "name": "DeliveryTabCancelMutation",
+    "name": "DeploymentTabRerunMutation",
     "operationKind": "mutation",
-    "text": "mutation DeliveryTabCancelMutation(\n  $id: ID!\n) {\n  forgejoCancel(id: $id) {\n    id\n    status\n  }\n}\n"
+    "text": "mutation DeploymentTabRerunMutation(\n  $id: ID!\n) {\n  forgejoRerun(id: $id) {\n    id\n    status\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "05456f56e40e228588af361ed01b5842";
+(node as any).hash = "2ce174b13b9d0b8b6dfd8392c7a10ac1";
 
 export default node;

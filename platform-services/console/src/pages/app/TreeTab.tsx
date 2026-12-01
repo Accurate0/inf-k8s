@@ -1,15 +1,21 @@
 import {
+  Activity,
   Box,
   Boxes,
   Cylinder,
   FileCode2,
   Globe,
   KeyRound,
+  LayoutDashboard,
   Layers,
+  Link2,
   type LucideIcon,
   Network,
   Package,
+  Radio,
   Server,
+  UserCog,
+  Zap,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Dot } from '@/components/ui';
@@ -20,9 +26,9 @@ import type { AppData } from '../AppPage';
 import { NodeDrawer, type Selected } from './NodeDrawer';
 
 const W = 232;
-const H = 52;
+const H = 46;
 const GAP_X = 72;
-const GAP_Y = 12;
+const GAP_Y = 8;
 
 const RESOURCE_ICON: Record<string, LucideIcon> = {
   route: Globe,
@@ -34,6 +40,12 @@ const RESOURCE_ICON: Record<string, LucideIcon> = {
   supergraph: Network,
   secret: KeyRound,
   config: FileCode2,
+  cache: Zap,
+  app: Link2,
+  platform: Radio,
+  metrics: Activity,
+  dashboard: LayoutDashboard,
+  serviceAccount: UserCog,
 };
 
 interface Node {

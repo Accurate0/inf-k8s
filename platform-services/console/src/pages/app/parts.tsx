@@ -5,7 +5,7 @@ import { Action } from '@/components/Action';
 import { Ansi } from '@/components/Ansi';
 import { Button, Empty, Pill, Tag } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { ago, bytes, cores } from '@/lib/format';
+import { ago, bytes, cores, shortRef } from '@/lib/format';
 import type { AppData } from '../AppPage';
 import type { partsLogTailQuery } from './__generated__/partsLogTailQuery.graphql';
 import type { partsRestartMutation } from './__generated__/partsRestartMutation.graphql';
@@ -78,7 +78,9 @@ export function ContainerRow({ container }: { container: Container }) {
       >
         {container.name}
       </Pill>
-      <span className="font-mono text-muted">{container.image.split('/').pop()}</span>
+      <span className="font-mono text-muted" title={container.image}>
+        {shortRef(container.image)}
+      </span>
       {container.restarts ? <Tag>{container.restarts} restarts</Tag> : null}
       {container.waitingReason ? <Tag className="text-bad">{container.waitingReason}</Tag> : null}
       {container.lastTermination?.reason ? (

@@ -10,15 +10,15 @@ import { absolute, ago, shortSha } from '@/lib/format';
 import { forgejoActions, registryRepository } from '@/lib/links';
 import { runHealth, STAGE_LABEL, STAGES, stageHealth } from '@/lib/status';
 import type { AppData } from '../AppPage';
-import type { DeliveryTabCancelMutation } from './__generated__/DeliveryTabCancelMutation.graphql';
-import type { DeliveryTabJobLogQuery } from './__generated__/DeliveryTabJobLogQuery.graphql';
-import type { DeliveryTabRegistryQuery } from './__generated__/DeliveryTabRegistryQuery.graphql';
-import type { DeliveryTabRerunMutation } from './__generated__/DeliveryTabRerunMutation.graphql';
+import type { DeploymentTabCancelMutation } from './__generated__/DeploymentTabCancelMutation.graphql';
+import type { DeploymentTabJobLogQuery } from './__generated__/DeploymentTabJobLogQuery.graphql';
+import type { DeploymentTabRegistryQuery } from './__generated__/DeploymentTabRegistryQuery.graphql';
+import type { DeploymentTabRerunMutation } from './__generated__/DeploymentTabRerunMutation.graphql';
 
 type Image = AppData['images'][number];
 
 const rerun = graphql`
-  mutation DeliveryTabRerunMutation($id: ID!) {
+  mutation DeploymentTabRerunMutation($id: ID!) {
     forgejoRerun(id: $id) {
       id
       status
@@ -27,7 +27,7 @@ const rerun = graphql`
 `;
 
 const cancel = graphql`
-  mutation DeliveryTabCancelMutation($id: ID!) {
+  mutation DeploymentTabCancelMutation($id: ID!) {
     forgejoCancel(id: $id) {
       id
       status
@@ -35,7 +35,7 @@ const cancel = graphql`
   }
 `;
 
-export function DeliveryTab({ app }: { app: AppData }) {
+export function DeploymentTab({ app }: { app: AppData }) {
   if (!app.images.length) {
     return <Empty>This app deploys no images.</Empty>;
   }
@@ -57,6 +57,15 @@ export function DeliveryTab({ app }: { app: AppData }) {
   );
 }
 
+const STEP: Record<string, string> = {
+  BUILDING: 'Build',
+  SCAN_PENDING: 'Scan',
+  SELECTED: 'Select',
+  COMMITTED: 'Commit',
+  ROLLING_OUT: 'Roll out',
+  LIVE: 'Live',
+};
+
 function Pipeline({ stage }: { stage: string | null | undefined }) {
   const failedAt =
     stage === 'BUILD_FAILED' ? 0 : stage === 'DEGRADED' ? STAGES.indexOf('ROLLING_OUT') : -1;
@@ -64,17 +73,19 @@ function Pipeline({ stage }: { stage: string | null | undefined }) {
     failedAt >= 0 ? failedAt : stage ? STAGES.indexOf(stage as (typeof STAGES)[number]) : -1;
 
   return (
-    <ol className="flex items-center">
+    <ol className="flex items-start">
       {STAGES.map((s, i) => {
         const done = i < reached || (i === reached && s === 'LIVE');
         const current = i === reached && s !== 'LIVE';
         const failed = i === failedAt;
         return (
-          <li key={s} className="flex items-center">
+          <li key={s} className="flex items-start">
             {i > 0 ? (
-              <span className={cn('h-0.5 w-8', i <= reached ? 'bg-accent' : 'bg-line')} />
+              <span
+                className={cn('mt-[11px] h-0.5 w-10', i <= reached ? 'bg-accent' : 'bg-line')}
+              />
             ) : null}
-            <span className="flex flex-col items-center gap-1">
+            <span className="flex w-20 flex-col items-center gap-1">
               <span
                 className={cn(
                   'flex size-6 items-center justify-center rounded-full border-2 text-[10px]',
@@ -86,8 +97,13 @@ function Pipeline({ stage }: { stage: string | null | undefined }) {
               >
                 {failed ? '!' : done ? <Check className="size-3.5" /> : i + 1}
               </span>
-              <span className={cn('text-[11px]', current || failed ? 'font-medium' : 'text-muted')}>
-                {failed ? STAGE_LABEL[stage ?? ''] : STAGE_LABEL[s]}
+              <span
+                className={cn(
+                  'text-center text-[11px] whitespace-nowrap',
+                  current || failed ? 'font-medium' : 'text-muted',
+                )}
+              >
+                {failed ? STAGE_LABEL[stage ?? ''] : STEP[s]}
               </span>
             </span>
           </li>
@@ -164,7 +180,7 @@ function ImageCard({ image }: { image: Image }) {
                   All runs
                 </External>
                 {finished ? (
-                  <Action<DeliveryTabRerunMutation>
+                  <Action<DeploymentTabRerunMutation>
                     mutation={rerun}
                     variables={{ id: build.id }}
                     scope="forgejo:run:write"
@@ -174,7 +190,7 @@ function ImageCard({ image }: { image: Image }) {
                     Rerun
                   </Action>
                 ) : (
-                  <Action<DeliveryTabCancelMutation>
+                  <Action<DeploymentTabCancelMutation>
                     mutation={cancel}
                     variables={{ id: build.id }}
                     scope="forgejo:run:write"
@@ -220,9 +236,9 @@ function ImageCard({ image }: { image: Image }) {
 }
 
 function JobLog({ runId, jobId }: { runId: string; jobId: string }) {
-  const data = useLazyLoadQuery<DeliveryTabJobLogQuery>(
+  const data = useLazyLoadQuery<DeploymentTabJobLogQuery>(
     graphql`
-      query DeliveryTabJobLogQuery($id: ID!) {
+      query DeploymentTabJobLogQuery($id: ID!) {
         node(id: $id) {
           ... on ForgejoRun {
             jobs {
@@ -245,9 +261,9 @@ function JobLog({ runId, jobId }: { runId: string; jobId: string }) {
 }
 
 function Registry({ name }: { name: string }) {
-  const data = useLazyLoadQuery<DeliveryTabRegistryQuery>(
+  const data = useLazyLoadQuery<DeploymentTabRegistryQuery>(
     graphql`
-      query DeliveryTabRegistryQuery($name: String!) {
+      query DeploymentTabRegistryQuery($name: String!) {
         fluxApp(name: $name) {
           images {
             repository

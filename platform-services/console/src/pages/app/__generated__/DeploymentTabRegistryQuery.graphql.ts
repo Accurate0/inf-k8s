@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<14e53b015e3fcc2285c08af3a097c495>>
+ * @generated SignedSource<<f21229a4d9c091feb1bc2b9301b60ee3>>
  * @lightSyntaxTransform
  */
 
@@ -8,10 +8,10 @@
 // @ts-nocheck
 
 import { ConcreteRequest } from 'relay-runtime';
-export type DeliveryTabRegistryQuery$variables = {
+export type DeploymentTabRegistryQuery$variables = {
   name: string;
 };
-export type DeliveryTabRegistryQuery$data = {
+export type DeploymentTabRegistryQuery$data = {
   readonly fluxApp: {
     readonly images: ReadonlyArray<{
       readonly repository: string;
@@ -35,9 +35,9 @@ export type DeliveryTabRegistryQuery$data = {
     }>;
   } | null | undefined;
 };
-export type DeliveryTabRegistryQuery = {
-  response: DeliveryTabRegistryQuery$data;
-  variables: DeliveryTabRegistryQuery$variables;
+export type DeploymentTabRegistryQuery = {
+  response: DeploymentTabRegistryQuery$data;
+  variables: DeploymentTabRegistryQuery$variables;
 };
 
 const node: ConcreteRequest = (function(){
@@ -123,7 +123,7 @@ return {
     "argumentDefinitions": (v0/*:: as any*/),
     "kind": "Fragment",
     "metadata": null,
-    "name": "DeliveryTabRegistryQuery",
+    "name": "DeploymentTabRegistryQuery",
     "selections": [
       {
         "alias": null,
@@ -209,7 +209,7 @@ return {
   "operation": {
     "argumentDefinitions": (v0/*:: as any*/),
     "kind": "Operation",
-    "name": "DeliveryTabRegistryQuery",
+    "name": "DeploymentTabRegistryQuery",
     "selections": [
       {
         "alias": null,
@@ -293,16 +293,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "b071a97b630e7d4bdfb0f4115f84a42f",
+    "cacheID": "44ea773bc02524827d1b1a14112286fd",
     "id": null,
     "metadata": {},
-    "name": "DeliveryTabRegistryQuery",
+    "name": "DeploymentTabRegistryQuery",
     "operationKind": "query",
-    "text": "query DeliveryTabRegistryQuery(\n  $name: String!\n) {\n  fluxApp(name: $name) {\n    images {\n      repository\n      runningImages {\n        id\n        digest\n        signedBy\n        signedAt\n        attested\n        source {\n          sha\n          commit {\n            url\n            id\n          }\n          run {\n            number\n            url\n            id\n          }\n        }\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query DeploymentTabRegistryQuery(\n  $name: String!\n) {\n  fluxApp(name: $name) {\n    images {\n      repository\n      runningImages {\n        id\n        digest\n        signedBy\n        signedAt\n        attested\n        source {\n          sha\n          commit {\n            url\n            id\n          }\n          run {\n            number\n            url\n            id\n          }\n        }\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "c207fcd278dc1b2e9082e64b147a1027";
+(node as any).hash = "3368ca40440e0903bd4c4861a6fe172b";
 
 export default node;

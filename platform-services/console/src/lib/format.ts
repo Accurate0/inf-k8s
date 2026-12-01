@@ -45,7 +45,21 @@ export function cores(value: number | null | undefined): string {
   if (value == null) {
     return '—';
   }
-  return value < 1 ? `${Math.round(value * 1000)}m` : value.toFixed(2);
+  const milli = value * 1000;
+  if (milli === 0) {
+    return '0m';
+  }
+  if (milli < 1) {
+    return '<1m';
+  }
+  return value < 1 ? `${milli < 10 ? milli.toFixed(1) : Math.round(milli)}m` : value.toFixed(2);
 }
 
 export const shortImage = (image: string) => image.split('/').slice(-1)[0] ?? image;
+
+// tag@sha256:… is long; keep the tag and the digest's first characters
+export function shortRef(image: string): string {
+  const [ref, digest] = image.split('@');
+  const name = (ref ?? image).split('/').pop() ?? image;
+  return digest ? `${name}@${digest.replace('sha256:', '').slice(0, 12)}` : name;
+}

@@ -3,7 +3,7 @@ import { Suspense, useState } from 'react';
 import { Link } from 'react-router';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { Button, Card, Empty, External, Meter, Pill, Spinner, Tag } from '@/components/ui';
-import { ago, bytes, cores } from '@/lib/format';
+import { ago, bytes, cores, shortRef } from '@/lib/format';
 import { grafanaLogs, grafanaMetrics, registryRepository } from '@/lib/links';
 import { workloadHealth } from '@/lib/status';
 import type { AppData } from '../AppPage';
@@ -69,8 +69,8 @@ function WorkloadCard({ app, workload }: { app: AppData; workload: Workload }) {
           {workload.images.map((image) => {
             const href = registryRepository(image.split(/[:@]/)[0] ?? image);
             return (
-              <p key={image} className="font-mono text-xs break-all text-muted">
-                {href ? <External href={href}>{image}</External> : image}
+              <p key={image} className="truncate font-mono text-xs text-muted" title={image}>
+                {href ? <External href={href}>{shortRef(image)}</External> : shortRef(image)}
               </p>
             );
           })}
@@ -114,8 +114,8 @@ function WorkloadCard({ app, workload }: { app: AppData; workload: Workload }) {
                   </Pill>
                   <p className="mt-1 text-muted">{pod.phase}</p>
                 </td>
-                <td className="px-4 py-2 text-muted">{pod.node ?? '—'}</td>
-                <td className="px-4 py-2 text-muted">{ago(pod.startedAt)}</td>
+                <td className="px-4 py-2 whitespace-nowrap text-muted">{pod.node ?? '—'}</td>
+                <td className="px-4 py-2 whitespace-nowrap text-muted">{ago(pod.startedAt)}</td>
                 <td className="space-y-2 px-4 py-2">
                   {pod.containers.map((container) => (
                     <div key={container.name} className="flex items-center gap-2">
