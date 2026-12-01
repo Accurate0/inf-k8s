@@ -9,6 +9,9 @@ export const VAULT = 'https://vault.ortzi.cloud';
 export const forgejoCommit = (sha: string, repository = K8S_REPOSITORY) =>
   `${FORGEJO}/${repository}/commit/${sha}`;
 
+export const forgejoCompare = (from: string, to = 'main', repository = K8S_REPOSITORY) =>
+  `${FORGEJO}/${repository}/compare/${from}...${to}`;
+
 export const forgejoDir = (path: string, repository = K8S_REPOSITORY) =>
   `${FORGEJO}/${repository}/src/branch/main/${path}`;
 
