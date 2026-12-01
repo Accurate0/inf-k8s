@@ -222,6 +222,7 @@ export const trackedImagePolicy = (plan: Plan, image: string, updates: ImageUpda
 export const imageUpdatesBranch = (plan: Pick<Plan, 'name'>) => `image-updates/${plan.name}`;
 
 // digest setters change with their tag, so only tag and full-ref setters are listed
+// Forgejo fills a new PR's description from the commit body when no description option is pushed
 const PULL_REQUEST_MESSAGE = (app: string) => `update ${app} images
 
 {{ range $file, $objects := .Changed.FileChanges -}}
@@ -256,7 +257,6 @@ export const imageUpdateAutomation = (plan: Plan) => ({
         options: {
           topic: imageUpdatesBranch(plan).replace('/', '-'),
           title: `update ${plan.name} images`,
-          description: `Image updates for ${plan.name} found by flux's ImagePolicies.`,
         },
       },
     },
