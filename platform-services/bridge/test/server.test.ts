@@ -139,7 +139,7 @@ test('a flux app shows the app.yaml it was applied from, and whether main has mo
     const { body } = await s.post(
       ALL,
       `{ graph: fluxApp(name: "graph") {
-          source { path revision url yaml changedOnMain repository
+          source { path revision url yaml changedOnMain yamlOnMain repository
             resources { name type spec } routes { name gateway hosts } }
         }
         system: fluxApp(name: "flux-system") { source { path } } }`,
@@ -151,6 +151,7 @@ test('a flux app shows the app.yaml it was applied from, and whether main has mo
       url: 'https://git.example.test/anurag/k8s/src/commit/dc81672/platform-services/graph/app.yaml',
       yaml: GRAPH_APP_YAML,
       changedOnMain: true,
+      yamlOnMain: `${GRAPH_APP_YAML}workloads: []\n`,
       repository: 'https://git.anurag.sh/anurag/k8s',
       resources: [
         { name: 'graph', type: 'oidc', spec: { host: 'graph.ortzi.cloud', public: true } },

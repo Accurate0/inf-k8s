@@ -144,6 +144,10 @@ type FluxAppSource {
 	"""
 	changedOnMain: Boolean @cost(weight: 5)
 	"""
+	The file on the default branch, when it differs from the applied one; null when it matches, was removed, or there's no applied commit.
+	"""
+	yamlOnMain: String @cost(weight: 5)
+	"""
 	The app's source repository, as app.yaml declares it.
 	"""
 	repository: String

@@ -813,6 +813,14 @@ export function resolvers(sources: Sources): Resolvers {
         return `${forgejo.publicUrl}/${source.repository}/src/${ref}/${source.path}`;
       },
       yaml: (source: SourceModel) => source.text,
+      yamlOnMain: async (source: SourceModel) => {
+        if (!source.commit) {
+          return null;
+        }
+        const branch = await defaultBranch(source.repository);
+        const main = await forgejo.file(source.repository, source.path, branch);
+        return main !== undefined && main !== source.text ? main : null;
+      },
       changedOnMain: async (source: SourceModel) => {
         if (!source.commit) {
           return null;
