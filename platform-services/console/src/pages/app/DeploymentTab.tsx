@@ -208,7 +208,11 @@ function ImageCard({ image }: { image: Image }) {
               {build.jobs?.map((job) => (
                 <li key={job.id} className="px-3 py-1.5">
                   <div className="flex items-center gap-3 text-xs">
-                    <Pill health={runHealth(job.status)}>{job.name}</Pill>
+                    <span className="w-28 shrink-0">
+                      <Pill health={runHealth(job.status)} className="max-w-full truncate">
+                        {job.name}
+                      </Pill>
+                    </span>
                     <External href={job.url}>job</External>
                     <Button
                       variant="ghost"
