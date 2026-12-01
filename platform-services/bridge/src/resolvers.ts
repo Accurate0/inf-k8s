@@ -24,6 +24,7 @@ import {
   podsOf,
   ready,
   readyMessage,
+  reconciling,
   replicas,
   revision,
   splitImage,
@@ -723,6 +724,10 @@ export function resolvers(sources: Sources): Resolvers {
         const stuck = objectsOf(app).find((object) => !ready(object));
         return stuck ? (readyMessage(stuck) ?? 'not reconciled yet') : null;
       },
+      reconciling: ({ app }: AppModel) => {
+        const pending = objectsOf(app).filter((object) => !ready(object));
+        return pending.length > 0 && pending.every(reconciling);
+      },
       suspended: ({ app }: AppModel) => app.kustomization.spec.suspend === true,
       revision: ({ app }: AppModel) => revision(app) ?? null,
       lastDeployedAt: ({ app }: AppModel) => lastDeployed(app) ?? null,
@@ -771,6 +776,7 @@ export function resolvers(sources: Sources): Resolvers {
     FluxHelmRelease: {
       name: (release: FluxObject) => release.metadata.name,
       ready: (release: FluxObject) => ready(release),
+      reconciling: (release: FluxObject) => reconciling(release),
       message: (release: FluxObject) => readyMessage(release) ?? null,
       chartVersion: (release: FluxObject) => release.status?.history?.[0]?.chartVersion ?? null,
       lastDeployedAt: (release: FluxObject) => release.status?.history?.[0]?.lastDeployed ?? null,

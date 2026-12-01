@@ -95,6 +95,10 @@ type FluxApp implements Node
 	The Ready condition's message of the first object that isn't ready.
 	"""
 	message: String
+	"""
+	Whether every object that isn't ready is still being applied, rather than failed.
+	"""
+	reconciling: Boolean!
 	suspended: Boolean!
 	"""
 	The commit Flux last applied.
@@ -165,6 +169,10 @@ type FluxAppRoute {
 type FluxHelmRelease {
 	name: String!
 	ready: Boolean!
+	"""
+	Whether it isn't ready because it's still being applied, rather than failed.
+	"""
+	reconciling: Boolean!
 	message: String
 	chartVersion: String
 	lastDeployedAt: DateTime

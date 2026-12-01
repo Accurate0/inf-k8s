@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { InMemorySpanExporter } from '@opentelemetry/sdk-trace-base';
-import { imageValues } from '../src/flux.ts';
+import { type FluxObject, imageValues, reconciling } from '../src/flux.ts';
 import { logQuery, podPattern } from '../src/loki.ts';
 import { parseQuantity } from '../src/prometheus.ts';
 import { startTracing } from '../src/tracing.ts';
@@ -30,6 +30,23 @@ test('image values lines parse into repository tags', () => {
       ['d', 'latest'],
     ],
   );
+});
+
+test('objects being applied are reconciling, failed ones are not', () => {
+  const object = (status: string | undefined, observedGeneration = 1): FluxObject => ({
+    metadata: { name: 'x', generation: 1 },
+    spec: {},
+    status: {
+      observedGeneration,
+      conditions: status ? [{ type: 'Ready', status, message: 'm' }] : [],
+    },
+  });
+
+  assert.equal(reconciling(object('True')), false, 'ready');
+  assert.equal(reconciling(object('Unknown')), true, 'reconciliation in progress');
+  assert.equal(reconciling(object(undefined)), true, 'not reconciled yet');
+  assert.equal(reconciling(object('True', 0)), true, 'a new generation not yet observed');
+  assert.equal(reconciling(object('False')), false, 'failed');
 });
 
 test('a flux app shows each image from build to pods, and where it is stuck', async () => {

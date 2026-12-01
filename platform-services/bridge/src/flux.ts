@@ -195,6 +195,15 @@ export function ready(object: FluxObject): boolean {
   );
 }
 
+// flux holds Ready at Unknown while it applies, and only sets False when an attempt fails
+export function reconciling(object: FluxObject): boolean {
+  if (ready(object)) {
+    return false;
+  }
+  const condition = object.status?.conditions?.find((c) => c.type === 'Ready');
+  return condition?.status !== 'False';
+}
+
 export const readyMessage = (object: FluxObject) =>
   object.status?.conditions?.find((c) => c.type === 'Ready')?.message;
 
