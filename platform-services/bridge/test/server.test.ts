@@ -5,7 +5,7 @@ import { imageValues } from '../src/flux.ts';
 import { logQuery, podPattern } from '../src/loki.ts';
 import { parseQuantity } from '../src/prometheus.ts';
 import { startTracing } from '../src/tracing.ts';
-import { DIGEST, READ as ALL, stack } from './stack.ts';
+import { DIGEST, GRAPH_APP_YAML, READ as ALL, stack } from './stack.ts';
 
 test('image values lines parse into repository tags', () => {
   assert.deepEqual(
@@ -78,6 +78,41 @@ test('a flux app shows each image from build to pods, and where it is stuck', as
       status: 'success',
       jobs: [{ name: 'release', logTail: 'pushed v1.0.75-204a20c' }],
     });
+  } finally {
+    await s.close();
+  }
+});
+
+test('a flux app shows the app.yaml it was applied from, and whether main has moved on', async () => {
+  const s = await stack();
+  try {
+    const { body } = await s.post(
+      ALL,
+      `{ graph: fluxApp(name: "graph") {
+          source { path revision url yaml changedOnMain repository
+            resources { name type spec } routes { name gateway hosts } }
+        }
+        system: fluxApp(name: "flux-system") { source { path } } }`,
+    );
+    assert.equal(body.errors, undefined, JSON.stringify(body.errors));
+    assert.deepEqual(body.data.graph.source, {
+      path: 'platform-services/graph/app.yaml',
+      revision: 'dc81672',
+      url: 'https://git.example.test/anurag/k8s/src/commit/dc81672/platform-services/graph/app.yaml',
+      yaml: GRAPH_APP_YAML,
+      changedOnMain: true,
+      repository: 'https://git.anurag.sh/anurag/k8s',
+      resources: [
+        { name: 'graph', type: 'oidc', spec: { host: 'graph.ortzi.cloud', public: true } },
+        {
+          name: 'graph',
+          type: 'route',
+          spec: { gateways: [{ gateway: 'internal-gateway', hosts: ['graph.ortzi.cloud'] }] },
+        },
+      ],
+      routes: [{ name: 'graph', gateway: 'internal-gateway', hosts: ['graph.ortzi.cloud'] }],
+    });
+    assert.equal(body.data.system.source, null, 'hand-written components have no app.yaml');
   } finally {
     await s.close();
   }

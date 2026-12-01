@@ -47,6 +47,7 @@ export interface ForgejoPullJson {
 
 const TIMEOUT_MS = 8_000;
 const TTL_MS = 15_000;
+const IMMUTABLE_TTL_MS = 24 * 60 * 60_000;
 
 // one query asks for the same run lists from many resolvers, and they're large
 export class Forgejo {
@@ -54,7 +55,7 @@ export class Forgejo {
   readonly #token: string;
   readonly #fetch: TracedFetch;
   readonly #publicUrl: string;
-  readonly #cache = new Map<string, { at: number; value: Promise<unknown> }>();
+  readonly #cache = new Map<string, { at: number; ttl: number; value: Promise<unknown> }>();
 
   constructor(url: string, token: string, publicUrl: string, fetcher: typeof fetch = fetch) {
     this.#url = url.replace(/\/+$/, '');
@@ -83,26 +84,46 @@ export class Forgejo {
     return response;
   }
 
-  #json<T>(path: string, template: string): Promise<T | undefined> {
+  #cached<T>(path: string, load: () => Promise<T>, ttl = TTL_MS): Promise<T> {
     const cached = this.#cache.get(path);
-    if (cached && Date.now() - cached.at < TTL_MS) {
-      return cached.value as Promise<T | undefined>;
+    if (cached && Date.now() - cached.at < cached.ttl) {
+      return cached.value as Promise<T>;
     }
 
     if (this.#cache.size > 500) {
       for (const [key, entry] of this.#cache) {
-        if (Date.now() - entry.at >= TTL_MS) {
+        if (Date.now() - entry.at >= entry.ttl) {
           this.#cache.delete(key);
         }
       }
     }
 
-    const value = this.#request(path, template).then((response) =>
-      response.status === 404 ? undefined : (response.json() as Promise<T>),
-    );
-    this.#cache.set(path, { at: Date.now(), value });
+    const value = load();
+    this.#cache.set(path, { at: Date.now(), ttl, value });
     value.catch(() => this.#cache.delete(path));
     return value;
+  }
+
+  #json<T>(path: string, template: string): Promise<T | undefined> {
+    return this.#cached(path, () =>
+      this.#request(path, template).then((response) =>
+        response.status === 404 ? undefined : (response.json() as Promise<T>),
+      ),
+    );
+  }
+
+  // a file at a commit never changes, so it stays cached until the cache fills
+  file(repository: string, path: string, ref: string): Promise<string | undefined> {
+    const encoded = path.split('/').map(encodeURIComponent).join('/');
+    const url = `/repos/${repository}/raw/${encoded}?ref=${encodeURIComponent(ref)}`;
+    return this.#cached(
+      url,
+      () =>
+        this.#request(url, '/repos/{owner}/{repo}/raw/{filepath}').then((response) =>
+          response.status === 404 ? undefined : response.text(),
+        ),
+      /^[0-9a-f]{7,40}$/.test(ref) ? IMMUTABLE_TTL_MS : TTL_MS,
+    );
   }
 
   commit(repository: string, sha: string): Promise<ForgejoCommitJson | undefined> {

@@ -1,5 +1,6 @@
 export const APP_ANNOTATION = 'event.toolkit.fluxcd.io/app';
 export const COMMIT_ANNOTATION = 'event.toolkit.fluxcd.io/commit';
+export const APP_PATH_ANNOTATION = 'app.ortzi.cloud/path';
 
 interface Condition {
   type: string;
@@ -202,6 +203,12 @@ export const objectsOf = (app: App) => [app.kustomization, ...app.kustomizations
 export const revision = (app: App) =>
   app.kustomization.metadata.annotations?.[COMMIT_ANNOTATION] ??
   app.kustomization.status?.lastAppliedRevision;
+
+export const appPath = (app: App) => app.kustomization.metadata.annotations?.[APP_PATH_ANNOTATION];
+
+// a stamped sha, or a git source's `main@sha1:<sha>`; oci digests aren't commits
+export const commitOf = (revision: string | undefined) =>
+  /^(?:.*@sha1:)?([0-9a-f]{7,40})$/.exec(revision ?? '')?.[1];
 
 export const lastDeployed = (app: App) =>
   app.releases

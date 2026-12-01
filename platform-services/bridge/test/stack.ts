@@ -85,7 +85,14 @@ export const ROUTER_POD = {
 const lists = () => ({
   [PATHS.kustomizations]: [
     {
-      metadata: { name: 'graph', generation: 1, ...APP },
+      metadata: {
+        name: 'graph',
+        generation: 1,
+        annotations: {
+          ...APP.annotations,
+          'app.ortzi.cloud/path': 'platform-services/graph/app.yaml',
+        },
+      },
       spec: {},
       status: { ...READY, lastAppliedRevision: 'main@sha1:dc81672' },
     },
@@ -211,7 +218,19 @@ const texts = {
     'listening\nserving\n',
 };
 
+export const GRAPH_APP_YAML = `name: graph
+repository: https://git.anurag.sh/anurag/k8s
+resources:
+  - {name: graph, type: oidc, host: graph.ortzi.cloud, public: true}
+  - name: graph
+    type: route
+    gateways:
+      - {gateway: internal-gateway, hosts: [graph.ortzi.cloud]}
+`;
+
 export const FORGEJO_ROUTES = {
+  '/raw/platform-services/graph/app.yaml?ref=dc81672': GRAPH_APP_YAML,
+  '/raw/platform-services/graph/app.yaml?ref=main': `${GRAPH_APP_YAML}workloads: []\n`,
   '/actions/runs?page=1&limit=50': {
     workflow_runs: [
       {

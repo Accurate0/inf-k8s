@@ -1,11 +1,14 @@
 import { trace } from '@opentelemetry/api';
 import { GraphQLError } from 'graphql';
+import { parse } from 'yaml';
 import { type Build, delivery } from './delivery.ts';
 import {
   type App,
   appNames,
+  appPath,
   assemble,
   type Cluster,
+  commitOf,
   type ConfigMap,
   type ContainerResources,
   type ContainerStatus,
@@ -57,6 +60,23 @@ export interface Sources {
 interface AppModel {
   __typename: 'FluxApp';
   app: App;
+}
+
+interface AppYaml {
+  repository?: string;
+  resources?: {
+    name?: string;
+    type?: string;
+    gateways?: { gateway?: string; hosts?: string[] }[];
+  }[];
+}
+
+interface SourceModel {
+  repository: string;
+  path: string;
+  commit?: string;
+  text: string;
+  spec: AppYaml;
 }
 
 interface ImageModel {
@@ -422,6 +442,31 @@ export function resolvers(sources: Sources): Resolvers {
 
   const app = (value: App): AppModel => ({ __typename: 'FluxApp', app: value });
 
+  const defaultBranch = async (repository: string) =>
+    (await forgejo.repository(repository))?.default_branch ?? 'main';
+
+  const appSource = async (target: App): Promise<SourceModel | null> => {
+    const path = appPath(target);
+    if (!path) {
+      return null;
+    }
+
+    const repository = sources.buildRepository;
+    const commit = commitOf(revision(target));
+    const text = await forgejo.file(repository, path, commit ?? (await defaultBranch(repository)));
+    if (text === undefined) {
+      return null;
+    }
+
+    let spec: AppYaml = {};
+    try {
+      spec = (parse(text) as AppYaml | null) ?? {};
+    } catch {
+      // the yaml text is still worth showing when it doesn't parse
+    }
+    return { repository, path, commit, text, spec };
+  };
+
   const findApp = async (name: string) => {
     const found = assemble(name, await cluster());
     return found ? app(found) : null;
@@ -684,6 +729,43 @@ export function resolvers(sources: Sources): Resolvers {
       helmReleases: ({ app }: AppModel) => app.releases,
       images: ({ app }: AppModel): ImageModel[] => app.images.map((image) => ({ app, image })),
       workloads: ({ app }: AppModel) => appWorkloads(app),
+      source: ({ app }: AppModel) => appSource(app),
+    },
+
+    FluxAppSource: {
+      path: (source: SourceModel) => source.path,
+      revision: (source: SourceModel) => source.commit ?? null,
+      url: async (source: SourceModel) => {
+        const ref = source.commit
+          ? `commit/${source.commit}`
+          : `branch/${await defaultBranch(source.repository)}`;
+        return `${forgejo.publicUrl}/${source.repository}/src/${ref}/${source.path}`;
+      },
+      yaml: (source: SourceModel) => source.text,
+      changedOnMain: async (source: SourceModel) => {
+        if (!source.commit) {
+          return null;
+        }
+        const branch = await defaultBranch(source.repository);
+        return (await forgejo.file(source.repository, source.path, branch)) !== source.text;
+      },
+      repository: (source: SourceModel) => source.spec.repository ?? null,
+      resources: (source: SourceModel) =>
+        (source.spec.resources ?? []).map(({ name, type, ...spec }) => ({
+          name: name ?? '',
+          type: type ?? '',
+          spec,
+        })),
+      routes: (source: SourceModel) =>
+        (source.spec.resources ?? [])
+          .filter((resource) => resource.type === 'route')
+          .flatMap((resource) =>
+            (resource.gateways ?? []).map((gateway) => ({
+              name: resource.name ?? '',
+              gateway: gateway.gateway ?? '',
+              hosts: gateway.hosts ?? [],
+            })),
+          ),
     },
 
     FluxHelmRelease: {
