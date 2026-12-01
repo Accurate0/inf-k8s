@@ -322,10 +322,8 @@ function staleFiles(only?: string, force = false): { path: string; wanted: strin
   }
 
   const plans = apps.map(({ app, target }) => planApp(app, versions, target, world));
-  for (const [path, wanted] of renderFluxIndex(
-    plans.filter((plan) => plan.artifact),
-    clusterTree(),
-  )) {
+  // every app renders flux objects, so every app's namespace needs its index, artifact or not
+  for (const [path, wanted] of renderFluxIndex(plans, clusterTree())) {
     if (force || !fs.exists(path) || !isCurrent(fs.readText(path), wanted)) {
       stale.push({ path, wanted: stamped(wanted, new Date()) });
     }
@@ -541,7 +539,7 @@ function publish(names: string[]): number {
       ...artifact,
       root: CLUSTER_ROOT,
       apps: apps
-        .filter(({ app }) => app.artifact && !bootstrap.includes(app.name))
+        .filter(({ app }) => !bootstrap.includes(app.name))
         .map(({ app, target }) => {
           const plan = planApp(app, versions, target, world);
           return {
