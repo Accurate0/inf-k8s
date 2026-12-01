@@ -2,7 +2,7 @@ import { Ban, Check, RotateCw, ShieldCheck } from 'lucide-react';
 import { Suspense, useState } from 'react';
 import { graphql, useLazyLoadQuery } from 'react-relay';
 import { Action } from '@/components/Action';
-import { Ansi } from '@/components/Ansi';
+import { Tail } from '@/components/Tail';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { Button, Card, Empty, External, Field, Pill, Spinner, Tag } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -262,11 +262,7 @@ function JobLog({ runId, jobId }: { runId: string; jobId: string }) {
     { fetchPolicy: 'network-only' },
   );
   const tail = data.node?.jobs?.find((job) => job.id === jobId)?.logTail;
-  return (
-    <pre className="mt-2 max-h-80 overflow-auto rounded-md bg-subtle p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap">
-      {tail ? <Ansi text={tail} /> : 'No log.'}
-    </pre>
-  );
+  return <Tail text={tail} className="mt-2 max-h-80" />;
 }
 
 function Registry({ name }: { name: string }) {
