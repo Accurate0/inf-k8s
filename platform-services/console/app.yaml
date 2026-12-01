@@ -45,3 +45,6 @@ build:
   test:
     run: pnpm install --frozen-lockfile && pnpm check
     toolchain: {node: 26.12.1}
+artifact:
+  repo: oci://registry.anurag.sh/manifests/console
+  tag: main
