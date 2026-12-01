@@ -7,7 +7,6 @@ on:
       - platform-services/janitor-bot/cli/**
       - crates/cli-auth/**
       - crates/graph-client/**
-      - platform-services/graph/supergraph/schema.graphql
       - .forgejo/workflows/publish-cli-janitor.yaml
   workflow_dispatch:
 

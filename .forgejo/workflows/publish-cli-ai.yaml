@@ -7,7 +7,6 @@ on:
       - platform-services/ai-gateway/cli/**
       - crates/cli-auth/**
       - crates/graph-client/**
-      - platform-services/graph/supergraph/schema.graphql
       - platform-services/ai-gateway/api/**
       - .forgejo/workflows/publish-cli-ai.yaml
   workflow_dispatch:

@@ -7,7 +7,6 @@ on:
       - platform-services/waf-manager/cli/**
       - crates/cli-auth/**
       - crates/graph-client/**
-      - platform-services/graph/supergraph/schema.graphql
       - .forgejo/workflows/publish-cli-waf.yaml
   workflow_dispatch:
 
