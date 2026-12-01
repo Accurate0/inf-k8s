@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<dda540b6f817f7201696bc7fb91d79c0>>
+ * @generated SignedSource<<a47e2158c14bb891e5a53a9b27804dc5>>
  * @lightSyntaxTransform
  */
 
@@ -16,6 +16,7 @@ export type DeploymentTabJobLogQuery$data = {
     readonly jobs?: ReadonlyArray<{
       readonly id: string;
       readonly logTail: string | null | undefined;
+      readonly status: string;
     }> | null | undefined;
   } | null | undefined;
 };
@@ -60,16 +61,23 @@ v3 = {
         (v2/*:: as any*/),
         {
           "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "status",
+          "storageKey": null
+        },
+        {
+          "alias": null,
           "args": [
             {
               "kind": "Literal",
               "name": "lines",
-              "value": 120
+              "value": 200
             }
           ],
           "kind": "ScalarField",
           "name": "logTail",
-          "storageKey": "logTail(lines:120)"
+          "storageKey": "logTail(lines:200)"
         }
       ],
       "storageKey": null
@@ -130,16 +138,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "34b1f7532a35fd7ef89e7f5cb43124fd",
+    "cacheID": "ecfa6f418f32b051042baf87e68abc36",
     "id": null,
     "metadata": {},
     "name": "DeploymentTabJobLogQuery",
     "operationKind": "query",
-    "text": "query DeploymentTabJobLogQuery(\n  $id: ID!\n) {\n  node(id: $id) {\n    __typename\n    ... on ForgejoRun {\n      jobs {\n        id\n        logTail(lines: 120)\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query DeploymentTabJobLogQuery(\n  $id: ID!\n) {\n  node(id: $id) {\n    __typename\n    ... on ForgejoRun {\n      jobs {\n        id\n        status\n        logTail(lines: 200)\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "c08f15e6c5b08f38e7d5ed48bae095f9";
+(node as any).hash = "45d942ef8b5d07739dbf60f24d10a86a";
 
 export default node;

@@ -11,7 +11,7 @@ import {
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
-import { Fragment, Suspense, useState } from 'react';
+import { Fragment, Suspense, useEffect, useState } from 'react';
 import { graphql, useLazyLoadQuery } from 'react-relay';
 import { Action } from '@/components/Action';
 import { Tail } from '@/components/Tail';
@@ -298,7 +298,12 @@ function JobIcon({ status }: { status: string }) {
   return <CircleDashed className="size-4 shrink-0 text-muted" />;
 }
 
+const LIVE_LOG_MS = 3_000;
+const FINISHED = ['success', 'failure', 'cancelled', 'skipped'];
+
+// refreshes in the background while the job still runs, keeping the lines on screen
 function JobLog({ runId, jobId }: { runId: string; jobId: string }) {
+  const [tick, setTick] = useState(0);
   const data = useLazyLoadQuery<DeploymentTabJobLogQuery>(
     graphql`
       query DeploymentTabJobLogQuery($id: ID!) {
@@ -306,17 +311,38 @@ function JobLog({ runId, jobId }: { runId: string; jobId: string }) {
           ... on ForgejoRun {
             jobs {
               id
-              logTail(lines: 120)
+              status
+              logTail(lines: 200)
             }
           }
         }
       }
     `,
     { id: runId },
-    { fetchPolicy: 'network-only' },
+    { fetchKey: tick, fetchPolicy: tick === 0 ? 'network-only' : 'store-and-network' },
   );
-  const tail = data.node?.jobs?.find((job) => job.id === jobId)?.logTail;
-  return <Tail text={tail} className="mt-2 max-h-80" />;
+  const job = data.node?.jobs?.find((j) => j.id === jobId);
+  const live = Boolean(job && !FINISHED.includes(job.status));
+
+  useEffect(() => {
+    if (!live) {
+      return;
+    }
+    const timer = setInterval(() => setTick((t) => t + 1), LIVE_LOG_MS);
+    return () => clearInterval(timer);
+  }, [live]);
+
+  return (
+    <div>
+      {live ? (
+        <p className="mt-2 flex items-center gap-1.5 text-[11px] text-muted">
+          <Loader2 className="size-3 animate-spin" />
+          live · refreshes every {LIVE_LOG_MS / 1000}s
+        </p>
+      ) : null}
+      <Tail text={job?.logTail} className="mt-2 max-h-80" />
+    </div>
+  );
 }
 
 function Registry({ name }: { name: string }) {
