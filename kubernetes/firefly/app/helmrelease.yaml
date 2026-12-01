@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-11-29T15:29:38.138Z
+# generated at 2026-12-01T10:37:45.817Z
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/helm.toolkit.fluxcd.io/helmrelease_v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -463,7 +463,7 @@ spec:
   values:
     fullnameOverride: firefly-importer
     image:
-      tag: version-2.3.7
+      tag: version-2.3.8
     replicaCount: 1
     podAnnotations:
       reloader.stakater.com/auto: "true"
