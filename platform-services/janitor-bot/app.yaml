@@ -34,7 +34,7 @@ resources:
     websocket: /v1/graphql/ws
     schema: subgraph.graphql
     auth:
-      clients: [graph]
+      clients: [graph, console]
       groups: [janitor_bot_admins]
       scopes:
         - name: janitor:rule:read

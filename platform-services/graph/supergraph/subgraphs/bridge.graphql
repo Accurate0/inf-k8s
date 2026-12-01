@@ -5,6 +5,7 @@ extend schema
 	)
 
 scalar DateTime
+scalar JSON
 
 interface Node {
 	id: ID!
@@ -105,6 +106,60 @@ type FluxApp implements Node
 	workloads: [KubernetesWorkload!]
 		@requiresScopes(scopes: [["kubernetes:workload:read"]])
 		@listSize(assumedSize: 5)
+	"""
+	The app.yaml Flux last applied, null for apps not rendered from one.
+	"""
+	source: FluxAppSource @cost(weight: 5)
+}
+
+"""
+An app.yaml Flux applies, read from the repository at the commit Flux last applied.
+"""
+type FluxAppSource {
+	"""
+	e.g. platform-services/bridge/app.yaml
+	"""
+	path: String!
+	"""
+	The commit it was read at, null when Flux's revision isn't a commit and it was read from the default branch.
+	"""
+	revision: String
+	"""
+	The file in Forgejo at that commit.
+	"""
+	url: String!
+	yaml: String!
+	"""
+	Whether the file on the default branch differs from the applied one.
+	"""
+	changedOnMain: Boolean @cost(weight: 5)
+	"""
+	The app's source repository, as app.yaml declares it.
+	"""
+	repository: String
+	"""
+	Each app.yaml resource, its fields besides name and type in spec.
+	"""
+	resources: [FluxAppResource!]! @listSize(assumedSize: 8)
+	"""
+	Each gateway a route resource is served on.
+	"""
+	routes: [FluxAppRoute!]! @listSize(assumedSize: 2)
+}
+
+type FluxAppResource {
+	name: String!
+	"""
+	e.g. route, oidc, database, subgraph
+	"""
+	type: String!
+	spec: JSON!
+}
+
+type FluxAppRoute {
+	name: String!
+	gateway: String!
+	hosts: [String!]!
 }
 
 type FluxHelmRelease {

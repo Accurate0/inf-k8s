@@ -40,7 +40,7 @@ resources:
     websocket: /v1/graphql/ws
     schema: schema.graphql
     auth:
-      clients: [graph]
+      clients: [graph, console]
       scopes:
         - name: flux:app:read
           description: read flux apps, their images and how far each build has got

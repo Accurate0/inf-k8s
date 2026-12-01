@@ -1,0 +1,4 @@
+images:
+  registry.anurag.sh/containers/console:
+    tag: latest # {"$imagepolicy": "flux-system:console-console:tag"}
+    digest: "" # {"$imagepolicy": "flux-system:console-console:digest"}

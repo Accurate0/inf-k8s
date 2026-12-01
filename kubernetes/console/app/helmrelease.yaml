@@ -1,0 +1,239 @@
+# generated from app.yaml by `ortzi app render`; edit app.yaml instead
+# generated at 2026-12-01T14:07:38.713Z
+# yaml-language-server: $schema=https://k8s-schemas.anurag.sh/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: console-k8s-workload
+  namespace: flux-system
+  annotations:
+    event.toolkit.fluxcd.io/app: console
+spec:
+  interval: 1h
+  releaseName: console-k8s-workload
+  targetNamespace: console
+  storageNamespace: console
+  chartRef:
+    kind: OCIRepository
+    name: console-k8s-workload
+    namespace: flux-system
+  maxHistory: 3
+  install:
+    strategy:
+      name: RetryOnFailure
+  upgrade:
+    cleanupOnFail: true
+    strategy:
+      name: RemediateOnFailure
+    remediation:
+      retries: 2
+  rollback:
+    cleanupOnFail: true
+  driftDetection:
+    mode: enabled
+  valuesFrom:
+    - kind: ConfigMap
+      name: console-image-values
+      valuesKey: values.yaml
+  values:
+    namespace: console
+    namespaceLabels:
+      internal-gateway-access: "true"
+    workloads:
+      - name: console
+        image: registry.anurag.sh/containers/console
+        resources:
+          requests:
+            memory: 32Mi
+        ports:
+          - name: http
+            containerPort: 8080
+        service:
+          name: console
+          ports:
+            - name: http
+              port: 80
+              targetPort: 8080
+              protocol: TCP
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 8080
+          initialDelaySeconds: 3
+          periodSeconds: 30
+        volumes:
+          - name: tmp
+            emptyDir: {}
+        volumeMounts:
+          - name: tmp
+            mountPath: /tmp
+    createNamespace: false
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: console-k8s-network
+  namespace: flux-system
+  annotations:
+    event.toolkit.fluxcd.io/app: console
+spec:
+  interval: 1h
+  releaseName: console-k8s-network
+  targetNamespace: console
+  storageNamespace: console
+  chartRef:
+    kind: OCIRepository
+    name: console-k8s-network
+    namespace: flux-system
+  maxHistory: 3
+  install:
+    strategy:
+      name: RetryOnFailure
+  upgrade:
+    cleanupOnFail: true
+    strategy:
+      name: RemediateOnFailure
+    remediation:
+      retries: 2
+  rollback:
+    cleanupOnFail: true
+  driftDetection:
+    mode: enabled
+  values:
+    namespace: console
+    ingress:
+      - envoy-gateway-system
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: console-k8s-http-routes
+  namespace: flux-system
+  annotations:
+    event.toolkit.fluxcd.io/app: console
+spec:
+  interval: 1h
+  releaseName: console-k8s-http-routes
+  targetNamespace: console
+  storageNamespace: console
+  chartRef:
+    kind: OCIRepository
+    name: console-k8s-http-routes
+    namespace: flux-system
+  maxHistory: 3
+  install:
+    strategy:
+      name: RetryOnFailure
+  upgrade:
+    cleanupOnFail: true
+    strategy:
+      name: RemediateOnFailure
+    remediation:
+      retries: 2
+  rollback:
+    cleanupOnFail: true
+  driftDetection:
+    mode: enabled
+  values:
+    routes:
+      - name: console
+        gateway:
+          name: internal-gateway
+          namespace: envoy-gateway-system
+        annotations:
+          external-dns.kubernetes.io/managed: "true"
+          external-dns.kubernetes.io/cloudflare-proxied: "false"
+        hostnames:
+          - ortzi.cloud
+        rules:
+          - backendRefs:
+              - group: ""
+                kind: Service
+                name: console
+                port: 80
+                weight: 1
+            matches:
+              - path:
+                  type: PathPrefix
+                  value: /
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: console-k8s-oidc
+  namespace: flux-system
+  annotations:
+    event.toolkit.fluxcd.io/app: console
+spec:
+  interval: 1h
+  releaseName: console-k8s-oidc
+  targetNamespace: console
+  storageNamespace: console
+  chartRef:
+    kind: OCIRepository
+    name: console-k8s-oidc
+    namespace: flux-system
+  maxHistory: 3
+  install:
+    strategy:
+      name: RetryOnFailure
+  upgrade:
+    cleanupOnFail: true
+    strategy:
+      name: RemediateOnFailure
+    remediation:
+      retries: 2
+  rollback:
+    cleanupOnFail: true
+  driftDetection:
+    mode: enabled
+  values:
+    clients:
+      - name: console
+        namespace: console
+        secretName: kanidm-console-oidc
+        host: ortzi.cloud
+        displayName: Console
+        preferShortUsername: true
+        callbackPath: /callback
+        public: true
+        allowLocalhostRedirect: true
+        groups:
+          console_users:
+            - platform_admins
+        scopeMaps:
+          console_users:
+            - openid
+            - email
+            - profile
+            - groups
+        supplementaryScopeMaps:
+          janitor_bot_admins:
+            - janitor:action:run
+            - janitor:rule:read
+            - janitor:webhook:replay
+          platform_admins:
+            - flux:app:read
+            - flux:app:write
+            - forgejo:log:read
+            - forgejo:pull:read
+            - forgejo:run:read
+            - forgejo:run:write
+            - kubernetes:log:read
+            - kubernetes:workload:read
+            - kubernetes:workload:write
+          registry_admins:
+            - registry:audit:read
+            - registry:package:publish
+            - registry:package:write
+            - registry:publisher:manage
+            - registry:token:manage
+          registry_users:
+            - registry:image:read
+            - registry:package:read
+        secretNamespace: console
+        annotations:
+          inf-k8s.net/app: console
+          inf-k8s.net/repository: https://github.com/Accurate0/inf-k8s
+    retainAnnotations:
+      helm.sh/resource-policy: keep

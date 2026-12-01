@@ -54,7 +54,7 @@ resources:
     websocket: /v1/graphql/ws
     schema: subgraph.graphql
     auth:
-      clients: [graph, registry]
+      clients: [graph, registry, console]
       groups: [registry_users, registry_admins]
       scopes:
         - name: registry:package:read

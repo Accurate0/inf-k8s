@@ -201,6 +201,7 @@
         "platform_admins"
       ],
       "clients": [
+        "console",
         "graph"
       ],
       "fields": [
@@ -220,6 +221,7 @@
         "platform_admins"
       ],
       "clients": [
+        "console",
         "graph"
       ],
       "fields": [
@@ -236,6 +238,7 @@
         "platform_admins"
       ],
       "clients": [
+        "console",
         "graph"
       ],
       "fields": [
@@ -250,6 +253,7 @@
         "platform_admins"
       ],
       "clients": [
+        "console",
         "graph"
       ],
       "fields": [
@@ -266,6 +270,7 @@
         "platform_admins"
       ],
       "clients": [
+        "console",
         "graph"
       ],
       "fields": [
@@ -289,6 +294,7 @@
         "platform_admins"
       ],
       "clients": [
+        "console",
         "graph"
       ],
       "fields": [
@@ -317,6 +323,7 @@
         "janitor_bot_admins"
       ],
       "clients": [
+        "console",
         "graph"
       ],
       "fields": [
@@ -334,6 +341,7 @@
         "janitor_bot_admins"
       ],
       "clients": [
+        "console",
         "graph"
       ],
       "fields": [
@@ -356,6 +364,7 @@
         "janitor_bot_admins"
       ],
       "clients": [
+        "console",
         "graph"
       ],
       "fields": [
@@ -370,6 +379,7 @@
         "platform_admins"
       ],
       "clients": [
+        "console",
         "graph"
       ],
       "fields": [
@@ -385,6 +395,7 @@
         "platform_admins"
       ],
       "clients": [
+        "console",
         "graph"
       ],
       "fields": [
@@ -402,6 +413,7 @@
         "platform_admins"
       ],
       "clients": [
+        "console",
         "graph"
       ],
       "fields": [
@@ -465,6 +477,7 @@
         "registry_admins"
       ],
       "clients": [
+        "console",
         "graph",
         "registry"
       ],
@@ -480,6 +493,7 @@
         "registry_users"
       ],
       "clients": [
+        "console",
         "graph",
         "registry"
       ],
@@ -505,6 +519,7 @@
         "registry_admins"
       ],
       "clients": [
+        "console",
         "graph",
         "registry"
       ],
@@ -532,6 +547,7 @@
         "registry_users"
       ],
       "clients": [
+        "console",
         "graph",
         "registry"
       ],
@@ -559,6 +575,7 @@
         "registry_admins"
       ],
       "clients": [
+        "console",
         "graph",
         "registry"
       ],
@@ -581,6 +598,7 @@
         "registry_admins"
       ],
       "clients": [
+        "console",
         "graph",
         "registry"
       ],
@@ -599,6 +617,7 @@
         "registry_admins"
       ],
       "clients": [
+        "console",
         "graph",
         "registry"
       ],
