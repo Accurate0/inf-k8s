@@ -96,4 +96,18 @@ test('later stages name the gap', () => {
     }),
     { stage: 'DEGRADED', blocker: 'deployment/router: CrashLoopBackOff' },
   );
+  assert.deepEqual(
+    delivery({
+      ...live,
+      workloads: [
+        {
+          name: 'deployment/router',
+          ready: 1,
+          desired: 2,
+          waitingReason: 'ContainerCreating',
+        },
+      ],
+    }),
+    { stage: 'ROLLING_OUT', blocker: 'deployment/router: 1/2 ready' },
+  );
 });

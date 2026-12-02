@@ -38,6 +38,8 @@ export interface Delivery {
 }
 
 const IN_PROGRESS = new Set(['running', 'waiting', 'blocked']);
+// kubelet reports these while a container is still coming up, not because it failed
+const STARTING = new Set(['ContainerCreating', 'PodInitializing']);
 const FAILED = new Set(['failure', 'cancelled']);
 
 // walks the chain from the newest build towards the running pods and stops at the first gap
@@ -88,7 +90,9 @@ export function delivery(input: DeliveryInput): Delivery {
     };
   }
 
-  const waiting = input.workloads.find((workload) => workload.waitingReason);
+  const waiting = input.workloads.find(
+    (workload) => workload.waitingReason && !STARTING.has(workload.waitingReason),
+  );
   if (waiting) {
     return {
       stage: 'DEGRADED',
