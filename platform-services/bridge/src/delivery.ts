@@ -20,6 +20,8 @@ export interface Build {
 
 export interface DeliveryInput {
   selectedTag?: string;
+  // on the default branch, which flux applies once the cluster artifact is rebuilt
+  committedTag?: string;
   desiredTag?: string;
   runningTags: string[];
   lastScanAt?: string;
@@ -44,7 +46,7 @@ const FAILED = new Set(['failure', 'cancelled']);
 
 // walks the chain from the newest build towards the running pods and stops at the first gap
 export function delivery(input: DeliveryInput): Delivery {
-  const { build, selectedTag, desiredTag, runningTags } = input;
+  const { build, selectedTag, committedTag, desiredTag, runningTags } = input;
   const running = runningTags.map(tagSha);
   const built = build?.sha.slice(0, 7);
 
@@ -77,16 +79,22 @@ export function delivery(input: DeliveryInput): Delivery {
   }
 
   if (selectedTag && desiredTag !== selectedTag) {
+    if (committedTag === selectedTag) {
+      return {
+        stage: 'COMMITTED',
+        blocker: `${selectedTag} is committed on main; flux still applies ${desiredTag ?? 'no tag'}`,
+      };
+    }
     return {
       stage: 'SELECTED',
-      blocker: `image automation hasn't committed ${selectedTag} yet; git has ${desiredTag ?? 'no tag'}`,
+      blocker: `image automation hasn't committed ${selectedTag} yet; main has ${committedTag ?? desiredTag ?? 'no tag'}`,
     };
   }
 
   if (desiredTag && !runningTags.includes(desiredTag)) {
     return {
       stage: 'COMMITTED',
-      blocker: `git has ${desiredTag}, the workloads run ${runningTags.join(', ') || 'nothing'}`,
+      blocker: `flux applied ${desiredTag}, the workloads run ${runningTags.join(', ') || 'nothing'}`,
     };
   }
 

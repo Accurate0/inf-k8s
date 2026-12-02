@@ -91,7 +91,7 @@ test('a flux app shows each image from build to pods, and where it is stuck', as
           id ready revision lastDeployedAt
           helmReleases { name chartVersion }
           workloads { kind name ready desired restarts }
-          images { repository desiredTag selectedTag runningTags lastScanAt stage blocker
+          images { repository desiredTag committedTag selectedTag runningTags lastScanAt stage blocker
             commit { sha title author }
             latestBuild { number status jobs { name logTail(lines: 1) } } }
       } }`,
@@ -115,6 +115,9 @@ test('a flux app shows each image from build to pods, and where it is stuck', as
       (i: { repository: string }) => i.repository === 'registry.anurag.sh/containers/graph-router',
     );
     assert.equal(image.selectedTag, 'v1.0.69-20740f6');
+    assert.equal(image.desiredTag, 'v1.0.69-20740f6', 'what flux applied');
+    assert.equal(image.committedTag, 'v1.0.75-204a20c', 'what main has, read from forgejo');
+    assert.equal(curl.committedTag, null);
     assert.deepEqual(image.runningTags, ['v1.0.69-20740f6']);
     assert.equal(image.stage, 'SCAN_PENDING');
     assert.match(image.blocker, /after the image repository last scanned at 2026-11-25T13:06:27Z/);

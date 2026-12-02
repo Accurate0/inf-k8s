@@ -146,6 +146,47 @@ test('postgres clusters show instances with lag, poolers, archiving and backups'
   }
 });
 
+test('databases show their size, connections, cluster and the app that declared them', async () => {
+  const s = await stack();
+  try {
+    const { body } = await s.post(
+      ALL,
+      `{
+        all: cnpgDatabases { name database present applied message size connections cluster { name } fluxApp { name } }
+        app: cnpgDatabases(app: "graph") { name }
+      }`,
+    );
+    assert.equal(body.errors, undefined);
+    assert.deepEqual(body.data.all, [
+      {
+        name: 'gone',
+        database: 'gone',
+        present: false,
+        applied: false,
+        message: 'cluster missing not found',
+        size: null,
+        connections: null,
+        cluster: null,
+        fluxApp: null,
+      },
+      {
+        name: 'graph',
+        database: 'graph_db',
+        present: true,
+        applied: true,
+        message: null,
+        size: 63043263,
+        connections: 4,
+        cluster: { name: 'db' },
+        fluxApp: { name: 'graph' },
+      },
+    ]);
+    assert.deepEqual(body.data.app, [{ name: 'graph' }]);
+  } finally {
+    await s.close();
+  }
+});
+
 test('proxmox shows quorum, nodes, guests with backups, storage and failed tasks', async () => {
   const s = await stack();
   try {

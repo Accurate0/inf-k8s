@@ -17,6 +17,7 @@ import {
   health,
   type Image,
   imageDigest,
+  imageValues,
   lastDeployed,
   type Metadata,
   objectsOf,
@@ -182,6 +183,8 @@ const RUN_PAGE = 50;
 const PULL_PAGE = 50;
 const IMAGE_REPOSITORY_ID = 'registry:imageRepository:';
 const BUILD_POLL_MS = 15_000;
+const LIVE_BUILD_POLL_MS = 5_000;
+const BUILD_ACTIVE = ['running', 'waiting', 'blocked'];
 const RESTARTABLE = new Set(['Deployment', 'StatefulSet', 'DaemonSet']);
 const FAILED = ['failure', 'cancelled'];
 
@@ -493,6 +496,7 @@ export function resolvers(sources: Sources): Resolvers {
         const models = await appWorkloads(model.app);
         return delivery({
           selectedTag: model.image.policy?.status?.latestRef?.tag,
+          committedTag: await committedOf(model),
           desiredTag: await desiredOf(model),
           runningTags: await runningTags(model),
           lastScanAt: model.image.scan?.status?.lastScanResult?.scanTime,
@@ -530,6 +534,21 @@ export function resolvers(sources: Sources): Resolvers {
       ),
     );
     return new Map(texts.flatMap((text) => (text ? [...setterTags(text)] : [])));
+  };
+
+  // read from main rather than the applied configmap, so a commit flux hasn't applied yet still counts
+  const committedOf = async ({ app, image }: ImageModel) => {
+    if (!app.imageValuesPath) {
+      return undefined;
+    }
+    const text = await forgejo
+      .file(
+        sources.buildRepository,
+        app.imageValuesPath,
+        await defaultBranch(sources.buildRepository),
+      )
+      .catch(() => undefined);
+    return text ? imageValues(text).get(image.repository) : undefined;
   };
 
   const desiredOf = async ({ app, image }: ImageModel) => {
@@ -639,7 +658,9 @@ export function resolvers(sources: Sources): Resolvers {
     const build = target.images.some((image) => image.policy)
       ? await latestBuild(target)
       : undefined;
-    return JSON.stringify([
+    const active = !!build && BUILD_ACTIVE.includes(build.json.status);
+    const jobs = active ? await forgejo.jobs(build.repository, build.json.id) : [];
+    const fingerprint = JSON.stringify([
       objectsOf(target).map((object) => object.metadata.resourceVersion),
       target.images.map((image) => [
         image.desiredTag,
@@ -651,7 +672,9 @@ export function resolvers(sources: Sources): Resolvers {
         pods.map((pod) => pod.metadata.resourceVersion),
       ]),
       build && [build.json.id, build.json.status],
+      jobs.map((job) => [job.id, job.status]),
     ]);
+    return { fingerprint, active };
   };
 
   const entity = async (representation: Representation) => {
@@ -818,14 +841,22 @@ export function resolvers(sources: Sources): Resolvers {
     Subscription: {
       fluxAppUpdates: (_, { name }: { name: string }) => {
         const fresh = changed<AppModel>();
+        let building = false;
         return updates(
           async () => {
             const found = assemble(name, await cluster());
-            return found
-              ? fresh([{ key: name, fingerprint: await appFingerprint(found), value: app(found) }])
-              : [];
+            if (!found) {
+              return [];
+            }
+            const { fingerprint, active } = await appFingerprint(found);
+            building = active;
+            return fresh([{ key: name, fingerprint, value: app(found) }]);
           },
-          { source: kubernetes.changes, debounceMs, intervalMs: BUILD_POLL_MS },
+          {
+            source: kubernetes.changes,
+            debounceMs,
+            intervalMs: () => (building ? LIVE_BUILD_POLL_MS : BUILD_POLL_MS),
+          },
         );
       },
       kubernetesWorkloadUpdates: (_, { namespace }: { namespace: string }) => {
@@ -924,6 +955,7 @@ export function resolvers(sources: Sources): Resolvers {
     FluxImage: {
       repository: ({ image }: ImageModel) => image.repository,
       desiredTag: async (model: ImageModel) => (await desiredOf(model)) ?? null,
+      committedTag: async (model: ImageModel) => (await committedOf(model)) ?? null,
       selectedTag: ({ image }: ImageModel) => image.policy?.status?.latestRef?.tag ?? null,
       lastScanAt: ({ image }: ImageModel) => image.scan?.status?.lastScanResult?.scanTime ?? null,
       runningTags: (model: ImageModel) => runningTags(model),
@@ -1172,6 +1204,7 @@ export function resolvers(sources: Sources): Resolvers {
     backups: sources.backups,
     podApp,
     kustomizationApp,
+    appNamed: findApp,
     debounceMs,
   });
 

@@ -3,7 +3,8 @@ import type { EventEmitter } from 'node:events';
 export interface UpdatesOptions {
   source: EventEmitter;
   debounceMs?: number;
-  intervalMs?: number;
+  // a function picks each wait afresh, so a check can speed itself up while something is moving
+  intervalMs?: number | (() => number);
 }
 
 const MAX_QUEUED = 100;
@@ -57,13 +58,23 @@ export function updates<T>(
   };
 
   source.on('change', schedule);
-  const interval = intervalMs ? setInterval(schedule, intervalMs) : undefined;
+  let interval: NodeJS.Timeout | undefined;
+  const tick = () => {
+    const wait = typeof intervalMs === 'function' ? intervalMs() : intervalMs;
+    if (!done && wait) {
+      interval = setTimeout(() => {
+        schedule();
+        tick();
+      }, wait);
+    }
+  };
+  tick();
   run();
 
   const stop = () => {
     done = true;
     source.off('change', schedule);
-    clearInterval(interval);
+    clearTimeout(interval);
     clearTimeout(debounce);
     waiting?.({ value: undefined, done: true });
     waiting = undefined;

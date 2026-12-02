@@ -68,12 +68,26 @@ test('later stages name the gap', () => {
     }),
     {
       stage: 'SELECTED',
-      blocker: "image automation hasn't committed v1.0.75-204a20c yet; git has v1.0.69-20740f6",
+      blocker: "image automation hasn't committed v1.0.75-204a20c yet; main has v1.0.69-20740f6",
     },
+  );
+  assert.deepEqual(
+    delivery({
+      ...live,
+      build: undefined,
+      committedTag: 'v1.0.75-204a20c',
+      desiredTag: 'v1.0.69-20740f6',
+      runningTags: ['v1.0.69-20740f6'],
+    }),
+    {
+      stage: 'COMMITTED',
+      blocker: 'v1.0.75-204a20c is committed on main; flux still applies v1.0.69-20740f6',
+    },
+    'a commit flux has yet to apply is not missing',
   );
   assert.deepEqual(delivery({ ...live, runningTags: ['v1.0.69-20740f6'], build: undefined }), {
     stage: 'COMMITTED',
-    blocker: 'git has v1.0.75-204a20c, the workloads run v1.0.69-20740f6',
+    blocker: 'flux applied v1.0.75-204a20c, the workloads run v1.0.69-20740f6',
   });
   assert.deepEqual(
     delivery({

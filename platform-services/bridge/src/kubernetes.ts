@@ -308,6 +308,7 @@ export const paths = {
   cnpgClusters: '/apis/postgresql.cnpg.io/v1/clusters',
   cnpgPoolers: '/apis/postgresql.cnpg.io/v1/poolers',
   cnpgBackups: '/apis/postgresql.cnpg.io/v1/backups',
+  cnpgDatabases: '/apis/postgresql.cnpg.io/v1/databases',
   replicaSets: (namespace: string) => `/apis/apps/v1/namespaces/${namespace}/replicasets`,
   events: (namespace: string) => `/api/v1/namespaces/${namespace}/events`,
   log: (namespace: string, pod: string) => `/api/v1/namespaces/${namespace}/pods/${pod}/log`,

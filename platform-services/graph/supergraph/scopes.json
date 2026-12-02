@@ -134,7 +134,9 @@
       ],
       "fields": [
         "CnpgCluster",
-        "Query.cnpgClusters"
+        "CnpgDatabase",
+        "Query.cnpgClusters",
+        "Query.cnpgDatabases"
       ]
     },
     {
@@ -222,6 +224,7 @@
       ],
       "fields": [
         "CnpgCluster.fluxApp",
+        "CnpgDatabase.fluxApp",
         "FluxApp",
         "KubernetesPod.fluxApp",
         "KubernetesVolumeClaim.fluxApp",

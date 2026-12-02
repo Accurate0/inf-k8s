@@ -25,7 +25,7 @@ resources:
       - {apiGroups: [''], resources: [nodes, persistentvolumeclaims], verbs: [get, list, watch]}
       - {apiGroups: [''], resources: [persistentvolumes], verbs: [list]}
       - {apiGroups: [longhorn.io], resources: [volumes, replicas], verbs: [list]}
-      - {apiGroups: [postgresql.cnpg.io], resources: [clusters, poolers, backups], verbs: [list]}
+      - {apiGroups: [postgresql.cnpg.io], resources: [clusters, poolers, backups, databases], verbs: [list]}
       - {apiGroups: [''], resources: [events], verbs: [list]}
       - {apiGroups: [''], resources: [pods/log], verbs: [get]}
       - {apiGroups: [kustomize.toolkit.fluxcd.io], resources: [kustomizations], verbs: [patch]}

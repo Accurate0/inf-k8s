@@ -30,6 +30,7 @@ export const PATHS = {
   cnpgClusters: '/apis/postgresql.cnpg.io/v1/clusters',
   cnpgPoolers: '/apis/postgresql.cnpg.io/v1/poolers',
   cnpgBackups: '/apis/postgresql.cnpg.io/v1/backups',
+  cnpgDatabases: '/apis/postgresql.cnpg.io/v1/databases',
 };
 
 export const ROUTER = {
@@ -107,7 +108,7 @@ const lists = () => ({
     },
     {
       metadata: { name: 'graph-manifests', generation: 1, ...APP },
-      spec: {},
+      spec: { path: './graph/app' },
       status: READY,
     },
     {
@@ -132,7 +133,10 @@ const lists = () => ({
   ],
   '/api/v1/namespaces/flux-system/configmaps': [
     {
-      metadata: { name: 'graph-image-values' },
+      metadata: {
+        name: 'graph-image-values',
+        labels: { 'kustomize.toolkit.fluxcd.io/name': 'graph-manifests' },
+      },
       data: {
         'values.yaml':
           'images:\n  curlimages/curl:\n    tag: 8.18.0\n  registry.anurag.sh/containers/graph-router:\n    tag: v1.0.69-20740f6 # {"$imagepolicy": "flux-system:graph-graph-router:tag"}\n    digest: "" # {"$imagepolicy": "flux-system:graph-graph-router:digest"}\n',
@@ -294,6 +298,18 @@ const lists = () => ({
       spec: { cluster: { name: 'db' }, type: 'rw', instances: 2 },
     },
   ],
+  [PATHS.cnpgDatabases]: [
+    {
+      metadata: { name: 'graph', namespace: 'graph' },
+      spec: { name: 'graph_db', owner: 'graph_db', cluster: { name: 'db' } },
+      status: { applied: true },
+    },
+    {
+      metadata: { name: 'gone', namespace: 'graph' },
+      spec: { name: 'gone', owner: 'gone', ensure: 'absent', cluster: { name: 'missing' } },
+      status: { applied: false, message: 'cluster missing not found' },
+    },
+  ],
   [PATHS.cnpgBackups]: [
     {
       metadata: { name: 'db-old', namespace: 'graph' },
@@ -366,6 +382,8 @@ resources:
 export const FORGEJO_ROUTES = {
   '/raw/platform-services/graph/app.yaml?ref=dc81672': GRAPH_APP_YAML,
   '/raw/platform-services/graph/app.yaml?ref=main': `${GRAPH_APP_YAML}workloads: []\n`,
+  '/raw/kubernetes/graph/app/image.values.yaml?ref=main':
+    'images:\n  registry.anurag.sh/containers/graph-router:\n    tag: v1.0.75-204a20c # {"$imagepolicy": "flux-system:graph-graph-router:tag"}\n',
   '/actions/runs?page=1&limit=50': {
     workflow_runs: [
       {
@@ -498,6 +516,15 @@ export function monitoring() {
               value: [1764077400, '536870912'],
             },
           ],
+        },
+      });
+    }
+    if (query.includes('cnpg_pg_database_size_bytes') || query.includes('cnpg_backends_total')) {
+      const value = query.includes('size') ? '63043263' : '4';
+      return respond({
+        data: {
+          resultType: 'vector',
+          result: [{ metric: { datname: 'graph_db' }, value: [1764077400, value] }],
         },
       });
     }

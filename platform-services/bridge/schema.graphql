@@ -51,6 +51,13 @@ type Query {
 		@requiresScopes(scopes: [["longhorn:volume:read"]])
 		@cost(weight: 5)
 		@listSize(assumedSize: 15)
+	"""
+	Databases on the clusters, or only the one app.yaml rendered for the app given.
+	"""
+	cnpgDatabases(app: String): [CnpgDatabase!]
+		@requiresScopes(scopes: [["cnpg:cluster:read"]])
+		@cost(weight: 5)
+		@listSize(assumedSize: 15)
 	cnpgClusters(namespace: String): [CnpgCluster!]
 		@requiresScopes(scopes: [["cnpg:cluster:read"]])
 		@cost(weight: 5)
@@ -224,9 +231,13 @@ type FluxImage {
 	"""
 	repository: String!
 	"""
-	The tag in git, which Flux applies.
+	The tag Flux last applied.
 	"""
 	desiredTag: String
+	"""
+	The tag image automation committed on main, which Flux applies once the cluster artifact is rebuilt.
+	"""
+	committedTag: String @cost(weight: 5)
 	"""
 	The tag the ImagePolicy picked from the last scan.
 	"""
@@ -715,6 +726,37 @@ type CnpgCluster @requiresScopes(scopes: [["cnpg:cluster:read"]]) {
 	claims: [KubernetesVolumeClaim!]
 		@requiresScopes(scopes: [["kubernetes:volume:read"]])
 		@listSize(assumedSize: 2)
+}
+
+type CnpgDatabase @requiresScopes(scopes: [["cnpg:cluster:read"]]) {
+	"""
+	The Database object's name, which app.yaml sets to the app's.
+	"""
+	name: String!
+	"""
+	The database's name inside Postgres.
+	"""
+	database: String!
+	owner: String
+	"""
+	False when the object asks for the database to be dropped.
+	"""
+	present: Boolean!
+	"""
+	Whether the operator has created it.
+	"""
+	applied: Boolean!
+	message: String
+	"""
+	Bytes on disk, as the primary reports them.
+	"""
+	size: Float @cost(weight: 5)
+	"""
+	Open connections across every instance.
+	"""
+	connections: Int @cost(weight: 5)
+	cluster: CnpgCluster
+	fluxApp: FluxApp @requiresScopes(scopes: [["flux:app:read"]]) @cost(weight: 5)
 }
 
 type CnpgCondition {

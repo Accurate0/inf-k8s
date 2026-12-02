@@ -28,6 +28,7 @@ export interface FluxObject {
     targetNamespace?: string;
     image?: string;
     imageRepositoryRef?: { name: string };
+    path?: string;
   };
   status?: {
     observedGeneration?: number;
@@ -111,6 +112,8 @@ export interface App {
   kustomizations: FluxObject[];
   releases: FluxObject[];
   images: Image[];
+  // where image automation commits the tags, relative to the repository root
+  imageValuesPath?: string;
 }
 
 export interface Cluster {
@@ -150,11 +153,13 @@ export function assemble(name: string, cluster: Cluster): App | undefined {
     return undefined;
   }
 
-  const desired = imageValues(
-    cluster.configMaps.find((cm) => cm.metadata.name === `${name}-image-values`)?.data?.[
-      'values.yaml'
-    ],
+  const values = cluster.configMaps.find((cm) => cm.metadata.name === `${name}-image-values`);
+  const desired = imageValues(values?.data?.['values.yaml']);
+  // the configmap is generated beside image.values.yaml in the kustomization that applies it
+  const valuesOwner = own.find(
+    (ks) => ks.metadata.name === values?.metadata.labels?.['kustomize.toolkit.fluxcd.io/name'],
   );
+  const valuesDir = valuesOwner?.spec.path?.replace(/^\.?\/+/, '').replace(/\/+$/, '');
   const scans = cluster.imageRepositories.filter(belongs(name));
   const policies = cluster.imagePolicies.filter(belongs(name));
   const repositories = new Set([
@@ -167,6 +172,7 @@ export function assemble(name: string, cluster: Cluster): App | undefined {
     kustomization,
     kustomizations: own.filter((ks) => ks !== kustomization),
     releases: cluster.helmReleases.filter(belongs(name)),
+    imageValuesPath: valuesDir ? `kubernetes/${valuesDir}/image.values.yaml` : undefined,
     images: [...repositories].sort().map((repository) => {
       const scan = scans.find((candidate) => candidate.spec.image === repository);
       return {

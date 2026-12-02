@@ -105,6 +105,20 @@ export class Prometheus {
     );
   }
 
+  // bytes per database name, as the primary reports them
+  databaseSizes(): Promise<Map<string, number>> {
+    return this.#cached('database-sizes', () =>
+      this.#series('max by (datname) (cnpg_pg_database_size_bytes)', (m) => m.datname),
+    );
+  }
+
+  // open connections per database name, summed across instances
+  databaseConnections(): Promise<Map<string, number>> {
+    return this.#cached('database-connections', () =>
+      this.#series('sum by (datname) (cnpg_backends_total)', (m) => m.datname),
+    );
+  }
+
   async #series(
     query: string,
     keyOf: (metric: Sample['metric']) => string | undefined,

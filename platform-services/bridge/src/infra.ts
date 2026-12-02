@@ -13,6 +13,8 @@ export interface InfraSources {
   // the flux app whose workload runs a pod, as resolvers.ts models it
   podApp: (pod: Pod) => Promise<unknown>;
   kustomizationApp: (object: { metadata: Metadata }) => Promise<unknown>;
+  // app.yaml renders each database resource as a Database named after the app
+  appNamed: (name: string) => Promise<unknown>;
   debounceMs: number;
 }
 
@@ -84,6 +86,12 @@ interface CnpgBackup {
   status?: { phase?: string; startedAt?: string; stoppedAt?: string; error?: string | null };
 }
 
+interface CnpgDatabase {
+  metadata: Metadata;
+  spec?: { name?: string; owner?: string; ensure?: string; cluster?: { name?: string } };
+  status?: { applied?: boolean; message?: string };
+}
+
 interface ClusterModel {
   cluster: CnpgCluster;
 }
@@ -126,8 +134,16 @@ const guestUrl = (base: string, guest: ProxmoxResource) =>
 const isGuest = (resource: ProxmoxResource) => resource.type === 'qemu' || resource.type === 'lxc';
 
 export function infraResolvers(sources: InfraSources): Resolvers {
-  const { kubernetes, prometheus, proxmox, backups, podApp, kustomizationApp, debounceMs } =
-    sources;
+  const {
+    kubernetes,
+    prometheus,
+    proxmox,
+    backups,
+    podApp,
+    kustomizationApp,
+    appNamed,
+    debounceMs,
+  } = sources;
 
   const nodes = () => kubernetes.list<KubeNode>(paths.nodes);
   const pods = () => kubernetes.list<Pod>(paths.pods);
@@ -184,6 +200,10 @@ export function infraResolvers(sources: InfraSources): Resolvers {
         (await cnpgClusters())
           .filter((cluster) => !namespace || cluster.metadata.namespace === namespace)
           .map((cluster): ClusterModel => ({ cluster })),
+      cnpgDatabases: async (_, { app }: { app?: string }) =>
+        (await kubernetes.list<CnpgDatabase>(paths.cnpgDatabases))
+          .filter((database) => !app || database.metadata.name === app)
+          .sort((a, b) => a.metadata.name.localeCompare(b.metadata.name)),
       proxmoxCluster: () => (proxmox ? {} : null),
     },
 
@@ -399,6 +419,28 @@ export function infraResolvers(sources: InfraSources): Resolvers {
             claim.metadata.namespace === cluster.metadata.namespace &&
             claim.metadata.labels?.['cnpg.io/cluster'] === cluster.metadata.name,
         ),
+    },
+
+    CnpgDatabase: {
+      name: (database: CnpgDatabase) => database.metadata.name,
+      database: (database: CnpgDatabase) => database.spec?.name ?? database.metadata.name,
+      owner: (database: CnpgDatabase) => database.spec?.owner ?? null,
+      present: (database: CnpgDatabase) => database.spec?.ensure !== 'absent',
+      applied: (database: CnpgDatabase) => database.status?.applied ?? false,
+      message: (database: CnpgDatabase) => database.status?.message || null,
+      size: async (database: CnpgDatabase) =>
+        (await prometheus.databaseSizes()).get(database.spec?.name ?? '') ?? null,
+      connections: async (database: CnpgDatabase) =>
+        (await prometheus.databaseConnections()).get(database.spec?.name ?? '') ?? null,
+      cluster: async (database: CnpgDatabase): Promise<ClusterModel | null> => {
+        const found = (await cnpgClusters()).find(
+          (cluster) =>
+            cluster.metadata.namespace === database.metadata.namespace &&
+            cluster.metadata.name === database.spec?.cluster?.name,
+        );
+        return found ? { cluster: found } : null;
+      },
+      fluxApp: (database: CnpgDatabase) => appNamed(database.metadata.name),
     },
 
     CnpgCondition: {

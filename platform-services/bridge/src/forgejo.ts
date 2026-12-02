@@ -48,6 +48,8 @@ export interface ForgejoPullJson {
 const TIMEOUT_MS = 8_000;
 const TTL_MS = 15_000;
 const IMMUTABLE_TTL_MS = 24 * 60 * 60_000;
+// run and job lists back live ci, so they go stale quickly
+const LIVE_TTL_MS = 4_000;
 
 // one query asks for the same run lists from many resolvers, and they're large
 export class Forgejo {
@@ -105,11 +107,14 @@ export class Forgejo {
     return value;
   }
 
-  #json<T>(path: string, template: string): Promise<T | undefined> {
-    return this.#cached(path, () =>
-      this.#request(path, template).then((response) =>
-        response.status === 404 ? undefined : (response.json() as Promise<T>),
-      ),
+  #json<T>(path: string, template: string, ttl = TTL_MS): Promise<T | undefined> {
+    return this.#cached(
+      path,
+      () =>
+        this.#request(path, template).then((response) =>
+          response.status === 404 ? undefined : (response.json() as Promise<T>),
+        ),
+      ttl,
     );
   }
 
@@ -158,6 +163,7 @@ export class Forgejo {
     const page = await this.#json<{ workflow_runs?: ForgejoRunJson[] }>(
       `/repos/${repository}/actions/runs?page=1&limit=${limit}`,
       '/repos/{owner}/{repo}/actions/runs',
+      LIVE_TTL_MS,
     );
     return page?.workflow_runs ?? [];
   }
@@ -174,6 +180,7 @@ export class Forgejo {
       (await this.#json<ForgejoJobJson[]>(
         `/repos/${repository}/actions/runs/${run}/jobs`,
         '/repos/{owner}/{repo}/actions/runs/{run}/jobs',
+        LIVE_TTL_MS,
       )) ?? []
     );
   }

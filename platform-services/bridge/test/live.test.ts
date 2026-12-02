@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { createClient } from 'graphql-ws/client';
-import { PATHS, READ, ROUTER, ROUTER_POD, stack } from './stack.ts';
+import { FORGEJO_ROUTES, PATHS, READ, ROUTER, ROUTER_POD, stack } from './stack.ts';
 
 type Stack = Awaited<ReturnType<typeof stack>>;
 
@@ -143,5 +143,51 @@ test('sockets authenticate from connection_init and subscriptions need their sco
   } finally {
     await Promise.all([anonymous.dispose(), forged.dispose(), narrow.dispose()]);
     await s.close();
+  }
+});
+
+test('an app is pushed again as its running build moves from job to job', async () => {
+  const [run] = FORGEJO_ROUTES['/actions/runs?page=1&limit=50'].workflow_runs;
+  const jobs = FORGEJO_ROUTES['/actions/runs/3703/jobs'];
+  const saved = { status: run!.status, jobs: structuredClone(jobs) };
+  run!.status = 'running';
+  jobs.splice(0, jobs.length, {
+    id: 6107,
+    name: 'build',
+    status: 'running',
+    html_url: 'https://git/jobs/1',
+  });
+
+  const s = await stack();
+  const client = socket(s, { 'x-graph-passport': s.token(READ) });
+  try {
+    const updates = client.iterate<any>({
+      query:
+        'subscription { fluxAppUpdates(name: "graph") { images { latestBuild { status jobs { name status } } } } }',
+    });
+    const build = (result: IteratorResult<any>) =>
+      result.value.data.fluxAppUpdates.images.find((i: any) => i.latestBuild).latestBuild;
+
+    assert.deepEqual(build(await updates.next()).jobs, [{ name: 'build', status: 'running' }]);
+
+    jobs.splice(
+      0,
+      jobs.length,
+      { id: 6107, name: 'build', status: 'success', html_url: 'https://git/jobs/1' },
+      { id: 6108, name: 'release', status: 'running', html_url: 'https://git/jobs/2' },
+    );
+    const next = build(await updates.next());
+    assert.equal(next.status, 'running', 'the run itself has not changed');
+    assert.deepEqual(next.jobs, [
+      { name: 'build', status: 'success' },
+      { name: 'release', status: 'running' },
+    ]);
+
+    await updates.return?.();
+  } finally {
+    await client.dispose();
+    await s.close();
+    run!.status = saved.status;
+    jobs.splice(0, jobs.length, ...saved.jobs);
   }
 });
