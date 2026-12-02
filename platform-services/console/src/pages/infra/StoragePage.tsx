@@ -1,9 +1,10 @@
 import { graphql, useLazyLoadQuery } from 'react-relay';
 import { Link } from 'react-router';
-import { Card, Empty, Pill, Tag } from '@/components/ui';
+import { Card, Empty, External, Pill, Tag } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { absolute, ago, bytes } from '@/lib/format';
 import { backupHealth, ratio, usePoll } from '@/lib/infra';
+import { garageBucket } from '@/lib/links';
 import { useCan } from '@/lib/me';
 import type { Health } from '@/lib/status';
 import type {
@@ -18,6 +19,7 @@ type Postgres = NonNullable<StoragePageQuery$data['cnpgClusters']>[number];
 type Database = NonNullable<StoragePageQuery$data['cnpgDatabases']>[number];
 type Dragonfly = NonNullable<StoragePageQuery$data['dragonflyInstances']>[number];
 type AppResources = NonNullable<StoragePageQuery$data['fluxApps']>;
+type GarageBucket = NonNullable<StoragePageQuery$data['garageBuckets']>[number];
 
 interface Uses {
   app: string;
@@ -86,6 +88,12 @@ function useStorage() {
               state
             }
           }
+        }
+        garageBuckets {
+          name
+          bytes
+          objects
+          quotaBytes
         }
         dragonflyInstances {
           name
@@ -189,7 +197,7 @@ export function StoragePage() {
       {data.cnpgClusters ? <PostgresCard clusters={data.cnpgClusters} /> : null}
       {data.cnpgDatabases ? <DatabasesCard databases={data.cnpgDatabases} /> : null}
       <CachesCard instances={data.dragonflyInstances ?? []} caches={uses(data.fluxApps, 'cache')} />
-      <BucketsCard buckets={uses(data.fluxApps, 'bucket')} />
+      <BucketsCard buckets={uses(data.fluxApps, 'bucket')} sizes={data.garageBuckets ?? []} />
       <ClaimsCard claims={claims} />
     </div>
   );
@@ -226,7 +234,7 @@ export function AppStorage({ name }: { name: string }) {
       {databases?.length ? <DatabasesCard databases={databases} /> : null}
       {clusters?.length ? <PostgresCard clusters={clusters} /> : null}
       {caches.length ? <CachesCard instances={instances} caches={caches} /> : null}
-      {buckets.length ? <BucketsCard buckets={buckets} /> : null}
+      {buckets.length ? <BucketsCard buckets={buckets} sizes={data.garageBuckets ?? []} /> : null}
       {claims.length ? <ClaimsCard claims={claims} /> : null}
     </div>
   );
@@ -505,7 +513,7 @@ function CachesCard({ instances, caches }: { instances: readonly Dragonfly[]; ca
   );
 }
 
-function BucketsCard({ buckets }: { buckets: Uses[] }) {
+function BucketsCard({ buckets, sizes }: { buckets: Uses[]; sizes: readonly GarageBucket[] }) {
   const sorted = [...buckets].sort((a, b) =>
     String(a.spec.bucket ?? '').localeCompare(String(b.spec.bucket ?? '')),
   );
@@ -519,6 +527,8 @@ function BucketsCard({ buckets }: { buckets: Uses[] }) {
             <>
               <Th>Bucket</Th>
               <Th>Provider</Th>
+              <Th>Size</Th>
+              <Th>Objects</Th>
               <Th>App</Th>
               <Th>Credentials</Th>
             </>
@@ -528,13 +538,18 @@ function BucketsCard({ buckets }: { buckets: Uses[] }) {
             <tr key={`${use.app}/${use.resource}`} className="hover:bg-subtle/60">
               <Td>
                 <div className="font-mono text-xs whitespace-nowrap">
-                  {String(use.spec.bucket ?? use.resource)}
+                  {use.spec.provider === 'garage' && typeof use.spec.bucket === 'string' ? (
+                    <External href={garageBucket(use.spec.bucket)}>{use.spec.bucket}</External>
+                  ) : (
+                    String(use.spec.bucket ?? use.resource)
+                  )}
                 </div>
                 <div className="text-xs text-muted">{use.resource}</div>
               </Td>
               <Td>
                 <Tag>{String(use.spec.provider ?? '—')}</Tag>
               </Td>
+              <BucketSize use={use} sizes={sizes} />
               <Td>
                 <Link to={`/apps/${use.app}/storage`} className="hover:text-accent">
                   {use.app}
@@ -548,6 +563,40 @@ function BucketsCard({ buckets }: { buckets: Uses[] }) {
         </Table>
       )}
     </Card>
+  );
+}
+
+// only garage reports sizes; r2 and s3 buckets say where to look instead
+function BucketSize({ use, sizes }: { use: Uses; sizes: readonly GarageBucket[] }) {
+  const size = sizes.find((bucket) => bucket.name === use.spec.bucket);
+  if (use.spec.provider !== 'garage') {
+    return (
+      <Td className="text-xs text-muted" colSpan={2}>
+        not reported by {String(use.spec.provider ?? 'this provider')}
+      </Td>
+    );
+  }
+  if (!size) {
+    return (
+      <Td className="text-xs text-muted" colSpan={2}>
+        no metrics yet
+      </Td>
+    );
+  }
+  return (
+    <>
+      <Td className="text-xs whitespace-nowrap">
+        {size.quotaBytes ? (
+          <Bar
+            value={ratio(size.bytes, size.quotaBytes)}
+            label={`${bytes(size.bytes)} / ${bytes(size.quotaBytes)}`}
+          />
+        ) : (
+          bytes(size.bytes)
+        )}
+      </Td>
+      <Td className="text-xs tabular-nums">{size.objects?.toLocaleString() ?? '—'}</Td>
+    </>
   );
 }
 

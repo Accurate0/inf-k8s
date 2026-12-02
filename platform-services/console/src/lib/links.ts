@@ -5,6 +5,7 @@ export const GRAFANA = 'https://grafana.ortzi.cloud';
 export const REGISTRY = 'https://registry.anurag.sh';
 export const KANIDM = 'https://idm.anurag.sh';
 export const VAULT = 'https://vault.ortzi.cloud';
+export const GARAGE_UI = 'https://garage.ortzi.cloud';
 
 export const forgejoCommit = (sha: string, repository = K8S_REPOSITORY) =>
   `${FORGEJO}/${repository}/commit/${sha}`;
@@ -17,6 +18,9 @@ export const forgejoDir = (path: string, repository = K8S_REPOSITORY) =>
 
 export const forgejoActions = (workflow: string, repository = K8S_REPOSITORY) =>
   `${FORGEJO}/${repository}/actions?workflow=${encodeURIComponent(workflow)}`;
+
+export const garageBucket = (bucket: string) =>
+  `${GARAGE_UI}/buckets/${encodeURIComponent(bucket)}/objects`;
 
 export const fluxKustomization = (name: string) =>
   `${FLUX_UI}/resource/Kustomization/flux-system/${encodeURIComponent(name)}`;

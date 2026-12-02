@@ -40,12 +40,14 @@ export const Td = ({
   children,
   className,
   title,
+  colSpan,
 }: {
   children?: React.ReactNode;
   className?: string;
   title?: string;
+  colSpan?: number;
 }) => (
-  <td title={title} className={cn('px-4 py-2 align-middle', className)}>
+  <td title={title} colSpan={colSpan} className={cn('px-4 py-2 align-middle', className)}>
     {children}
   </td>
 );
