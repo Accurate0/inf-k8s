@@ -3,6 +3,7 @@ import {
   Database,
   ExternalLink,
   GitBranch,
+  HardDrive,
   KeyRound,
   LayoutGrid,
   LineChart,
@@ -23,6 +24,7 @@ const INFRA = [
   { label: 'Nodes', to: '/infra/nodes', icon: Server, scope: 'kubernetes:node:read' },
   { label: 'Storage', to: '/infra/storage', icon: Database, scope: 'kubernetes:volume:read' },
   { label: 'Proxmox', to: '/infra/proxmox', icon: ServerCog, scope: 'proxmox:cluster:read' },
+  { label: 'Unraid', to: '/infra/unraid', icon: HardDrive, scope: 'home:api:access' },
 ];
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<fed61011795c9311a836414cb84ef59f>>
+ * @generated SignedSource<<bb261190dbf929384487e44c604f46ac>>
  * @lightSyntaxTransform
  */
 
@@ -55,26 +55,6 @@ export type ProxmoxPageQuery$data = {
       readonly url: string;
     }>;
     readonly quorate: boolean;
-    readonly storages: ReadonlyArray<{
-      readonly content: ReadonlyArray<string>;
-      readonly id: string;
-      readonly name: string;
-      readonly node: string | null | undefined;
-      readonly shared: boolean;
-      readonly status: string | null | undefined;
-      readonly total: number | null | undefined;
-      readonly type: string | null | undefined;
-      readonly used: number | null | undefined;
-    }>;
-    readonly tasks: ReadonlyArray<{
-      readonly id: string;
-      readonly node: string;
-      readonly startedAt: string;
-      readonly status: string | null | undefined;
-      readonly target: string | null | undefined;
-      readonly type: string;
-      readonly user: string | null | undefined;
-    }>;
     readonly url: string;
   } | null | undefined;
 };
@@ -297,97 +277,6 @@ v20 = {
   "kind": "ScalarField",
   "name": "ready",
   "storageKey": null
-},
-v21 = {
-  "alias": null,
-  "args": null,
-  "concreteType": "ProxmoxStorage",
-  "kind": "LinkedField",
-  "name": "storages",
-  "plural": true,
-  "selections": [
-    (v10/*:: as any*/),
-    (v1/*:: as any*/),
-    (v13/*:: as any*/),
-    (v12/*:: as any*/),
-    (v14/*:: as any*/),
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "shared",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "used",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "total",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "content",
-      "storageKey": null
-    }
-  ],
-  "storageKey": null
-},
-v22 = {
-  "alias": null,
-  "args": [
-    {
-      "kind": "Literal",
-      "name": "failedOnly",
-      "value": true
-    },
-    {
-      "kind": "Literal",
-      "name": "limit",
-      "value": 10
-    }
-  ],
-  "concreteType": "ProxmoxTask",
-  "kind": "LinkedField",
-  "name": "tasks",
-  "plural": true,
-  "selections": [
-    (v10/*:: as any*/),
-    (v13/*:: as any*/),
-    (v12/*:: as any*/),
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "target",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "user",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "startedAt",
-      "storageKey": null
-    },
-    (v14/*:: as any*/)
-  ],
-  "storageKey": "tasks(failedOnly:true,limit:10)"
 };
 return {
   "fragment": {
@@ -455,9 +344,7 @@ return {
               }
             ],
             "storageKey": null
-          },
-          (v21/*:: as any*/),
-          (v22/*:: as any*/)
+          }
         ],
         "storageKey": null
       }
@@ -531,25 +418,23 @@ return {
               }
             ],
             "storageKey": null
-          },
-          (v21/*:: as any*/),
-          (v22/*:: as any*/)
+          }
         ],
         "storageKey": null
       }
     ]
   },
   "params": {
-    "cacheID": "5d4f12783a35f2bba658ff84e49d06c0",
+    "cacheID": "320bd93a778778b22664eee8d05716e9",
     "id": null,
     "metadata": {},
     "name": "ProxmoxPageQuery",
     "operationKind": "query",
-    "text": "query ProxmoxPageQuery(\n  $nodes: Boolean!\n) {\n  proxmoxCluster {\n    name\n    quorate\n    url\n    nodes {\n      name\n      online\n      ip\n      cpu\n      cpus\n      memory\n      memoryTotal\n      disk\n      diskTotal\n      uptimeSeconds\n      pveVersion\n      kernelVersion\n      cpuModel\n      load\n      url\n    }\n    guests {\n      id\n      vmid\n      name\n      type\n      node\n      status\n      template\n      cpu\n      cpus\n      memory\n      memoryTotal\n      uptimeSeconds\n      tags\n      haState\n      lock\n      lastBackupAt\n      url\n      kubernetesNode @include(if: $nodes) {\n        name\n        ready\n        id\n      }\n    }\n    storages {\n      id\n      name\n      node\n      type\n      status\n      shared\n      used\n      total\n      content\n    }\n    tasks(failedOnly: true, limit: 10) {\n      id\n      node\n      type\n      target\n      user\n      startedAt\n      status\n    }\n  }\n}\n"
+    "text": "query ProxmoxPageQuery(\n  $nodes: Boolean!\n) {\n  proxmoxCluster {\n    name\n    quorate\n    url\n    nodes {\n      name\n      online\n      ip\n      cpu\n      cpus\n      memory\n      memoryTotal\n      disk\n      diskTotal\n      uptimeSeconds\n      pveVersion\n      kernelVersion\n      cpuModel\n      load\n      url\n    }\n    guests {\n      id\n      vmid\n      name\n      type\n      node\n      status\n      template\n      cpu\n      cpus\n      memory\n      memoryTotal\n      uptimeSeconds\n      tags\n      haState\n      lock\n      lastBackupAt\n      url\n      kubernetesNode @include(if: $nodes) {\n        name\n        ready\n        id\n      }\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "eab7d4c61ce9deb9414053c1e3db207e";
+(node as any).hash = "2cb02fe21811063ca8e6890b9e05b7ca";
 
 export default node;

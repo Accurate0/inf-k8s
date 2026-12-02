@@ -13,6 +13,7 @@ import { NodePage } from './pages/infra/NodePage';
 import { NodesPage } from './pages/infra/NodesPage';
 import { ProxmoxPage } from './pages/infra/ProxmoxPage';
 import { StoragePage } from './pages/infra/StoragePage';
+import { UnraidPage } from './pages/infra/UnraidPage';
 import { SignedOutPage } from './pages/SignedOutPage';
 import { environment } from './relay';
 import type { AppMeQuery } from './__generated__/AppMeQuery.graphql';
@@ -58,6 +59,7 @@ export function App() {
                             <Route path="/infra/nodes/:name" element={<NodePage />} />
                             <Route path="/infra/storage" element={<StoragePage />} />
                             <Route path="/infra/proxmox" element={<ProxmoxPage />} />
+                            <Route path="/infra/unraid" element={<UnraidPage />} />
                           </Routes>
                         </Suspense>
                       </ErrorBoundary>

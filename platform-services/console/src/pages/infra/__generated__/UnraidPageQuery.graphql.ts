@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<6d9461caf4859f114fab07f3d4e0487b>>
+ * @generated SignedSource<<f1bf2ad9470eba13a7b01da024874827>>
  * @lightSyntaxTransform
  */
 
@@ -8,8 +8,8 @@
 // @ts-nocheck
 
 import { ConcreteRequest } from 'relay-runtime';
-export type ProxmoxPageUnraidQuery$variables = Record<PropertyKey, never>;
-export type ProxmoxPageUnraidQuery$data = {
+export type UnraidPageQuery$variables = Record<PropertyKey, never>;
+export type UnraidPageQuery$data = {
   readonly homeUnraid: {
     readonly array: {
       readonly kilobytesTotal: number;
@@ -33,9 +33,9 @@ export type ProxmoxPageUnraidQuery$data = {
     readonly recordedAt: string;
   } | null | undefined;
 };
-export type ProxmoxPageUnraidQuery = {
-  response: ProxmoxPageUnraidQuery$data;
-  variables: ProxmoxPageUnraidQuery$variables;
+export type UnraidPageQuery = {
+  response: UnraidPageQuery$data;
+  variables: UnraidPageQuery$variables;
 };
 
 const node: ConcreteRequest = (function(){
@@ -191,7 +191,7 @@ return {
     "argumentDefinitions": [],
     "kind": "Fragment",
     "metadata": null,
-    "name": "ProxmoxPageUnraidQuery",
+    "name": "UnraidPageQuery",
     "selections": (v0/*:: as any*/),
     "type": "Query",
     "abstractKey": null
@@ -200,20 +200,20 @@ return {
   "operation": {
     "argumentDefinitions": [],
     "kind": "Operation",
-    "name": "ProxmoxPageUnraidQuery",
+    "name": "UnraidPageQuery",
     "selections": (v0/*:: as any*/)
   },
   "params": {
-    "cacheID": "8faf82c784439af8654d1a73eed82d84",
+    "cacheID": "9691f5e16600f4efc0f4116449882f6a",
     "id": null,
     "metadata": {},
-    "name": "ProxmoxPageUnraidQuery",
+    "name": "UnraidPageQuery",
     "operationKind": "query",
-    "text": "query ProxmoxPageUnraidQuery {\n  homeUnraid {\n    recordedAt\n    array {\n      state\n      kilobytesUsed\n      kilobytesTotal\n      parityStatus\n      parityProgress\n      parityErrors\n      parityRunning\n    }\n    disks {\n      name\n      kind\n      status\n      temperature\n      fsUsedKb\n      fsSizeKb\n      errors\n      spinning\n    }\n  }\n}\n"
+    "text": "query UnraidPageQuery {\n  homeUnraid {\n    recordedAt\n    array {\n      state\n      kilobytesUsed\n      kilobytesTotal\n      parityStatus\n      parityProgress\n      parityErrors\n      parityRunning\n    }\n    disks {\n      name\n      kind\n      status\n      temperature\n      fsUsedKb\n      fsSizeKb\n      errors\n      spinning\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "e26256f95873b679408cfa89df9166ac";
+(node as any).hash = "6c485288888239165f969d5f3ad387b7";
 
 export default node;
