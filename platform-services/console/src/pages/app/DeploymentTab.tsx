@@ -6,21 +6,24 @@ import {
   CircleDashed,
   Clock,
   Loader2,
+  type LucideIcon,
   MinusCircle,
+  Package,
   RefreshCw,
   RotateCw,
   ShieldCheck,
+  Workflow,
   XCircle,
 } from 'lucide-react';
-import { Fragment, Suspense, useEffect, useState } from 'react';
+import { type ReactNode, Suspense, useEffect, useState } from 'react';
 import { graphql, useLazyLoadQuery } from 'react-relay';
 import { Action } from '@/components/Action';
 import { Tail } from '@/components/Tail';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { Card, Empty, External, Field, Pill, Spinner, Tag } from '@/components/ui';
+import { Card, Empty, External, Pill, Spinner, Tag } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { absolute, ago, shortSha } from '@/lib/format';
-import { forgejoActions, registryRepository } from '@/lib/links';
+import { forgejoActions, registryArtifact, registryRepository } from '@/lib/links';
 import { runHealth, STAGE_LABEL, STAGES, stageHealth } from '@/lib/status';
 import type { AppData } from '../AppPage';
 import type { DeploymentTabCancelMutation } from './__generated__/DeploymentTabCancelMutation.graphql';
@@ -69,15 +72,6 @@ export function DeploymentTab({ app }: { app: AppData }) {
       {app.images.map((image) => (
         <ImageCard key={image.repository} app={app.name} image={image} />
       ))}
-      <ErrorBoundary
-        fallback={(error) => (
-          <p className="text-xs text-muted">Registry provenance unavailable: {error.message}</p>
-        )}
-      >
-        <Suspense fallback={<Spinner label="Loading registry provenance…" />}>
-          <Registry name={app.name} />
-        </Suspense>
-      </ErrorBoundary>
     </div>
   );
 }
@@ -91,51 +85,71 @@ const STEP: Record<string, string> = {
   LIVE: 'Live',
 };
 
-function Pipeline({ stage }: { stage: string | null | undefined }) {
+function Pipeline({ image }: { image: Image }) {
+  const stage = image.stage;
   const failedAt =
     stage === 'BUILD_FAILED' ? 0 : stage === 'DEGRADED' ? STAGES.indexOf('ROLLING_OUT') : -1;
   const reached =
     failedAt >= 0 ? failedAt : stage ? STAGES.indexOf(stage as (typeof STAGES)[number]) : -1;
 
+  const detail: Record<string, { value: ReactNode; title?: string; mono?: boolean }> = {
+    BUILDING: { value: image.commit ? shortSha(image.commit.sha) : null, mono: true },
+    SCAN_PENDING: { value: ago(image.lastScanAt), title: absolute(image.lastScanAt) },
+    SELECTED: { value: image.selectedTag, title: 'Selected by ImagePolicy', mono: true },
+    COMMITTED: { value: image.desiredTag, title: 'In git (desired)', mono: true },
+    LIVE: { value: image.runningTags?.join(', '), title: 'Running', mono: true },
+  };
+
   return (
-    <ol className="flex w-full items-start">
+    <ol
+      className="grid w-full"
+      style={{ gridTemplateColumns: `repeat(${STAGES.length}, minmax(0, 1fr))` }}
+    >
       {STAGES.map((s, i) => {
         const done = i < reached || (i === reached && s === 'LIVE');
         const current = i === reached && s !== 'LIVE';
         const failed = i === failedAt;
+        const d = detail[s];
+
         return (
-          <Fragment key={s}>
+          <li key={s} className="relative flex min-w-0 flex-col items-center gap-1 px-1">
             {i > 0 ? (
-              <li
+              <span
                 aria-hidden
                 className={cn(
-                  'mt-[11px] h-0.5 min-w-4 flex-1',
+                  'absolute top-[11px] right-[calc(50%+18px)] left-[calc(-50%+18px)] h-0.5',
                   i <= reached ? 'bg-accent' : 'bg-line',
                 )}
               />
             ) : null}
-            <li className="flex w-20 shrink-0 flex-col items-center gap-1">
+            <span
+              className={cn(
+                'flex size-6 items-center justify-center rounded-full border-2 text-[10px]',
+                failed && 'border-bad bg-bad text-white',
+                !failed && done && 'border-ok bg-ok text-white',
+                !failed && current && 'animate-pulse border-warn bg-warn/15',
+                !failed && !done && !current && 'border-line',
+              )}
+            >
+              {failed ? '!' : done ? <Check className="size-3.5" /> : i + 1}
+            </span>
+            <span
+              className={cn(
+                'text-center text-[11px] whitespace-nowrap',
+                current || failed ? 'font-medium' : 'text-muted',
+              )}
+            >
+              {failed ? STAGE_LABEL[stage ?? ''] : STEP[s]}
+            </span>
+            {d ? (
               <span
-                className={cn(
-                  'flex size-6 items-center justify-center rounded-full border-2 text-[10px]',
-                  failed && 'border-bad bg-bad text-white',
-                  !failed && done && 'border-ok bg-ok text-white',
-                  !failed && current && 'animate-pulse border-warn bg-warn/15',
-                  !failed && !done && !current && 'border-line',
-                )}
+                title={d.title}
+                className={cn('max-w-full truncate text-center text-xs', d.mono && 'font-mono')}
               >
-                {failed ? '!' : done ? <Check className="size-3.5" /> : i + 1}
+                {d.value || '—'}
               </span>
-              <span
-                className={cn(
-                  'text-center text-[11px] whitespace-nowrap',
-                  current || failed ? 'font-medium' : 'text-muted',
-                )}
-              >
-                {failed ? STAGE_LABEL[stage ?? ''] : STEP[s]}
-              </span>
-            </li>
-          </Fragment>
+            ) : null}
+          </li>
         );
       })}
     </ol>
@@ -160,7 +174,7 @@ function ImageCard({ app, image }: { app: string; image: Image }) {
       }
     >
       <div className="space-y-4 p-4">
-        {image.stage ? <Pipeline stage={image.stage} /> : null}
+        <Pipeline image={image} />
         {image.blocker ? (
           <div className="flex items-center gap-3 rounded-md bg-warn/10 px-3 py-2 text-xs text-warn">
             <p className="flex-1">{image.blocker}</p>
@@ -178,127 +192,142 @@ function ImageCard({ app, image }: { app: string; image: Image }) {
           </div>
         ) : null}
 
-        <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
-          <Field label="In git (desired)">
-            <span className="font-mono text-xs">{image.desiredTag ?? '—'}</span>
-          </Field>
-          <Field label="Selected by ImagePolicy">
-            <span className="font-mono text-xs">{image.selectedTag ?? '—'}</span>
-          </Field>
-          <Field label="Running">
-            <span className="font-mono text-xs">{image.runningTags?.join(', ') || '—'}</span>
-          </Field>
-          <Field label="Last scan">
-            <span title={absolute(image.lastScanAt)}>{ago(image.lastScanAt)}</span>
-          </Field>
-        </dl>
-
-        {image.commit ? (
-          <div className="rounded-md border border-line px-3 py-2">
-            <p className="text-xs text-muted">Built from</p>
-            <p className="mt-0.5">
-              <External href={image.commit.url} className="font-mono">
-                {shortSha(image.commit.sha)}
-              </External>{' '}
-              {image.commit.title}
-            </p>
-            <p className="text-xs text-muted">
-              {image.commit.author} · {ago(image.commit.committedAt)}
-            </p>
-          </div>
-        ) : null}
-
-        {build ? (
-          <div className="rounded-md border border-line">
-            <div className="flex items-start gap-3 border-b border-line px-3 py-2.5">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <Pill health={runHealth(build.status)}>{build.status}</Pill>
-                  <span className="truncate font-medium">{build.title}</span>
-                </div>
-                <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
-                  <External href={build.url}>
-                    {build.workflow} #{build.number}
-                  </External>
-                  <span>·</span>
-                  <span title={absolute(build.stoppedAt ?? build.startedAt)}>
-                    {build.stoppedAt ? 'finished' : 'started'}{' '}
-                    {ago(build.stoppedAt ?? build.startedAt)}
-                  </span>
-                  <span>·</span>
-                  <External href={forgejoActions(build.workflow)}>all runs</External>
+        <Section icon={Package} title="Image" hint={image.selectedTag ?? undefined}>
+          <div className="divide-y divide-line rounded-md border border-line">
+            {image.commit ? (
+              <div className="px-3 py-2">
+                <p>
+                  <External href={image.commit.url} className="font-mono">
+                    {shortSha(image.commit.sha)}
+                  </External>{' '}
+                  {image.commit.title}
+                </p>
+                <p className="text-xs text-muted">
+                  {image.commit.author} · {ago(image.commit.committedAt)}
                 </p>
               </div>
-              {finished ? (
-                <Action<DeploymentTabRerunMutation>
-                  mutation={rerun}
-                  variables={{ id: build.id }}
-                  scope="forgejo:run:write"
-                  done={`Rerunning #${build.number}`}
-                >
-                  <RotateCw className="size-4" />
-                  Rerun
-                </Action>
-              ) : (
-                <Action<DeploymentTabCancelMutation>
-                  mutation={cancel}
-                  variables={{ id: build.id }}
-                  scope="forgejo:run:write"
-                  variant="danger"
-                  done={`Cancelled #${build.number}`}
-                  confirm={`Cancel run #${build.number}?`}
-                >
-                  <Ban className="size-4" />
-                  Cancel
-                </Action>
+            ) : null}
+            <ErrorBoundary
+              fallback={(error) => (
+                <p className="px-3 py-2 text-xs text-muted">
+                  Registry provenance unavailable: {error.message}
+                </p>
               )}
-            </div>
-            <ul className="divide-y divide-line">
-              {build.jobs?.map((job) => {
-                const open = log === job.id;
-                return (
-                  <li key={job.id}>
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => setLog(open ? null : job.id)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          setLog(open ? null : job.id);
-                        }
-                      }}
-                      className="flex cursor-pointer items-center gap-2.5 px-3 py-2 hover:bg-subtle/60"
-                    >
-                      <JobIcon status={job.status} />
-                      <span className="font-medium">{job.name}</span>
-                      <span className="text-xs text-muted">{job.status}</span>
-                      <span className="ml-auto flex items-center gap-4 text-xs">
-                        <span onClick={(e) => e.stopPropagation()}>
-                          <External href={job.url}>View job</External>
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-muted">
-                          Log
-                          <ChevronDown
-                            className={cn('size-3.5 transition-transform', open && 'rotate-180')}
-                          />
-                        </span>
-                      </span>
-                    </div>
-                    {open ? (
-                      <div className="px-3 pb-3">
-                        <ErrorBoundary>
-                          <Suspense fallback={<Spinner label="Fetching job log…" />}>
-                            <JobLog runId={build.id} jobId={job.id} />
-                          </Suspense>
-                        </ErrorBoundary>
-                      </div>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
+            >
+              <Suspense
+                fallback={
+                  <div className="px-3 py-2">
+                    <Spinner label="Loading registry provenance…" />
+                  </div>
+                }
+              >
+                <Provenance app={app} repository={image.repository} sha={image.commit?.sha} />
+              </Suspense>
+            </ErrorBoundary>
           </div>
+        </Section>
+
+        {build ? (
+          <Section
+            icon={Workflow}
+            title="Last CI run"
+            hint={
+              image.commit && build.sha !== image.commit.sha
+                ? 'newer than the selected image'
+                : undefined
+            }
+          >
+            <div className="rounded-md border border-line">
+              <div className="flex items-start gap-3 border-b border-line px-3 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <Pill health={runHealth(build.status)}>{build.status}</Pill>
+                    <span className="truncate font-medium">{build.title}</span>
+                  </div>
+                  <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+                    <External href={build.url}>
+                      {build.workflow} #{build.number}
+                    </External>
+                    <span>·</span>
+                    <span title={absolute(build.stoppedAt ?? build.startedAt)}>
+                      {build.stoppedAt ? 'finished' : 'started'}{' '}
+                      {ago(build.stoppedAt ?? build.startedAt)}
+                    </span>
+                    <span>·</span>
+                    <External href={forgejoActions(build.workflow)}>all runs</External>
+                  </p>
+                </div>
+                {finished ? (
+                  <Action<DeploymentTabRerunMutation>
+                    mutation={rerun}
+                    variables={{ id: build.id }}
+                    scope="forgejo:run:write"
+                    done={`Rerunning #${build.number}`}
+                  >
+                    <RotateCw className="size-4" />
+                    Rerun
+                  </Action>
+                ) : (
+                  <Action<DeploymentTabCancelMutation>
+                    mutation={cancel}
+                    variables={{ id: build.id }}
+                    scope="forgejo:run:write"
+                    variant="danger"
+                    done={`Cancelled #${build.number}`}
+                    confirm={`Cancel run #${build.number}?`}
+                  >
+                    <Ban className="size-4" />
+                    Cancel
+                  </Action>
+                )}
+              </div>
+              <ul className="divide-y divide-line">
+                {build.jobs?.map((job) => {
+                  const open = log === job.id;
+                  return (
+                    <li key={job.id}>
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setLog(open ? null : job.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setLog(open ? null : job.id);
+                          }
+                        }}
+                        className="flex cursor-pointer items-center gap-2.5 px-3 py-2 hover:bg-subtle/60"
+                      >
+                        <JobIcon status={job.status} />
+                        <span className="font-medium">{job.name}</span>
+                        <span className="text-xs text-muted">{job.status}</span>
+                        <span className="ml-auto flex items-center gap-4 text-xs">
+                          <span onClick={(e) => e.stopPropagation()}>
+                            <External href={job.url}>View job</External>
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-muted">
+                            Log
+                            <ChevronDown
+                              className={cn('size-3.5 transition-transform', open && 'rotate-180')}
+                            />
+                          </span>
+                        </span>
+                      </div>
+                      {open ? (
+                        <div className="px-3 pb-3">
+                          <ErrorBoundary>
+                            <Suspense fallback={<Spinner label="Fetching job log…" />}>
+                              <JobLog runId={build.id} jobId={job.id} />
+                            </Suspense>
+                          </ErrorBoundary>
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </Section>
         ) : null}
       </div>
     </Card>
@@ -371,7 +400,30 @@ function JobLog({ runId, jobId }: { runId: string; jobId: string }) {
   );
 }
 
-function Registry({ name }: { name: string }) {
+function Section({
+  icon: Icon,
+  title,
+  hint,
+  children,
+}: {
+  icon: LucideIcon;
+  title: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="space-y-2">
+      <h3 className="flex items-center gap-1.5 text-xs text-muted">
+        <Icon className="size-3.5" />
+        <span className="font-medium tracking-wide uppercase">{title}</span>
+        {hint ? <span className="truncate font-mono">· {hint}</span> : null}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+function Provenance({ app, repository, sha }: { app: string; repository: string; sha?: string }) {
   const data = useLazyLoadQuery<DeploymentTabRegistryQuery>(
     graphql`
       query DeploymentTabRegistryQuery($name: String!) {
@@ -399,37 +451,33 @@ function Registry({ name }: { name: string }) {
         }
       }
     `,
-    { name },
+    { name: app },
   );
-  const running = data.fluxApp?.images.flatMap((image) =>
-    (image.runningImages ?? []).map((ri) => ({ ...ri, repository: image.repository })),
-  );
+  const running = data.fluxApp?.images.find((i) => i.repository === repository)?.runningImages;
   if (!running?.length) {
     return null;
   }
-  return (
-    <Card title="Running images in the registry">
-      <ul className="divide-y divide-line">
-        {running.map((image) => (
-          <li key={image.id} className="flex flex-wrap items-center gap-3 px-4 py-2 text-xs">
-            <ShieldCheck className={cn('size-4', image.attested ? 'text-ok' : 'text-muted')} />
-            <span className="font-mono">{image.repository.split('/').pop()}</span>
-            <Tag>{image.digest.slice(0, 19)}</Tag>
-            <span className="text-muted">
-              signed by {image.signedBy} {ago(image.signedAt)}
-            </span>
-            {image.attested ? <Tag className="text-ok">SLSA provenance</Tag> : null}
-            {image.source?.commit ? (
-              <External href={image.source.commit.url} className="font-mono">
-                {shortSha(image.source.sha)}
-              </External>
-            ) : null}
-            {image.source?.run ? (
-              <External href={image.source.run.url}>run #{image.source.run.number}</External>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-    </Card>
-  );
+
+  return running.map((image) => (
+    <div key={image.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-xs">
+      <ShieldCheck className={cn('size-4', image.attested ? 'text-ok' : 'text-muted')} />
+      {(() => {
+        const href = registryArtifact(repository, image.digest);
+        const tag = <Tag>{image.digest.slice(0, 19)}</Tag>;
+        return href ? <External href={href}>{tag}</External> : tag;
+      })()}
+      <span className="text-muted">
+        signed by {image.signedBy} {ago(image.signedAt)}
+      </span>
+      {image.attested ? <Tag className="text-ok">SLSA provenance</Tag> : null}
+      {image.source?.commit && image.source.sha !== sha ? (
+        <External href={image.source.commit.url} className="font-mono">
+          {shortSha(image.source.sha)}
+        </External>
+      ) : null}
+      {image.source?.run ? (
+        <External href={image.source.run.url}>run #{image.source.run.number}</External>
+      ) : null}
+    </div>
+  ));
 }

@@ -71,6 +71,7 @@ const appFragment = graphql`
       latestBuild {
         id
         number
+        sha
         status
         title
         workflow

@@ -129,7 +129,7 @@ export class Kubernetes {
   }
 
   async text(path: string): Promise<string | undefined> {
-    const response = await this.#send(path, { headers: { accept: 'text/plain' } });
+    const response = await this.#send(path, { headers: { accept: '*/*' } });
     // 400 is how the api says there's no previous container to read
     if (response.status === 404 || response.status === 400) {
       return undefined;

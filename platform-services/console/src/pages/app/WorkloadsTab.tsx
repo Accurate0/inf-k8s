@@ -1,10 +1,11 @@
-import { ScrollText } from 'lucide-react';
-import { Suspense, useState } from 'react';
+import { ChevronDown, ScrollText } from 'lucide-react';
+import { Fragment, Suspense, useState } from 'react';
 import { Link } from 'react-router';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { Button, Card, Empty, External, Meter, Pill, Spinner, Tag } from '@/components/ui';
+import { Card, Dot, Empty, External, Meter, Pill, Spinner, Tag } from '@/components/ui';
+import { cn } from '@/lib/cn';
 import { ago, bytes, cores, shortRef } from '@/lib/format';
-import { grafanaLogs, grafanaMetrics, registryRepository } from '@/lib/links';
+import { grafanaLogs, grafanaMetrics, registryImage } from '@/lib/links';
 import { workloadHealth } from '@/lib/status';
 import type { AppData } from '../AppPage';
 import { ContainerRow, Events, LogTail, RestartButton, type Workload } from './parts';
@@ -27,7 +28,15 @@ export function WorkloadsTab({ app }: { app: AppData }) {
 }
 
 function WorkloadCard({ app, workload }: { app: AppData; workload: Workload }) {
-  const [tail, setTail] = useState<{ pod: string; container: string } | null>(null);
+  const [tails, setTails] = useState<Set<string>>(new Set());
+  const toggle = (key: string) =>
+    setTails((current) => {
+      const next = new Set(current);
+      if (!next.delete(key)) {
+        next.add(key);
+      }
+      return next;
+    });
   const [events, setEvents] = useState(false);
   const r = workload.resources;
   const warnings = workload.events?.filter((e) => e.type === 'Warning').length ?? 0;
@@ -67,7 +76,7 @@ function WorkloadCard({ app, workload }: { app: AppData; workload: Workload }) {
       <div className="grid gap-6 p-4 lg:grid-cols-[1fr_320px]">
         <div className="space-y-1">
           {workload.images.map((image) => {
-            const href = registryRepository(image.split(/[:@]/)[0] ?? image);
+            const href = registryImage(image);
             return (
               <p key={image} className="truncate font-mono text-xs text-muted" title={image}>
                 {href ? <External href={href}>{shortRef(image)}</External> : shortRef(image)}
@@ -103,56 +112,71 @@ function WorkloadCard({ app, workload }: { app: AppData; workload: Workload }) {
           </thead>
           <tbody className="divide-y divide-line">
             {workload.pods.map((pod) => (
-              <tr key={pod.name} className="align-top">
-                <td className="px-4 py-2">
-                  <Pill
-                    health={
-                      pod.ready ? 'ready' : pod.phase === 'Pending' ? 'progressing' : 'degraded'
-                    }
-                  >
-                    {pod.name}
-                  </Pill>
-                  <p className="mt-1 text-muted">{pod.phase}</p>
-                </td>
-                <td className="px-4 py-2 whitespace-nowrap text-muted">{pod.node ?? '—'}</td>
-                <td className="px-4 py-2 whitespace-nowrap text-muted">{ago(pod.startedAt)}</td>
-                <td className="space-y-2 px-4 py-2">
-                  {pod.containers.map((container) => (
-                    <div key={container.name} className="flex items-center gap-2">
-                      <ContainerRow container={container} />
-                      <Button
-                        variant="ghost"
-                        className="h-6 px-1.5 text-xs"
-                        onClick={() =>
-                          setTail(
-                            tail?.pod === pod.name && tail.container === container.name
-                              ? null
-                              : { pod: pod.name, container: container.name },
-                          )
+              <Fragment key={pod.name}>
+                <tr className="align-top">
+                  <td className="px-4 py-2">
+                    <span
+                      className="flex items-center gap-2 font-mono text-xs"
+                      title={pod.phase ?? undefined}
+                    >
+                      <Dot
+                        health={
+                          pod.ready ? 'ready' : pod.phase === 'Pending' ? 'progressing' : 'degraded'
                         }
-                      >
-                        tail
-                      </Button>
-                    </div>
+                      />
+                      {pod.name}
+                    </span>
+                    {pod.ready && pod.phase === 'Running' ? null : (
+                      <p className="mt-1 pl-4 text-xs text-muted">{pod.phase}</p>
+                    )}
+                  </td>
+                  <td className="px-4 py-2 whitespace-nowrap text-muted">{pod.node ?? '—'}</td>
+                  <td className="px-4 py-2 whitespace-nowrap text-muted">{ago(pod.startedAt)}</td>
+                  <td className="space-y-2 px-4 py-2">
+                    {pod.containers.map((container) => {
+                      const open = tails.has(`${pod.name}/${container.name}`);
+
+                      return (
+                        <div key={container.name} className="flex items-center gap-2">
+                          <ContainerRow container={container} />
+                          <button
+                            aria-expanded={open}
+                            className={cn(
+                              'ml-auto inline-flex items-center gap-1 text-xs hover:text-fg',
+                              open ? 'text-fg' : 'text-muted',
+                            )}
+                            onClick={() => toggle(`${pod.name}/${container.name}`)}
+                          >
+                            Log
+                            <ChevronDown
+                              className={cn('size-3.5 transition-transform', open && 'rotate-180')}
+                            />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </td>
+                </tr>
+                {pod.containers
+                  .filter((container) => tails.has(`${pod.name}/${container.name}`))
+                  .map((container) => (
+                    <tr key={`${container.name}-log`} className="!border-t-0">
+                      <td colSpan={4} className="px-4 pb-3">
+                        {pod.containers.length > 1 ? (
+                          <p className="mb-2 text-xs text-muted">{container.name}</p>
+                        ) : null}
+                        <ErrorBoundary>
+                          <Suspense fallback={<Spinner label="Fetching log…" />}>
+                            <LogTail app={app.name} pod={pod.name} container={container.name} />
+                          </Suspense>
+                        </ErrorBoundary>
+                      </td>
+                    </tr>
                   ))}
-                </td>
-              </tr>
+              </Fragment>
             ))}
           </tbody>
         </table>
-      ) : null}
-
-      {tail ? (
-        <div className="border-t border-line p-4">
-          <p className="mb-2 text-xs text-muted">
-            {tail.pod} / {tail.container}
-          </p>
-          <ErrorBoundary key={`${tail.pod}/${tail.container}`}>
-            <Suspense fallback={<Spinner label="Fetching log…" />}>
-              <LogTail app={app.name} pod={tail.pod} container={tail.container} />
-            </Suspense>
-          </ErrorBoundary>
-        </div>
       ) : null}
 
       <div className="border-t border-line">

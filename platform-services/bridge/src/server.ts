@@ -31,6 +31,19 @@ function send(reply: FastifyReply, status: number, payload: unknown): FastifyRep
 
 export function server(schema: GraphQLSchema, auth: Authenticator): FastifyInstance {
   const app = Fastify({ bodyLimit: 1 << 20 });
+  const operations = new WeakMap<object, { name?: string; subject?: string }>();
+
+  app.addHook('onResponse', async (request, reply) => {
+    if (request.url === '/health') {
+      return;
+    }
+
+    const operation = operations.get(request);
+    const detail = [operation?.name, operation?.subject].filter(Boolean).join(' ');
+    console.log(
+      `${request.method} ${request.url} ${reply.statusCode} ${Math.round(reply.elapsedTime)}ms${detail ? ` ${detail}` : ''}`,
+    );
+  });
 
   app.setErrorHandler((error: Error & { statusCode?: number }, _request, reply) => {
     if (error.statusCode === 413) {
@@ -67,6 +80,8 @@ export function server(schema: GraphQLSchema, auth: Authenticator): FastifyInsta
               throw error;
             }
 
+            operations.set(request, { subject: principal.subject });
+
             const { query, variables, operationName } = request.body ?? {};
             if (!query) {
               return send(reply, 400, errors('missing query', 'BAD_REQUEST'));
@@ -91,6 +106,7 @@ export function server(schema: GraphQLSchema, auth: Authenticator): FastifyInsta
                 (definition): definition is OperationDefinitionNode =>
                   definition.kind === Kind.OPERATION_DEFINITION,
               )?.name?.value;
+            operations.set(request, { name, subject: principal.subject });
             const result = await traced(
               `graphql.${name ?? 'anonymous'}`,
               { 'graphql.operation.name': name ?? '' },

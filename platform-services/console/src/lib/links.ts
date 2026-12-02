@@ -42,7 +42,7 @@ const explore = (query: string, datasource: string) =>
     JSON.stringify({
       a: {
         datasource,
-        queries: [{ refId: 'A', expr: query, datasource: { type: datasource } }],
+        queries: [{ refId: 'A', expr: query, datasource: { type: datasource, uid: datasource } }],
         range: { from: 'now-1h', to: 'now' },
       },
     }),
@@ -82,3 +82,14 @@ export function secretPaths(
 // openbao's ui is vault 1.14's: kv v2 secrets open at /secrets/<mount>/show/<path>
 export const openbaoSecret = (path: string) =>
   `${VAULT}/ui/vault/secrets/kv/show/${path.split('/').map(encodeURIComponent).join('/')}`;
+
+export function registryArtifact(repository: string, digest: string): string | null {
+  const href = registryRepository(repository);
+  return href && `${href}/artifacts-tab/artifacts/${digest}`;
+}
+
+export function registryImage(image: string): string | null {
+  const [ref = image, digest] = image.split('@');
+  const repository = ref.replace(/:[^/:]+$/, '');
+  return digest ? registryArtifact(repository, digest) : registryRepository(repository);
+}

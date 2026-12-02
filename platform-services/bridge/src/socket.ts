@@ -31,12 +31,21 @@ export function socket(app: FastifyInstance, schema: GraphQLSchema, auth: Authen
           return true;
         } catch (error) {
           if (error instanceof AuthError) {
+            console.log(`ws rejected: ${error.message}`);
             return false;
           }
           throw error;
         }
       },
       context: (ctx) => ({ principal: principals.get(ctx) }),
+      onSubscribe: (ctx, id, payload) => {
+        console.log(
+          `ws subscribe ${id} ${payload.operationName ?? 'anonymous'} ${principals.get(ctx)?.subject ?? ''}`.trimEnd(),
+        );
+      },
+      onComplete: (_ctx, id) => {
+        console.log(`ws complete ${id}`);
+      },
     },
     wss,
   );
