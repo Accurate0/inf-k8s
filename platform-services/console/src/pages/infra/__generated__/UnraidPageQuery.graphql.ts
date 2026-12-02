@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<f1bf2ad9470eba13a7b01da024874827>>
+ * @generated SignedSource<<7529ecc72e5077658c861de09a8ec7d4>>
  * @lightSyntaxTransform
  */
 
@@ -12,6 +12,7 @@ export type UnraidPageQuery$variables = Record<PropertyKey, never>;
 export type UnraidPageQuery$data = {
   readonly homeUnraid: {
     readonly array: {
+      readonly kilobytesFree: number;
       readonly kilobytesTotal: number;
       readonly kilobytesUsed: number;
       readonly parityErrors: number | null | undefined;
@@ -75,6 +76,13 @@ var v0 = [
             "args": null,
             "kind": "ScalarField",
             "name": "kilobytesUsed",
+            "storageKey": null
+          },
+          {
+            "alias": null,
+            "args": null,
+            "kind": "ScalarField",
+            "name": "kilobytesFree",
             "storageKey": null
           },
           {
@@ -204,16 +212,16 @@ return {
     "selections": (v0/*:: as any*/)
   },
   "params": {
-    "cacheID": "9691f5e16600f4efc0f4116449882f6a",
+    "cacheID": "6c6ec55d6d909069dbe2c103f05a9cd1",
     "id": null,
     "metadata": {},
     "name": "UnraidPageQuery",
     "operationKind": "query",
-    "text": "query UnraidPageQuery {\n  homeUnraid {\n    recordedAt\n    array {\n      state\n      kilobytesUsed\n      kilobytesTotal\n      parityStatus\n      parityProgress\n      parityErrors\n      parityRunning\n    }\n    disks {\n      name\n      kind\n      status\n      temperature\n      fsUsedKb\n      fsSizeKb\n      errors\n      spinning\n    }\n  }\n}\n"
+    "text": "query UnraidPageQuery {\n  homeUnraid {\n    recordedAt\n    array {\n      state\n      kilobytesUsed\n      kilobytesFree\n      kilobytesTotal\n      parityStatus\n      parityProgress\n      parityErrors\n      parityRunning\n    }\n    disks {\n      name\n      kind\n      status\n      temperature\n      fsUsedKb\n      fsSizeKb\n      errors\n      spinning\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "6c485288888239165f969d5f3ad387b7";
+(node as any).hash = "708c4be15a0043a86e5d4ae3e9e7ad5d";
 
 export default node;

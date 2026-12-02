@@ -1,5 +1,5 @@
 import { graphql, useLazyLoadQuery } from 'react-relay';
-import { Card, Empty, Pill } from '@/components/ui';
+import { Card, Empty, Field, Pill } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { absolute, ago, bytes } from '@/lib/format';
 import { ratio, usePoll } from '@/lib/infra';
@@ -40,6 +40,7 @@ export function UnraidPage() {
           array {
             state
             kilobytesUsed
+            kilobytesFree
             kilobytesTotal
             parityStatus
             parityProgress
@@ -76,16 +77,20 @@ export function UnraidPage() {
         <span title={absolute(unraid.recordedAt)}>recorded {ago(unraid.recordedAt)}</span>
       </PageHeader>
       <Card title="Array">
-        <div className="grid gap-4 p-4 md:grid-cols-3">
-          <div className="space-y-2">
-            <Pill health={started ? 'ready' : 'degraded'}>array {array.state}</Pill>
+        <dl className="grid grid-cols-2 items-start gap-x-8 gap-y-4 p-4 md:grid-cols-[auto_minmax(0,2fr)_auto_auto_auto]">
+          <Field label="State">
+            <Pill health={started ? 'ready' : 'degraded'}>{array.state.toLowerCase()}</Pill>
+          </Field>
+          <Field label="Used">
             <Bar
               value={ratio(array.kilobytesUsed, array.kilobytesTotal)}
               label={`${bytes(kb(array.kilobytesUsed))} / ${bytes(kb(array.kilobytesTotal))}`}
             />
-          </div>
-          <div className="space-y-1 text-sm">
-            <p className="text-xs text-muted">Parity</p>
+          </Field>
+          <Field label="Free">
+            <span className="font-mono text-sm">{bytes(kb(array.kilobytesFree))}</span>
+          </Field>
+          <Field label="Parity">
             <Pill
               health={
                 array.parityRunning
@@ -95,13 +100,19 @@ export function UnraidPage() {
                     : 'ready'
               }
             >
-              {array.parityRunning ? `checking ${array.parityProgress ?? 0}%` : array.parityStatus}
+              {array.parityRunning
+                ? `checking ${array.parityProgress ?? 0}%`
+                : array.parityStatus.toLowerCase()}
             </Pill>
-            {array.parityErrors ? (
-              <p className="text-xs text-bad">{array.parityErrors} errors</p>
-            ) : null}
-          </div>
-        </div>
+          </Field>
+          <Field label="Parity errors">
+            <span
+              className={cn('text-sm tabular-nums', (array.parityErrors ?? 0) > 0 && 'text-bad')}
+            >
+              {array.parityErrors ?? 0}
+            </span>
+          </Field>
+        </dl>
       </Card>
       <Card title="Disks">
         <Table
