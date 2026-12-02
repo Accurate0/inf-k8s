@@ -163,9 +163,9 @@ export function Meter({
   const pct = value != null && max ? Math.min(100, (value / max) * 100) : null;
   return (
     <div className="min-w-32">
-      <div className="flex justify-between gap-2 text-xs">
-        <span className="font-mono">{format(value)}</span>
-        <span className="text-muted">
+      <div className="flex flex-wrap justify-between gap-x-2 text-xs">
+        <span className="font-mono whitespace-nowrap">{format(value)}</span>
+        <span className="whitespace-nowrap text-muted">
           {request != null ? `req ${format(request)}` : ''}
           {limit != null ? ` · lim ${format(limit)}` : ''}
         </span>

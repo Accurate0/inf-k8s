@@ -15,6 +15,7 @@ import { Bar, PageHeader, Table, Td, Th } from './parts';
 type Claim = NonNullable<StoragePageQuery$data['kubernetesVolumeClaims']>[number];
 type Volume = NonNullable<StoragePageQuery$data['longhornVolumes']>[number];
 type Postgres = NonNullable<StoragePageQuery$data['cnpgClusters']>[number];
+type Database = NonNullable<StoragePageQuery$data['cnpgDatabases']>[number];
 
 const ROBUSTNESS: Record<string, Health> = {
   healthy: 'ready',
@@ -75,6 +76,24 @@ function useStorage() {
             name
           }
         }
+        cnpgDatabases @include(if: $cnpg) {
+          name
+          database
+          owner
+          present
+          applied
+          message
+          size
+          connections
+          cluster {
+            namespace
+            name
+            ready
+          }
+          fluxApp {
+            name
+          }
+        }
         cnpgClusters @include(if: $cnpg) {
           namespace
           name
@@ -131,6 +150,7 @@ export function StoragePage() {
         {data.cnpgClusters ? `, ${data.cnpgClusters.length} Postgres clusters` : ''}
       </PageHeader>
       {data.cnpgClusters ? <PostgresCard clusters={data.cnpgClusters} /> : null}
+      {data.cnpgDatabases ? <DatabasesCard databases={data.cnpgDatabases} /> : null}
       {data.longhornVolumes ? <LonghornCard volumes={data.longhornVolumes} /> : null}
       <ClaimsCard claims={claims} />
     </div>
@@ -148,13 +168,17 @@ export function AppStorage({ name }: { name: string }) {
     (volume) => volume.claim && keys.has(`${volume.claim.namespace}/${volume.claim.name}`),
   );
   const clusters = data.cnpgClusters?.filter((cluster) => cluster.fluxApp?.name === name);
+  const databases = data.cnpgDatabases?.filter(
+    (database) => (database.fluxApp?.name ?? database.name) === name,
+  );
 
-  if (!claims.length && !clusters?.length) {
-    return <Empty>This app mounts no volumes and runs no Postgres clusters.</Empty>;
+  if (!claims.length && !clusters?.length && !databases?.length) {
+    return <Empty>This app has no volumes, databases or Postgres clusters.</Empty>;
   }
 
   return (
     <div className="space-y-4">
+      {databases?.length ? <DatabasesCard databases={databases} /> : null}
       {clusters?.length ? <PostgresCard clusters={clusters} /> : null}
       {volumes?.length ? <LonghornCard volumes={volumes} /> : null}
       {claims.length ? <ClaimsCard claims={claims} /> : null}
@@ -280,6 +304,69 @@ function PostgresCard({ clusters }: { clusters: readonly Postgres[] }) {
             );
           })}
         </div>
+      )}
+    </Card>
+  );
+}
+
+function DatabasesCard({ databases }: { databases: readonly Database[] }) {
+  return (
+    <Card title="Databases">
+      {databases.length === 0 ? (
+        <Empty>No databases.</Empty>
+      ) : (
+        <Table
+          head={
+            <>
+              <Th>Database</Th>
+              <Th>App</Th>
+              <Th>Status</Th>
+              <Th>Size</Th>
+              <Th>Connections</Th>
+              <Th>Cluster</Th>
+            </>
+          }
+        >
+          {databases.map((database) => (
+            <tr key={database.name} className="hover:bg-subtle/60">
+              <Td>
+                <div className="font-mono text-xs">{database.database}</div>
+                {database.owner && database.owner !== database.database ? (
+                  <div className="text-xs text-muted">owner {database.owner}</div>
+                ) : null}
+              </Td>
+              <Td>
+                {database.fluxApp ? (
+                  <Link to={`/apps/${database.fluxApp.name}`} className="hover:text-accent">
+                    {database.fluxApp.name}
+                  </Link>
+                ) : (
+                  <span className="text-muted">{database.name}</span>
+                )}
+              </Td>
+              <Td title={database.message ?? undefined}>
+                <Pill
+                  health={
+                    !database.present ? 'suspended' : database.applied ? 'ready' : 'progressing'
+                  }
+                >
+                  {!database.present ? 'dropping' : database.applied ? 'applied' : 'pending'}
+                </Pill>
+              </Td>
+              <Td className="text-xs">{bytes(database.size)}</Td>
+              <Td className="text-xs tabular-nums">{database.connections ?? '—'}</Td>
+              <Td className="text-xs">
+                {database.cluster ? (
+                  <span className={cn(!database.cluster.ready && 'text-bad')}>
+                    {database.cluster.name}
+                  </span>
+                ) : (
+                  <span className="text-bad">missing</span>
+                )}
+              </Td>
+            </tr>
+          ))}
+        </Table>
       )}
     </Card>
   );

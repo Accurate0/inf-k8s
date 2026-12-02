@@ -13,9 +13,9 @@ export function Bar({
   const pct = value == null ? null : Math.min(100, Math.max(0, value * 100));
   return (
     <div className={cn('min-w-28', className)}>
-      <div className="flex justify-between gap-2 text-xs">
-        <span className="font-mono">{label ?? percent(value)}</span>
-        {label ? <span className="text-muted">{percent(value)}</span> : null}
+      <div className="flex flex-wrap justify-between gap-x-2 text-xs">
+        <span className="font-mono whitespace-nowrap">{label ?? percent(value)}</span>
+        {label ? <span className="whitespace-nowrap text-muted">{percent(value)}</span> : null}
       </div>
       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-subtle">
         {pct != null ? (
