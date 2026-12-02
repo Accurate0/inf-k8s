@@ -168,7 +168,7 @@ spec:
                     "# HELP garage_bucket_metrics_updated_timestamp_seconds When the bucket metrics were last read",
                     "# TYPE garage_bucket_metrics_updated_timestamp_seconds gauge",
                     "garage_bucket_metrics_updated_timestamp_seconds \($now)"
-                  ' > /www/metrics.tmp && mv /www/metrics.tmp /www/metrics
+                  ' > /www/metrics.tmp && mv /www/metrics.tmp /www/metrics.txt
                 else
                   echo "bucket metrics: admin api read failed" >&2
                 fi
@@ -203,7 +203,8 @@ spec:
             - -c
             - |
               set -eu
-              printf '/:%s:%s\n' "$GARAGE_METRICS_TOKEN" "$GARAGE_METRICS_TOKEN" > /conf/httpd.conf
+              # prometheus refuses a scrape without a content type, and httpd picks it by extension
+              printf '/:%s:%s\n.txt:text/plain; version=0.0.4; charset=utf-8\n' "$GARAGE_METRICS_TOKEN" "$GARAGE_METRICS_TOKEN" > /conf/httpd.conf
               exec httpd -f -p 9103 -h /www -c /conf/httpd.conf
           env:
             - name: GARAGE_METRICS_TOKEN
