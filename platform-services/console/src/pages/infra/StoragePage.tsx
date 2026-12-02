@@ -13,7 +13,7 @@ import type {
 import { Bar, PageHeader, Table, Td, Th } from './parts';
 
 type Claim = NonNullable<StoragePageQuery$data['kubernetesVolumeClaims']>[number];
-type Volume = NonNullable<StoragePageQuery$data['longhornVolumes']>[number];
+type Volume = NonNullable<Claim['longhornVolume']>;
 type Postgres = NonNullable<StoragePageQuery$data['cnpgClusters']>[number];
 type Database = NonNullable<StoragePageQuery$data['cnpgDatabases']>[number];
 
@@ -53,27 +53,13 @@ function useStorage() {
           longhornVolume @include(if: $longhorn) {
             robustness
             state
-          }
-        }
-        longhornVolumes @include(if: $longhorn) {
-          name
-          state
-          robustness
-          size
-          actualSize
-          replicaCount
-          node
-          dataLocality
-          lastBackupAt
-          replicas {
-            name
-            node
-            state
-            failedAt
-          }
-          claim {
-            namespace
-            name
+            replicaCount
+            lastBackupAt
+            replicas {
+              name
+              node
+              state
+            }
           }
         }
         cnpgDatabases @include(if: $cnpg) {
@@ -146,12 +132,10 @@ export function StoragePage() {
     <div className="mx-auto max-w-[1600px] space-y-4 p-6">
       <PageHeader title="Storage">
         {claims.length} volume claims
-        {data.longhornVolumes ? `, ${data.longhornVolumes.length} Longhorn volumes` : ''}
         {data.cnpgClusters ? `, ${data.cnpgClusters.length} Postgres clusters` : ''}
       </PageHeader>
       {data.cnpgClusters ? <PostgresCard clusters={data.cnpgClusters} /> : null}
       {data.cnpgDatabases ? <DatabasesCard databases={data.cnpgDatabases} /> : null}
-      {data.longhornVolumes ? <LonghornCard volumes={data.longhornVolumes} /> : null}
       <ClaimsCard claims={claims} />
     </div>
   );
@@ -162,10 +146,6 @@ export function AppStorage({ name }: { name: string }) {
   const data = useStorage();
   const claims = (data.kubernetesVolumeClaims ?? []).filter(
     (claim) => claim.fluxApp?.name === name,
-  );
-  const keys = new Set(claims.map((claim) => `${claim.namespace}/${claim.name}`));
-  const volumes = data.longhornVolumes?.filter(
-    (volume) => volume.claim && keys.has(`${volume.claim.namespace}/${volume.claim.name}`),
   );
   const clusters = data.cnpgClusters?.filter((cluster) => cluster.fluxApp?.name === name);
   const databases = data.cnpgDatabases?.filter(
@@ -180,7 +160,6 @@ export function AppStorage({ name }: { name: string }) {
     <div className="space-y-4">
       {databases?.length ? <DatabasesCard databases={databases} /> : null}
       {clusters?.length ? <PostgresCard clusters={clusters} /> : null}
-      {volumes?.length ? <LonghornCard volumes={volumes} /> : null}
       {claims.length ? <ClaimsCard claims={claims} /> : null}
     </div>
   );
@@ -372,101 +351,17 @@ function DatabasesCard({ databases }: { databases: readonly Database[] }) {
   );
 }
 
-function LonghornCard({ volumes }: { volumes: readonly Volume[] }) {
-  const sorted = [...volumes].sort(
-    (a, b) =>
-      ORDER.indexOf(volumeHealth(a)) - ORDER.indexOf(volumeHealth(b)) ||
-      (a.claim?.name ?? a.name).localeCompare(b.claim?.name ?? b.name),
-  );
+const running = (volume: Volume) => volume.replicas.filter((r) => r.state === 'running').length;
 
-  return (
-    <Card title="Longhorn">
-      {sorted.length === 0 ? (
-        <Empty>No Longhorn volumes.</Empty>
-      ) : (
-        <Table
-          head={
-            <>
-              <Th>Claim</Th>
-              <Th>Health</Th>
-              <Th>Attached to</Th>
-              <Th>Replicas</Th>
-              <Th>Size on disk</Th>
-              <Th>Locality</Th>
-              <Th>Last backup</Th>
-            </>
-          }
-        >
-          {sorted.map((volume) => {
-            const running = volume.replicas.filter((r) => r.state === 'running').length;
-            return (
-              <tr key={volume.name} className="hover:bg-subtle/60">
-                <Td>
-                  <div className="font-medium">
-                    {volume.claim ? (
-                      volume.claim.name
-                    ) : (
-                      <span className="text-muted">unclaimed</span>
-                    )}
-                  </div>
-                  <div className="font-mono text-xs text-muted">
-                    {volume.claim?.namespace ? `${volume.claim.namespace} · ` : ''}
-                    {volume.name}
-                  </div>
-                </Td>
-                <Td>
-                  <Pill health={volumeHealth(volume)}>
-                    {volume.robustness ?? volume.state ?? 'unknown'}
-                  </Pill>
-                </Td>
-                <Td>
-                  {volume.node ? (
-                    <Link to={`/infra/nodes/${volume.node}`} className="hover:text-accent">
-                      {volume.node}
-                    </Link>
-                  ) : (
-                    <span className="text-muted">{volume.state ?? '—'}</span>
-                  )}
-                </Td>
-                <Td>
-                  <span
-                    className={cn(
-                      'tabular-nums',
-                      running < (volume.replicaCount ?? 0) && 'text-warn',
-                    )}
-                  >
-                    {running}/{volume.replicaCount ?? '—'}
-                  </span>
-                  <div className="mt-0.5 flex flex-wrap gap-1">
-                    {volume.replicas.map((replica) => (
-                      <Tag
-                        key={replica.name}
-                        className={cn(replica.state !== 'running' && 'text-bad')}
-                      >
-                        {replica.node ?? '?'}
-                        {replica.state !== 'running' ? ` · ${replica.state ?? 'unknown'}` : ''}
-                      </Tag>
-                    ))}
-                  </div>
-                </Td>
-                <Td className="text-xs">
-                  {bytes(volume.actualSize)}{' '}
-                  <span className="text-muted">of {bytes(volume.size)}</span>
-                </Td>
-                <Td className="text-xs text-muted">{volume.dataLocality ?? '—'}</Td>
-                <Td className="text-xs">
-                  <span title={absolute(volume.lastBackupAt)}>
-                    {volume.lastBackupAt ? ago(volume.lastBackupAt) : 'never'}
-                  </span>
-                </Td>
-              </tr>
-            );
-          })}
-        </Table>
-      )}
-    </Card>
-  );
-}
+const claimHealth = (claim: Claim): Health =>
+  claim.longhornVolume
+    ? volumeHealth(claim.longhornVolume)
+    : claim.phase === 'Bound'
+      ? 'ready'
+      : 'progressing';
+
+const byHealth = (a: Claim, b: Claim) =>
+  ORDER.indexOf(claimHealth(a)) - ORDER.indexOf(claimHealth(b)) || a.name.localeCompare(b.name);
 
 function ClaimsCard({ claims }: { claims: readonly Claim[] }) {
   const groups = new Map<string, Claim[]>();
@@ -483,7 +378,7 @@ function ClaimsCard({ claims }: { claims: readonly Claim[] }) {
   );
 
   return (
-    <Card title="Volume claims">
+    <Card title="Volumes">
       {claims.length === 0 ? (
         <Empty>No volume claims.</Empty>
       ) : (
@@ -494,7 +389,9 @@ function ClaimsCard({ claims }: { claims: readonly Claim[] }) {
               <Th>Class</Th>
               <Th>Status</Th>
               <Th>Used</Th>
+              <Th>Replicas</Th>
               <Th>Mounted on</Th>
+              <Th>Last backup</Th>
             </>
           }
         >
@@ -512,7 +409,7 @@ function ClaimGroup({ group, claims }: { group: string; claims: Claim[] }) {
   return (
     <>
       <tr className="bg-subtle/40">
-        <td colSpan={5} className="px-4 py-1.5 text-xs font-medium text-muted">
+        <td colSpan={7} className="px-4 py-1.5 text-xs font-medium text-muted">
           {app ? (
             <Link to={`/apps/${app}`} className="hover:text-accent">
               {app}
@@ -522,21 +419,21 @@ function ClaimGroup({ group, claims }: { group: string; claims: Claim[] }) {
           )}
         </td>
       </tr>
-      {claims.map((claim) => {
+      {[...claims].sort(byHealth).map((claim) => {
         const nodes = [...new Set(claim.pods.map((pod) => pod.node).filter(Boolean))] as string[];
         const longhorn = claim.longhornVolume;
         return (
           <tr key={`${claim.namespace}/${claim.name}`} className="hover:bg-subtle/60">
             <Td>
-              <div className="font-mono text-xs">{claim.name}</div>
+              <div className="font-mono text-xs whitespace-nowrap">{claim.name}</div>
               <div className="text-xs text-muted">{claim.namespace}</div>
             </Td>
             <Td>
-              <Tag>{claim.storageClass ?? '—'}</Tag>
+              <Tag className="whitespace-nowrap">{claim.storageClass ?? '—'}</Tag>
             </Td>
             <Td>
               {longhorn ? (
-                <Pill health={volumeHealth(longhorn as Volume)}>
+                <Pill health={volumeHealth(longhorn)}>
                   {longhorn.robustness ?? longhorn.state ?? 'unknown'}
                 </Pill>
               ) : (
@@ -551,15 +448,55 @@ function ClaimGroup({ group, claims }: { group: string; claims: Claim[] }) {
                 label={`${bytes(claim.used)} / ${bytes(claim.capacity ?? claim.requested)}`}
               />
             </Td>
+            <Td>
+              {longhorn ? (
+                <>
+                  <span
+                    className={cn(
+                      'text-xs tabular-nums',
+                      running(longhorn) < (longhorn.replicaCount ?? 0) && 'text-warn',
+                    )}
+                  >
+                    {running(longhorn)}/{longhorn.replicaCount ?? '—'}
+                  </span>
+                  <div className="mt-0.5 flex flex-wrap gap-1">
+                    {longhorn.replicas.map((replica) => (
+                      <Tag
+                        key={replica.name}
+                        className={cn(replica.state !== 'running' && 'text-bad')}
+                      >
+                        {replica.node ?? '?'}
+                        {replica.state !== 'running' ? ` · ${replica.state ?? 'unknown'}` : ''}
+                      </Tag>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <span className="text-xs text-muted">—</span>
+              )}
+            </Td>
             <Td className="text-xs">
               {nodes.length ? (
                 nodes.map((node) => (
-                  <Link key={node} to={`/infra/nodes/${node}`} className="mr-2 hover:text-accent">
+                  <Link
+                    key={node}
+                    to={`/infra/nodes/${node}`}
+                    className="mr-2 whitespace-nowrap hover:text-accent"
+                  >
                     {node}
                   </Link>
                 ))
               ) : (
                 <span className="text-muted">not mounted</span>
+              )}
+            </Td>
+            <Td className="text-xs">
+              {longhorn ? (
+                <span title={absolute(longhorn.lastBackupAt)}>
+                  {longhorn.lastBackupAt ? ago(longhorn.lastBackupAt) : 'never'}
+                </span>
+              ) : (
+                <span className="text-muted">—</span>
               )}
             </Td>
           </tr>

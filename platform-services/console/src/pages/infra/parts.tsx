@@ -33,7 +33,7 @@ export function Bar({
 }
 
 export const Th = ({ children, className }: { children?: React.ReactNode; className?: string }) => (
-  <th className={cn('px-4 py-2 font-medium', className)}>{children}</th>
+  <th className={cn('px-4 py-2 font-medium whitespace-nowrap', className)}>{children}</th>
 );
 
 export const Td = ({
