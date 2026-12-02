@@ -138,10 +138,112 @@ spec:
             - name: data
               mountPath: /data
               readOnly: true
+        # garage has no per-bucket metrics, so these poll the admin api with a token scoped to ListBuckets and GetBucketInfo
+        - name: bucket-metrics
+          image: docker.io/alpine/k8s:1.37.3@sha256:13dc944ef9f90986517337e9145e0f25457a825ff2b5c285e06252542326e5aa # {"$imagepolicy": "flux-system:alpine-k8s"}
+          command:
+            - sh
+            - -c
+            - |
+              set -u
+              trap 'exit 0' TERM
+              api=http://127.0.0.1:3903/v2
+              get() { curl -fsS --max-time 10 -H "Authorization: Bearer $GARAGE_BUCKET_METRICS_TOKEN" "$api/$1"; }
+
+              while true; do
+                if [ -z "${GARAGE_BUCKET_METRICS_TOKEN:-}" ]; then
+                  echo "bucket metrics: GARAGE_BUCKET_METRICS_TOKEN is not set" >&2
+                elif ids=$(get ListBuckets | jq -r '.[].id') && infos=$(for id in $ids; do get "GetBucketInfo?id=$id" || exit 1; done | jq -s .); then
+                  echo "$infos" | jq -r --arg now "$(date +%s)" '
+                    def labels: "{bucket=\"\(.globalAliases[0] // .id)\",id=\"\(.id)\"}";
+                    def family(name; help; value):
+                      "# HELP \(name) \(help)", "# TYPE \(name) gauge",
+                      (.[] | select(value != null) | "\(name)\(labels) \(value)");
+                    family("garage_bucket_bytes"; "Bytes stored in the bucket"; .bytes),
+                    family("garage_bucket_objects"; "Objects in the bucket"; .objects),
+                    family("garage_bucket_unfinished_uploads"; "Multipart uploads not yet completed"; .unfinishedMultipartUploads),
+                    family("garage_bucket_unfinished_upload_bytes"; "Bytes held by multipart uploads not yet completed"; .unfinishedMultipartUploadBytes),
+                    family("garage_bucket_quota_bytes"; "The bucket size quota"; .quotas.maxSize),
+                    family("garage_bucket_quota_objects"; "The bucket object quota"; .quotas.maxObjects),
+                    "# HELP garage_bucket_metrics_updated_timestamp_seconds When the bucket metrics were last read",
+                    "# TYPE garage_bucket_metrics_updated_timestamp_seconds gauge",
+                    "garage_bucket_metrics_updated_timestamp_seconds \($now)"
+                  ' > /www/metrics.tmp && mv /www/metrics.tmp /www/metrics
+                else
+                  echo "bucket metrics: admin api read failed" >&2
+                fi
+                sleep 60 & wait
+              done
+          env:
+            - name: GARAGE_BUCKET_METRICS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: garage-secrets
+                  key: GARAGE_BUCKET_METRICS_TOKEN
+                  optional: true
+          resources:
+            requests:
+              cpu: 1m
+              memory: 8Mi
+            limits:
+              memory: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: bucket-metrics
+              mountPath: /www
+        - name: bucket-metrics-http
+          image: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4 # {"$imagepolicy": "flux-system:busybox"}
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+              printf '/:%s:%s\n' "$GARAGE_METRICS_TOKEN" "$GARAGE_METRICS_TOKEN" > /conf/httpd.conf
+              exec httpd -f -p 9103 -h /www -c /conf/httpd.conf
+          env:
+            - name: GARAGE_METRICS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: garage-secrets
+                  key: GARAGE_METRICS_TOKEN
+          ports:
+            - name: bucket-metrics
+              containerPort: 9103
+          resources:
+            requests:
+              cpu: 1m
+              memory: 2Mi
+            limits:
+              memory: 16Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: bucket-metrics
+              mountPath: /www
+              readOnly: true
+            - name: bucket-metrics-conf
+              mountPath: /conf
       volumes:
         - name: config
           configMap:
             name: garage-config
+        - name: bucket-metrics
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        - name: bucket-metrics-conf
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
   volumeClaimTemplates:
     - apiVersion: v1
       kind: PersistentVolumeClaim

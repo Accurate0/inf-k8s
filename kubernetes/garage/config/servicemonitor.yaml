@@ -18,3 +18,13 @@ spec:
         credentials:
           name: garage-secrets
           key: GARAGE_METRICS_TOKEN
+    - port: bucket-metrics
+      path: /metrics
+      interval: 60s
+      basicAuth:
+        username:
+          name: garage-secrets
+          key: GARAGE_METRICS_TOKEN
+        password:
+          name: garage-secrets
+          key: GARAGE_METRICS_TOKEN

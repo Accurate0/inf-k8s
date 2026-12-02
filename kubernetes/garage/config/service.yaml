@@ -15,3 +15,6 @@ spec:
     - name: admin
       port: 3903
       targetPort: admin
+    - name: bucket-metrics
+      port: 9103
+      targetPort: bucket-metrics
