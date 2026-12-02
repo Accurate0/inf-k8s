@@ -7,6 +7,14 @@ podAnnotations:
   reloader.stakater.com/auto: "true"
 affinity:
   nodeAffinity:
+    # k8s-pve-1 is an LXC node and cannot attach the longhorn upload volume
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: NotIn
+              values:
+                - k8s-pve-1
     preferredDuringSchedulingIgnoredDuringExecution:
       - weight: 100
         preference:
