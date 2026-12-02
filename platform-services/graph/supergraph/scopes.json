@@ -443,8 +443,10 @@
       ],
       "fields": [
         "CnpgCluster.claims",
+        "DragonflyInstance",
         "KubernetesVolumeClaim",
         "LonghornVolume.claim",
+        "Query.dragonflyInstances",
         "Query.kubernetesVolumeClaims"
       ]
     },

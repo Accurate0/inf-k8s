@@ -188,6 +188,38 @@ test('databases show their size, connections, cluster and the app that declared 
   }
 });
 
+test('dragonfly caches show their master and each member', async () => {
+  const s = await stack();
+  try {
+    const { body } = await s.post(
+      ALL,
+      '{ dragonflyInstances { name primary { pod memory memoryMax clients keys { db keys } } members { pod role } } }',
+    );
+    assert.equal(body.errors, undefined);
+    assert.deepEqual(body.data.dragonflyInstances, [
+      {
+        name: 'cache',
+        primary: {
+          pod: 'cache-0',
+          memory: 1000,
+          memoryMax: 4000,
+          clients: 7,
+          keys: [
+            { db: 'db0', keys: 50 },
+            { db: 'db1', keys: 3 },
+          ],
+        },
+        members: [
+          { pod: 'cache-0', role: 'master' },
+          { pod: 'cache-1', role: 'replica' },
+        ],
+      },
+    ]);
+  } finally {
+    await s.close();
+  }
+});
+
 test('proxmox shows quorum, nodes, guests with backups, storage and failed tasks', async () => {
   const s = await stack();
   try {

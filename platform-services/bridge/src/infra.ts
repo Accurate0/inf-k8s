@@ -1,6 +1,6 @@
 import type { Condition, Metadata, Pod, Workload } from './flux.ts';
 import { type Kubernetes, paths } from './kubernetes.ts';
-import { parseQuantity, type Prometheus } from './prometheus.ts';
+import { type DragonflyMember, parseQuantity, type Prometheus } from './prometheus.ts';
 import type { Proxmox, ProxmoxBackupServer, ProxmoxResource, ProxmoxTask } from './proxmox.ts';
 import type { Resolvers } from './schema.ts';
 import { changed, updates } from './updates.ts';
@@ -207,6 +207,13 @@ export function infraResolvers(sources: InfraSources): Resolvers {
         (await kubernetes.list<CnpgDatabase>(paths.cnpgDatabases))
           .filter((database) => !app || database.metadata.name === app)
           .sort((a, b) => a.metadata.name.localeCompare(b.metadata.name)),
+      dragonflyInstances: async () =>
+        [...(await prometheus.dragonfly())]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([name, members]) => ({
+            name,
+            members: members.sort((a, b) => a.pod.localeCompare(b.pod)),
+          })),
       proxmoxCluster: () => (proxmox ? {} : null),
     },
 
@@ -444,6 +451,19 @@ export function infraResolvers(sources: InfraSources): Resolvers {
         return found ? { cluster: found } : null;
       },
       fluxApp: (database: CnpgDatabase) => appNamed(database.metadata.name),
+    },
+
+    DragonflyInstance: {
+      primary: ({ members }: { members: DragonflyMember[] }) =>
+        members.find((m) => m.role === 'master') ?? members[0] ?? null,
+    },
+
+    DragonflyMember: {
+      role: (member: DragonflyMember) => member.role ?? null,
+      memory: (member: DragonflyMember) => member.memory ?? null,
+      memoryMax: (member: DragonflyMember) => member.memoryMax ?? null,
+      keys: (member: DragonflyMember) =>
+        [...member.keys].sort((a, b) => a.db.localeCompare(b.db, undefined, { numeric: true })),
     },
 
     CnpgCondition: {

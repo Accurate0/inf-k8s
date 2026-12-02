@@ -63,6 +63,13 @@ type Query {
 		@cost(weight: 5)
 		@listSize(assumedSize: 3)
 	"""
+	Each Dragonfly cache, as its pods report to Prometheus; named as the platform cache export it serves.
+	"""
+	dragonflyInstances: [DragonflyInstance!]
+		@requiresScopes(scopes: [["kubernetes:volume:read"]])
+		@cost(weight: 5)
+		@listSize(assumedSize: 1)
+	"""
 	Null when bridge isn't connected to Proxmox.
 	"""
 	proxmoxCluster: ProxmoxCluster
@@ -757,6 +764,38 @@ type CnpgDatabase @requiresScopes(scopes: [["cnpg:cluster:read"]]) {
 	connections: Int @cost(weight: 5)
 	cluster: CnpgCluster
 	fluxApp: FluxApp @requiresScopes(scopes: [["flux:app:read"]]) @cost(weight: 5)
+}
+
+type DragonflyInstance @requiresScopes(scopes: [["kubernetes:volume:read"]]) {
+	"""
+	e.g. cache, as app.yaml cache resources name it with instance.
+	"""
+	name: String!
+	"""
+	The master, which takes the writes.
+	"""
+	primary: DragonflyMember
+	members: [DragonflyMember!]! @listSize(assumedSize: 3)
+}
+
+type DragonflyMember {
+	pod: String!
+	"""
+	master or replica.
+	"""
+	role: String
+	memory: Float
+	memoryMax: Float
+	clients: Int!
+	keys: [DragonflyKeys!]! @listSize(assumedSize: 3)
+}
+
+type DragonflyKeys {
+	"""
+	e.g. db0.
+	"""
+	db: String!
+	keys: Float!
 }
 
 type CnpgCondition {

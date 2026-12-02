@@ -6,6 +6,15 @@ export interface Usage {
   memoryPeak?: number;
 }
 
+export interface DragonflyMember {
+  pod: string;
+  role?: string;
+  memory?: number;
+  memoryMax?: number;
+  clients: number;
+  keys: { db: string; keys: number }[];
+}
+
 export interface NodeUsage {
   cpu?: number;
   memory?: number;
@@ -117,6 +126,51 @@ export class Prometheus {
     return this.#cached('database-connections', () =>
       this.#series('sum by (datname) (cnpg_backends_total)', (m) => m.datname),
     );
+  }
+
+  // each dragonfly instance by its app label, with what every pod reports
+  dragonfly(): Promise<Map<string, DragonflyMember[]>> {
+    return this.#cached('dragonfly', async () => {
+      const [memory, memoryMax, clients, keys] = await Promise.all(
+        [
+          'dragonfly_memory_used_bytes',
+          'dragonfly_memory_max_bytes',
+          'sum by (app, pod, role) (dragonfly_connected_clients)',
+          'dragonfly_db_keys',
+        ].map((query) => this.#query(query)),
+      );
+
+      const members = new Map<string, DragonflyMember>();
+      const member = (metric: Sample['metric']) => {
+        const key = `${metric.app}/${metric.pod}`;
+        let found = members.get(key);
+        if (!found) {
+          found = { pod: metric.pod ?? '', role: metric.role, clients: 0, keys: [] };
+          members.set(key, found);
+        }
+        return found;
+      };
+
+      for (const { metric, value } of memory!) {
+        member(metric).memory = number(value);
+      }
+      for (const { metric, value } of memoryMax!) {
+        member(metric).memoryMax = number(value);
+      }
+      for (const { metric, value } of clients!) {
+        member(metric).clients = number(value) ?? 0;
+      }
+      for (const { metric, value } of keys!) {
+        member(metric).keys.push({ db: metric.db ?? '', keys: number(value) ?? 0 });
+      }
+
+      const instances = new Map<string, DragonflyMember[]>();
+      for (const [key, found] of members) {
+        const app = key.slice(0, key.indexOf('/'));
+        instances.set(app, [...(instances.get(app) ?? []), found]);
+      }
+      return instances;
+    });
   }
 
   async #series(

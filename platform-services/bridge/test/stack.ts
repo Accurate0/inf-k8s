@@ -529,6 +529,28 @@ export function monitoring() {
         },
       });
     }
+    if (query.includes('dragonfly_')) {
+      const pod = (name: string, role: string, extra: Record<string, string> = {}) => ({
+        app: 'cache',
+        pod: name,
+        role,
+        ...extra,
+      });
+      const result = query.includes('memory_used')
+        ? [
+            { metric: pod('cache-0', 'master'), value: [1, '1000'] },
+            { metric: pod('cache-1', 'replica'), value: [1, '900'] },
+          ]
+        : query.includes('memory_max')
+          ? [{ metric: pod('cache-0', 'master'), value: [1, '4000'] }]
+          : query.includes('connected_clients')
+            ? [{ metric: pod('cache-0', 'master'), value: [1, '7'] }]
+            : [
+                { metric: pod('cache-0', 'master', { db: 'db1' }), value: [1, '3'] },
+                { metric: pod('cache-0', 'master', { db: 'db0' }), value: [1, '50'] },
+              ];
+      return respond({ data: { resultType: 'vector', result } });
+    }
     if (query.includes('cnpg_pg_replication_lag')) {
       return respond({
         data: {
