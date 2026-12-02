@@ -204,7 +204,7 @@ function ImageCard({ app, image, rollout }: { app: string; image: Image; rollout
                 mutation={updateImages}
                 variables={{ name: app }}
                 scope="flux:app:write"
-                done={`Asked Flux to rescan and update ${app}'s images`}
+                done="Requested Flux image update"
               >
                 <RefreshCw className="size-4" />
                 Update images

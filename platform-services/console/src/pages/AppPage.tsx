@@ -316,7 +316,7 @@ function AppView({ appRef, tab }: { appRef: AppPage_app$key; tab: string }) {
                 variables={{ name: app.name }}
                 scope="flux:app:write"
                 variant="primary"
-                done={`Asked Flux to reconcile ${app.name}`}
+                done="Requested Flux reconcile"
               >
                 <RefreshCw className="size-4" />
                 Sync
