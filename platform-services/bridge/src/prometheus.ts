@@ -6,8 +6,16 @@ export interface Usage {
   memoryPeak?: number;
 }
 
+export interface NodeUsage {
+  cpu?: number;
+  memory?: number;
+  memoryTotal?: number;
+  disk?: number;
+  diskTotal?: number;
+}
+
 interface Sample {
-  metric: { pod?: string; container?: string };
+  metric: Record<string, string | undefined>;
   value: [number, string];
 }
 
@@ -23,11 +31,29 @@ const QUERIES = {
     `max by (pod, container) (max_over_time(container_memory_working_set_bytes{namespace=${JSON.stringify(namespace)},container!=""}[24h]))`,
 } as const;
 
+// node-exporter has no node label, so each series takes its nodename from node_uname_info
+const byNode = (expression: string) =>
+  `(${expression}) * on(instance) group_left(nodename) node_uname_info`;
+const ROOT = 'mountpoint="/",fstype!="rootfs"';
+
+const NODE_QUERIES = {
+  cpu: byNode('1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))'),
+  memory: byNode('node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes'),
+  memoryTotal: byNode('node_memory_MemTotal_bytes'),
+  disk: byNode(`node_filesystem_size_bytes{${ROOT}} - node_filesystem_avail_bytes{${ROOT}}`),
+  diskTotal: byNode(`node_filesystem_size_bytes{${ROOT}}`),
+} as const;
+
+const number = (value: [number, string]) => {
+  const parsed = Number(value[1]);
+  return Number.isFinite(parsed) ? parsed : undefined;
+};
+
 // usage is fetched per namespace, so every container in a response shares one round of queries
 export class Prometheus {
   readonly #url: string;
   readonly #fetch: TracedFetch;
-  readonly #cache = new Map<string, { at: number; value: Promise<Map<string, Usage>> }>();
+  readonly #cache = new Map<string, { at: number; value: Promise<unknown> }>();
 
   constructor(url: string, fetcher: typeof fetch = fetch) {
     this.#url = url.replace(/\/+$/, '');
@@ -35,14 +61,74 @@ export class Prometheus {
   }
 
   namespaceUsage(namespace: string): Promise<Map<string, Usage>> {
-    const cached = this.#cache.get(namespace);
+    return this.#cached(`namespace:${namespace}`, () => this.#usage(namespace));
+  }
+
+  // by nodename, which matches the kubernetes node and the proxmox node names
+  nodeUsage(): Promise<Map<string, NodeUsage>> {
+    return this.#cached('nodes', async () => {
+      const keys = Object.keys(NODE_QUERIES) as (keyof typeof NODE_QUERIES)[];
+      const results = await Promise.all(keys.map((key) => this.#query(NODE_QUERIES[key])));
+
+      const usage = new Map<string, NodeUsage>();
+      keys.forEach((key, index) => {
+        for (const { metric, value } of results[index]!) {
+          const found = number(value);
+          if (metric.nodename && found !== undefined) {
+            usage.set(metric.nodename, { ...usage.get(metric.nodename), [key]: found });
+          }
+        }
+      });
+      return usage;
+    });
+  }
+
+  // bytes used by `namespace/claim`, as kubelet last measured them
+  volumeUsage(): Promise<Map<string, number>> {
+    return this.#cached('volumes', () =>
+      this.#series(
+        'max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes)',
+        (m) =>
+          m.namespace && m.persistentvolumeclaim
+            ? `${m.namespace}/${m.persistentvolumeclaim}`
+            : undefined,
+      ),
+    );
+  }
+
+  // seconds each standby trails its primary, by `namespace/pod`
+  replicationLag(): Promise<Map<string, number>> {
+    return this.#cached('replication', () =>
+      this.#series('max by (namespace, pod) (cnpg_pg_replication_lag)', (m) =>
+        m.namespace && m.pod ? `${m.namespace}/${m.pod}` : undefined,
+      ),
+    );
+  }
+
+  async #series(
+    query: string,
+    keyOf: (metric: Sample['metric']) => string | undefined,
+  ): Promise<Map<string, number>> {
+    const found = new Map<string, number>();
+    for (const { metric, value } of await this.#query(query)) {
+      const key = keyOf(metric);
+      const parsed = number(value);
+      if (key && parsed !== undefined) {
+        found.set(key, parsed);
+      }
+    }
+    return found;
+  }
+
+  #cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+    const cached = this.#cache.get(key);
     if (cached && Date.now() - cached.at < TTL_MS) {
-      return cached.value;
+      return cached.value as Promise<T>;
     }
 
-    const value = this.#usage(namespace);
-    this.#cache.set(namespace, { at: Date.now(), value });
-    value.catch(() => this.#cache.delete(namespace));
+    const value = load();
+    this.#cache.set(key, { at: Date.now(), value });
+    value.catch(() => this.#cache.delete(key));
     return value;
   }
 
@@ -57,13 +143,13 @@ export class Prometheus {
           continue;
         }
 
-        const number = Number(value[1]);
-        if (!Number.isFinite(number)) {
+        const found = number(value);
+        if (found === undefined) {
           continue;
         }
 
         const id = `${metric.pod}/${metric.container}`;
-        usage.set(id, { ...usage.get(id), [key]: number });
+        usage.set(id, { ...usage.get(id), [key]: found });
       }
     });
     return usage;

@@ -26,7 +26,7 @@ resources:
     ref: main
     schema: subgraph.graphql
     auth:
-      clients: [graph, home-gateway]
+      clients: [graph, home-gateway, console]
       groups: [home_gateway_readers]
       scopes:
         - name: home:api:access

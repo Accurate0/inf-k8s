@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MIT-0
+---
+proxmox_console_user: console@pve
+proxmox_console_token_name: bridge
+proxmox_console_role: PVEAuditor
+proxmox_console_secret_path: graph/bridge

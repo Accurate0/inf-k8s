@@ -42,9 +42,11 @@ import type {
   ForgejoRepositoryJson,
   ForgejoRunJson,
 } from './forgejo.ts';
+import { infraResolvers } from './infra.ts';
 import { type Kubernetes, paths } from './kubernetes.ts';
 import { type Loki, podPattern } from './loki.ts';
 import { parseQuantity, type Prometheus } from './prometheus.ts';
+import type { Proxmox, ProxmoxBackupServer } from './proxmox.ts';
 import type { Context, Resolvers } from './schema.ts';
 import { changed, updates } from './updates.ts';
 
@@ -53,6 +55,8 @@ export interface Sources {
   forgejo: Forgejo;
   prometheus: Prometheus;
   loki: Loki;
+  proxmox?: Proxmox;
+  backups?: ProxmoxBackupServer;
   // the repository in-repo apps are built from, by their app-<name>.yaml workflow
   buildRepository: string;
   // images on this host are in the registry subgraph's ledger
@@ -314,6 +318,67 @@ export function resolvers(sources: Sources): Resolvers {
       const found = assemble(name, state);
       return found ? [found] : [];
     });
+  };
+
+  // the app whose kustomizations applied an object, by the label flux stamps on it
+  const appByKustomization = (apps: App[], object: { metadata: Metadata }) => {
+    const name = object.metadata.labels?.['kustomize.toolkit.fluxcd.io/name'];
+    const found = name
+      ? apps.find((candidate) =>
+          [candidate.kustomization, ...candidate.kustomizations].some(
+            (ks) => ks.metadata.name === name,
+          ),
+        )
+      : undefined;
+    return found ? app(found) : null;
+  };
+
+  const kustomizationApp = async (object: { metadata: Metadata }) =>
+    appByKustomization(await allApps(), object);
+
+  // every pod's app, rebuilt at most once a second since one query asks for it per pod;
+  // postgres pods belong to a cnpg cluster rather than a workload, so they take the cluster's app
+  let podIndex: { at: number; value: Promise<Map<string, AppModel>> } | undefined;
+  const podApp = async (pod: Pod) => {
+    if (!podIndex || Date.now() - podIndex.at > 1_000) {
+      const value = (async () => {
+        const [apps, all, list, clusters] = await Promise.all([
+          allApps(),
+          workloads(),
+          kubernetes.list<Pod>(paths.pods),
+          kubernetes.list<{ metadata: Metadata }>(paths.cnpgClusters).catch(() => []),
+        ]);
+        const index = new Map<string, AppModel>();
+        for (const found of apps) {
+          for (const workload of workloadsFor(found, all)) {
+            for (const owned of podsOf(workload, list)) {
+              index.set(owned.metadata.uid ?? owned.metadata.name, app(found));
+            }
+          }
+        }
+
+        for (const cluster of clusters) {
+          const owner = appByKustomization(apps, cluster);
+          if (!owner) {
+            continue;
+          }
+          for (const owned of list) {
+            if (
+              owned.metadata.namespace === cluster.metadata.namespace &&
+              owned.metadata.ownerReferences?.some(
+                (ref) => ref.kind === 'Cluster' && ref.name === cluster.metadata.name,
+              )
+            ) {
+              index.set(owned.metadata.uid ?? owned.metadata.name, owner);
+            }
+          }
+        }
+        return index;
+      })();
+      podIndex = { at: Date.now(), value };
+      value.catch(() => (podIndex = undefined));
+    }
+    return (await podIndex.value).get(pod.metadata.uid ?? pod.metadata.name) ?? null;
   };
 
   const imageApps = async ({ repository, digest }: ImageRef) => {
@@ -644,7 +709,7 @@ export function resolvers(sources: Sources): Resolvers {
     }
   };
 
-  return {
+  const base: Resolvers = {
     Query: {
       fluxApps: async () => {
         const state = await cluster();
@@ -1099,4 +1164,20 @@ export function resolvers(sources: Sources): Resolvers {
       },
     },
   };
+
+  const infra = infraResolvers({
+    kubernetes,
+    prometheus,
+    proxmox: sources.proxmox,
+    backups: sources.backups,
+    podApp,
+    kustomizationApp,
+    debounceMs,
+  });
+
+  const merged: Resolvers = { ...base };
+  for (const [type, fields] of Object.entries(infra)) {
+    merged[type] = { ...merged[type], ...fields };
+  }
+  return merged;
 }

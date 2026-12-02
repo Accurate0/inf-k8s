@@ -4,6 +4,7 @@ import { Forgejo } from '../src/forgejo.ts';
 import { Kubernetes, watched } from '../src/kubernetes.ts';
 import { Loki } from '../src/loki.ts';
 import { Prometheus } from '../src/prometheus.ts';
+import { Proxmox, ProxmoxBackupServer } from '../src/proxmox.ts';
 import { resolvers } from '../src/resolvers.ts';
 import { executableSchema } from '../src/schema.ts';
 import { server } from '../src/server.ts';
@@ -22,6 +23,13 @@ export const PATHS = {
   helmReleases: '/apis/helm.toolkit.fluxcd.io/v2/namespaces/flux-system/helmreleases',
   deployments: '/apis/apps/v1/deployments',
   pods: '/api/v1/pods',
+  nodes: '/api/v1/nodes',
+  volumeClaims: '/api/v1/persistentvolumeclaims',
+  longhornVolumes: '/apis/longhorn.io/v1beta2/namespaces/longhorn-system/volumes',
+  longhornReplicas: '/apis/longhorn.io/v1beta2/namespaces/longhorn-system/replicas',
+  cnpgClusters: '/apis/postgresql.cnpg.io/v1/clusters',
+  cnpgPoolers: '/apis/postgresql.cnpg.io/v1/poolers',
+  cnpgBackups: '/apis/postgresql.cnpg.io/v1/backups',
 };
 
 export const ROUTER = {
@@ -56,6 +64,7 @@ export const ROUTER_POD = {
   },
   spec: {
     nodeName: 'k8s-1',
+    volumes: [{ name: 'data', persistentVolumeClaim: { claimName: 'router-data' } }],
     containers: [
       {
         name: 'router',
@@ -174,8 +183,131 @@ const lists = () => ({
   [PATHS.pods]: [
     ROUTER_POD,
     {
+      metadata: {
+        name: 'db-1',
+        namespace: 'graph',
+        labels: { 'cnpg.io/cluster': 'db' },
+        ownerReferences: [{ kind: 'Cluster', name: 'db' }],
+      },
+      spec: {
+        nodeName: 'k8s-2',
+        volumes: [{ name: 'pgdata', persistentVolumeClaim: { claimName: 'db-1' } }],
+      },
+      status: { phase: 'Running', conditions: [{ type: 'Ready', status: 'True' }] },
+    },
+    {
       metadata: { name: 'router-1', namespace: 'other', labels: { app: 'router' } },
       status: { containerStatuses: [{ name: 'router', restartCount: 9 }] },
+    },
+  ],
+  [PATHS.nodes]: [
+    {
+      metadata: {
+        name: 'k8s-1',
+        labels: { 'node-role.kubernetes.io/control-plane': 'true' },
+        creationTimestamp: '2025-06-01T00:00:00Z',
+      },
+      spec: { taints: [{ key: 'dedicated', value: 'db', effect: 'NoSchedule' }] },
+      status: {
+        conditions: [
+          { type: 'MemoryPressure', status: 'False' },
+          { type: 'DiskPressure', status: 'True', reason: 'KubeletHasDiskPressure' },
+          { type: 'Ready', status: 'True' },
+        ],
+        capacity: { cpu: '8', memory: '16Gi', pods: '110' },
+        allocatable: { cpu: '7500m', memory: '15Gi', pods: '110' },
+        addresses: [
+          { type: 'InternalIP', address: '10.0.2.18' },
+          { type: 'Hostname', address: 'k8s-1' },
+        ],
+        nodeInfo: { kubeletVersion: 'v1.37.1+k3s1', osImage: 'Ubuntu', kernelVersion: '7.0' },
+      },
+    },
+  ],
+  [PATHS.volumeClaims]: [
+    {
+      metadata: { name: 'router-data', namespace: 'graph' },
+      spec: {
+        storageClassName: 'longhorn',
+        accessModes: ['ReadWriteOnce'],
+        volumeName: 'pvc-1',
+        resources: { requests: { storage: '1Gi' } },
+      },
+      status: { phase: 'Bound', capacity: { storage: '1Gi' } },
+    },
+    {
+      metadata: { name: 'db-1', namespace: 'graph', labels: { 'cnpg.io/cluster': 'db' } },
+      spec: { storageClassName: 'local-path', resources: { requests: { storage: '10Gi' } } },
+      status: { phase: 'Bound', capacity: { storage: '10Gi' } },
+    },
+  ],
+  [PATHS.longhornVolumes]: [
+    {
+      metadata: { name: 'pvc-1', namespace: 'longhorn-system' },
+      spec: { size: '1073741824', numberOfReplicas: 2, dataLocality: 'best-effort' },
+      status: {
+        state: 'attached',
+        robustness: 'degraded',
+        actualSize: 5000,
+        currentNodeID: 'k8s-1',
+        lastBackupAt: '',
+        kubernetesStatus: { namespace: 'graph', pvcName: 'router-data' },
+      },
+    },
+  ],
+  [PATHS.longhornReplicas]: [
+    {
+      metadata: { name: 'pvc-1-r-a', namespace: 'longhorn-system' },
+      spec: { volumeName: 'pvc-1', nodeID: 'k8s-1' },
+      status: { currentState: 'running' },
+    },
+    {
+      metadata: { name: 'pvc-1-r-b', namespace: 'longhorn-system' },
+      spec: { volumeName: 'pvc-1', nodeID: 'k8s-2', failedAt: '2026-11-25T10:00:00Z' },
+      status: { currentState: 'stopped' },
+    },
+  ],
+  [PATHS.cnpgClusters]: [
+    {
+      metadata: {
+        name: 'db',
+        namespace: 'graph',
+        labels: { 'kustomize.toolkit.fluxcd.io/name': 'graph-manifests' },
+      },
+      spec: { instances: 2 },
+      status: {
+        phase: 'Cluster in healthy state',
+        readyInstances: 2,
+        currentPrimary: 'db-1',
+        image: 'postgresql:18',
+        conditions: [
+          { type: 'Ready', status: 'True', reason: 'ClusterIsReady' },
+          { type: 'ContinuousArchiving', status: 'False', reason: 'ArchiveFailing' },
+        ],
+        instancesStatus: { healthy: ['db-1', 'db-2'] },
+      },
+    },
+  ],
+  [PATHS.cnpgPoolers]: [
+    {
+      metadata: { name: 'db-pooler-rw', namespace: 'graph' },
+      spec: { cluster: { name: 'db' }, type: 'rw', instances: 2 },
+    },
+  ],
+  [PATHS.cnpgBackups]: [
+    {
+      metadata: { name: 'db-old', namespace: 'graph' },
+      spec: { cluster: { name: 'db' }, method: 'plugin' },
+      status: {
+        phase: 'completed',
+        startedAt: '2026-11-24T00:00:00Z',
+        stoppedAt: '2026-11-24T00:05:00Z',
+      },
+    },
+    {
+      metadata: { name: 'db-new', namespace: 'graph' },
+      spec: { cluster: { name: 'db' }, method: 'plugin' },
+      status: { phase: 'failed', startedAt: '2026-11-25T00:00:00Z', error: 'bucket unreachable' },
     },
   ],
   '/apis/apps/v1/namespaces/graph/replicasets': [
@@ -341,6 +473,43 @@ export function monitoring() {
       });
     }
 
+    const node = (value: string) => [
+      { metric: { instance: '10.0.2.18:9100', nodename: 'k8s-1' }, value: [1764077400, value] },
+    ];
+    if (query.includes('node_uname_info')) {
+      const result = query.includes('idle')
+        ? node('0.4')
+        : query.includes('MemAvailable')
+          ? node('4294967296')
+          : query.includes('MemTotal')
+            ? node('17179869184')
+            : query.includes('avail_bytes')
+              ? node('100')
+              : node('1000');
+      return respond({ data: { resultType: 'vector', result } });
+    }
+    if (query.includes('kubelet_volume_stats_used_bytes')) {
+      return respond({
+        data: {
+          resultType: 'vector',
+          result: [
+            {
+              metric: { namespace: 'graph', persistentvolumeclaim: 'router-data' },
+              value: [1764077400, '536870912'],
+            },
+          ],
+        },
+      });
+    }
+    if (query.includes('cnpg_pg_replication_lag')) {
+      return respond({
+        data: {
+          resultType: 'vector',
+          result: [{ metric: { namespace: 'graph', pod: 'db-2' }, value: [1764077400, '3'] }],
+        },
+      });
+    }
+
     const result = query.includes('cpu')
       ? [sample('router-1', 'router', '0.25')]
       : query.includes('max_over_time')
@@ -351,6 +520,123 @@ export function monitoring() {
 
   return { queries, fetcher };
 }
+
+export const PVE_ROUTES = {
+  '/api2/json/cluster/status': {
+    data: [
+      { type: 'cluster', name: 'home', quorate: 1, version: 7 },
+      { type: 'node', name: 'pve', online: 1, ip: '10.0.2.249' },
+      { type: 'node', name: 'pve-node-1', online: 0, ip: '10.0.2.250' },
+    ],
+  },
+  '/api2/json/cluster/resources': {
+    data: [
+      {
+        id: 'node/pve',
+        type: 'node',
+        node: 'pve',
+        status: 'online',
+        cpu: 0.6,
+        maxcpu: 32,
+        mem: 8,
+        maxmem: 64,
+        uptime: 100,
+      },
+      { id: 'node/pve-node-1', type: 'node', node: 'pve-node-1', status: 'offline' },
+      {
+        id: 'lxc/210',
+        type: 'lxc',
+        vmid: 210,
+        name: 'k8s-1',
+        node: 'pve',
+        status: 'running',
+        tags: 'k8s;lan',
+        maxcpu: 8,
+      },
+      { id: 'qemu/100', type: 'qemu', vmid: 100, name: 'unraid', node: 'pve', status: 'running' },
+      {
+        id: 'qemu/900',
+        type: 'qemu',
+        vmid: 900,
+        name: 'tmpl',
+        node: 'pve',
+        status: 'stopped',
+        template: 1,
+      },
+      {
+        id: 'storage/pve/pbs',
+        type: 'storage',
+        node: 'pve',
+        storage: 'pbs',
+        plugintype: 'pbs',
+        status: 'available',
+        shared: 1,
+        content: 'backup',
+        disk: 10,
+        maxdisk: 100,
+      },
+      {
+        id: 'storage/pve/local-zfs',
+        type: 'storage',
+        node: 'pve',
+        storage: 'local-zfs',
+        plugintype: 'zfspool',
+        status: 'available',
+        shared: 0,
+        content: 'images,rootdir',
+      },
+    ],
+  },
+  '/api2/json/nodes/pve/status': {
+    data: {
+      pveversion: 'pve-manager/9.1.0',
+      kversion: 'Linux 7.0',
+      loadavg: ['1.5', '1.2', '1.0'],
+      cpuinfo: { model: 'EPYC' },
+    },
+  },
+  '/api2/json/cluster/tasks': {
+    data: [
+      {
+        upid: 'UPID:a',
+        node: 'pve',
+        type: 'vzdump',
+        id: '100',
+        user: 'root@pam',
+        starttime: 1764000000,
+        endtime: 1764000100,
+        status: 'job errors',
+      },
+      {
+        upid: 'UPID:b',
+        node: 'pve',
+        type: 'qmstart',
+        id: '210',
+        user: 'root@pam',
+        starttime: 1764000200,
+        endtime: 1764000210,
+        status: 'OK',
+      },
+      { upid: 'UPID:c', node: 'pve', type: 'vncproxy', user: 'root@pam', starttime: 1764000300 },
+    ],
+  },
+};
+
+export const PBS_ROUTES = {
+  '/api2/json/admin/datastore/local/groups': {
+    data: [
+      { 'backup-type': 'ct', 'backup-id': '210', 'last-backup': 1764000000 },
+      { 'backup-type': 'vm', 'backup-id': '100', 'last-backup': 1763900000 },
+      { 'backup-type': 'host', 'backup-id': 'pve', 'last-backup': 1764090000 },
+    ],
+  },
+  '/api2/json/admin/datastore/offsite/groups': {
+    data: [{ 'backup-type': 'ct', 'backup-id': '210', 'last-backup': 1764086400 }],
+  },
+};
+
+export const INFRA =
+  'kubernetes:node:read kubernetes:volume:read longhorn:volume:read cnpg:cluster:read proxmox:cluster:read';
 
 export const READ =
   'flux:app:read forgejo:run:read forgejo:log:read kubernetes:workload:read kubernetes:log:read';
@@ -381,6 +667,18 @@ export async function stack() {
       }) as typeof fetch),
       prometheus: new Prometheus('https://prometheus', metrics.fetcher),
       loki: new Loki('https://loki', metrics.fetcher),
+      proxmox: new Proxmox('https://pve:8006', {
+        tokenId: 'console@pve!bridge',
+        tokenSecret: 's',
+        publicUrl: 'https://pve.internal',
+        fetcher: fetcher(PVE_ROUTES),
+      }),
+      backups: new ProxmoxBackupServer('https://pbs:8007', {
+        tokenId: 'console@pbs!bridge',
+        tokenSecret: 's',
+        datastores: ['local', 'offsite'],
+        fetcher: fetcher(PBS_ROUTES),
+      }),
       buildRepository: 'anurag/k8s',
       debounceMs: 10,
     }),

@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT-0
+---
+pbs_console_user: console@pbs
+pbs_console_token_name: bridge
+pbs_console_role: DatastoreAudit
+pbs_console_datastores: [local]
+pbs_console_secret_path: graph/bridge

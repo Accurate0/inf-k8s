@@ -3,6 +3,7 @@ import { Forgejo } from './forgejo.ts';
 import { Kubernetes, watched } from './kubernetes.ts';
 import { Loki } from './loki.ts';
 import { Prometheus } from './prometheus.ts';
+import { Proxmox, ProxmoxBackupServer } from './proxmox.ts';
 import { resolvers } from './resolvers.ts';
 import { executableSchema } from './schema.ts';
 import { server } from './server.ts';
@@ -21,6 +22,27 @@ const stopTracing = startTracing(process.env.OTEL_TRACING_URL);
 const kubernetes = new Kubernetes();
 await kubernetes.watch(watched);
 
+// proxmox is optional, but never reached without its own ca
+const proxmox = process.env.PROXMOX_URL
+  ? new Proxmox(env('PROXMOX_URL'), {
+      tokenId: env('PROXMOX_TOKEN_ID'),
+      tokenSecret: env('PROXMOX_TOKEN_SECRET'),
+      publicUrl: env('PROXMOX_PUBLIC_URL'),
+      ca: env('PROXMOX_CA'),
+      servername: process.env.PROXMOX_SERVERNAME,
+    })
+  : undefined;
+
+const backups = process.env.PBS_URL
+  ? new ProxmoxBackupServer(env('PBS_URL'), {
+      tokenId: env('PBS_TOKEN_ID'),
+      tokenSecret: env('PBS_TOKEN_SECRET'),
+      datastores: env('PBS_DATASTORES').split(','),
+      ca: env('PBS_CA'),
+      servername: process.env.PBS_SERVERNAME,
+    })
+  : undefined;
+
 const schema = executableSchema(
   resolvers({
     kubernetes,
@@ -31,6 +53,8 @@ const schema = executableSchema(
     ),
     prometheus: new Prometheus(env('PROMETHEUS_URL')),
     loki: new Loki(env('LOKI_URL')),
+    proxmox,
+    backups,
     buildRepository: env('BUILD_REPOSITORY', 'anurag/k8s'),
   }),
 );

@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: MIT-0
+---
+- name: Read-only api token for bridge
+  become: true
+  become_user: root
+  block:
+    - name: List the configured users
+      ansible.builtin.command: pveum user list --output-format json
+      changed_when: false
+      register: proxmox_console_users
+
+    - name: Create the console user
+      ansible.builtin.command:
+        argv:
+          - pveum
+          - user
+          - add
+          - "{{ proxmox_console_user }}"
+          - --comment
+          - Read-only access for the ortzi console
+      when: proxmox_console_user not in (proxmox_console_users.stdout | from_json | map(attribute='userid') | list)
+
+    - name: Grant the console user read-only access
+      ansible.builtin.command:
+        argv:
+          - pveum
+          - acl
+          - modify
+          - /
+          - --users
+          - "{{ proxmox_console_user }}"
+          - --roles
+          - "{{ proxmox_console_role }}"
+      changed_when: false
+
+    - name: List the console user tokens
+      ansible.builtin.command: pveum user token list {{ proxmox_console_user }} --output-format json
+      changed_when: false
+      register: proxmox_console_tokens
+
+    - name: Add the token
+      ansible.builtin.command:
+        argv:
+          - pveum
+          - user
+          - token
+          - add
+          - "{{ proxmox_console_user }}"
+          - "{{ proxmox_console_token_name }}"
+          - --privsep
+          - "0"
+          - --output-format
+          - json
+      no_log: true
+      register: proxmox_console_token
+      when: proxmox_console_token_name not in (proxmox_console_tokens.stdout | from_json | map(attribute='tokenid') | list)
+
+    # the secret is only readable now, so it goes to the terminal once and never onto a disk
+    - name: Show the token secret to seed into OpenBao
+      ansible.builtin.debug:
+        msg:
+          - "seed it with: ortzi secrets set {{ proxmox_console_secret_path }} PROXMOX_TOKEN_SECRET"
+          - "then paste: {{ (proxmox_console_token.stdout | from_json).value }}"
+      when: proxmox_console_token is changed

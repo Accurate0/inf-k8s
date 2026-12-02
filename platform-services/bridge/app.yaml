@@ -22,6 +22,10 @@ resources:
       - {apiGroups: [apps], resources: [deployments, statefulsets, daemonsets, replicasets], verbs: [get, list, watch]}
       - {apiGroups: [batch], resources: [cronjobs, jobs], verbs: [get, list, watch]}
       - {apiGroups: [''], resources: [pods, configmaps], verbs: [get, list, watch]}
+      - {apiGroups: [''], resources: [nodes, persistentvolumeclaims], verbs: [get, list, watch]}
+      - {apiGroups: [''], resources: [persistentvolumes], verbs: [list]}
+      - {apiGroups: [longhorn.io], resources: [volumes, replicas], verbs: [list]}
+      - {apiGroups: [postgresql.cnpg.io], resources: [clusters, poolers, backups], verbs: [list]}
       - {apiGroups: [''], resources: [events], verbs: [list]}
       - {apiGroups: [''], resources: [pods/log], verbs: [get]}
       - {apiGroups: [kustomize.toolkit.fluxcd.io], resources: [kustomizations], verbs: [patch]}
@@ -34,7 +38,7 @@ resources:
   - {name: logs, type: platform, export: logs}
   - name: bridge
     type: subgraph
-    prefixes: [flux, forgejo, kubernetes]
+    prefixes: [flux, forgejo, kubernetes, longhorn, cnpg, proxmox]
     workload: bridge
     port: http
     path: /v1/graphql
@@ -64,6 +68,26 @@ resources:
         - {name: kubernetes:workload:write, description: restart workloads, grantedBy: [{groups: [platform_admins]}]}
         - {name: kubernetes:log:read, description: read container logs, grantedBy: [{groups: [platform_admins]}]}
         - {name: forgejo:run:write, description: rerun and cancel ci runs, grantedBy: [{groups: [platform_admins]}]}
+        - name: kubernetes:node:read
+          description: read cluster nodes, their conditions, capacity, usage and pods
+          grantedBy:
+            - {groups: [platform_admins]}
+        - name: kubernetes:volume:read
+          description: read persistent volume claims and how full they are
+          grantedBy:
+            - {groups: [platform_admins]}
+        - name: longhorn:volume:read
+          description: read longhorn volumes, their health and replicas
+          grantedBy:
+            - {groups: [platform_admins]}
+        - name: cnpg:cluster:read
+          description: read postgres clusters, their instances, poolers and backups
+          grantedBy:
+            - {groups: [platform_admins]}
+        - name: proxmox:cluster:read
+          description: read proxmox nodes, guests, storage, tasks and backups
+          grantedBy:
+            - {groups: [platform_admins]}
 workloads:
   - name: bridge
     image: registry.anurag.sh/containers/bridge
@@ -82,6 +106,14 @@ workloads:
       OTEL_TRACING_URL: {resource: traces}
       PROMETHEUS_URL: {resource: metrics}
       LOKI_URL: {resource: logs}
+      PROXMOX_URL: https://10.0.2.249:8006
+      PROXMOX_SERVERNAME: pve
+      PROXMOX_PUBLIC_URL: https://pve.internal
+      PROXMOX_TOKEN_ID: console@pve!bridge
+      PBS_URL: https://10.0.2.16:8007
+      PBS_SERVERNAME: pbs.internal
+      PBS_TOKEN_ID: console@pbs!bridge
+      PBS_DATASTORES: local
       NODE_EXTRA_CA_CERTS: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
     envFrom:
       - {secret: bridge}

@@ -36,6 +36,31 @@ type Query {
 	forgejoPullRequest(repository: String!, number: Int!): ForgejoPullRequest
 		@requiresScopes(scopes: [["forgejo:pull:read"]])
 		@cost(weight: 5)
+	kubernetesNodes: [KubernetesNode!]
+		@requiresScopes(scopes: [["kubernetes:node:read"]])
+		@listSize(assumedSize: 5)
+	kubernetesNode(name: String!): KubernetesNode @requiresScopes(scopes: [["kubernetes:node:read"]])
+	"""
+	Claims in every namespace, or only the one given.
+	"""
+	kubernetesVolumeClaims(namespace: String): [KubernetesVolumeClaim!]
+		@requiresScopes(scopes: [["kubernetes:volume:read"]])
+		@cost(weight: 5)
+		@listSize(assumedSize: 30)
+	longhornVolumes: [LonghornVolume!]
+		@requiresScopes(scopes: [["longhorn:volume:read"]])
+		@cost(weight: 5)
+		@listSize(assumedSize: 15)
+	cnpgClusters(namespace: String): [CnpgCluster!]
+		@requiresScopes(scopes: [["cnpg:cluster:read"]])
+		@cost(weight: 5)
+		@listSize(assumedSize: 3)
+	"""
+	Null when bridge isn't connected to Proxmox.
+	"""
+	proxmoxCluster: ProxmoxCluster
+		@requiresScopes(scopes: [["proxmox:cluster:read"]])
+		@cost(weight: 5)
 }
 
 type Mutation {
@@ -88,6 +113,11 @@ type Subscription {
 	"""
 	kubernetesWorkloadUpdates(namespace: String!): KubernetesWorkload!
 		@requiresScopes(scopes: [["kubernetes:workload:read"]])
+	"""
+	The node now, then again whenever it or its pods change.
+	"""
+	kubernetesNodeUpdates(name: String!): KubernetesNode!
+		@requiresScopes(scopes: [["kubernetes:node:read"]])
 }
 
 type FluxApp implements Node
@@ -286,12 +316,17 @@ type KubernetesWorkload {
 
 type KubernetesPod {
 	name: String!
+	namespace: String!
 	phase: String
 	node: String
 	ready: Boolean!
 	restarts: Int!
 	startedAt: DateTime
 	containers: [KubernetesContainer!]! @listSize(assumedSize: 2)
+	"""
+	The Flux app whose workload runs the pod.
+	"""
+	fluxApp: FluxApp @requiresScopes(scopes: [["flux:app:read"]]) @cost(weight: 5)
 }
 
 type KubernetesContainer {
@@ -496,4 +531,350 @@ type RegistryImage @key(fields: "repository digest") {
 	Flux apps with a pod running this exact image.
 	"""
 	fluxApps: [FluxApp!] @requiresScopes(scopes: [["flux:app:read"]]) @listSize(assumedSize: 2)
+}
+
+type KubernetesNode @requiresScopes(scopes: [["kubernetes:node:read"]]) {
+	id: ID!
+	name: String!
+	"""
+	From its node-role.kubernetes.io labels, e.g. control-plane.
+	"""
+	roles: [String!]!
+	ready: Boolean!
+	"""
+	Cordoned.
+	"""
+	unschedulable: Boolean!
+	conditions: [KubernetesNodeCondition!]! @listSize(assumedSize: 5)
+	taints: [KubernetesTaint!]! @listSize(assumedSize: 2)
+	kubeletVersion: String
+	osImage: String
+	kernelVersion: String
+	internalIp: String
+	createdAt: DateTime
+	"""
+	What the node has, what pods may use, and what its pods ask for.
+	"""
+	capacity: KubernetesNodeCapacity!
+	"""
+	The host as node-exporter measures it; null without a series.
+	"""
+	usage: KubernetesNodeUsage @cost(weight: 5)
+	pods: [KubernetesPod!]! @listSize(assumedSize: 40)
+	"""
+	The Proxmox guest the node runs in, matched by name.
+	"""
+	proxmoxGuest: ProxmoxGuest @requiresScopes(scopes: [["proxmox:cluster:read"]]) @cost(weight: 5)
+}
+
+type KubernetesNodeCondition {
+	type: String!
+	status: String!
+	reason: String
+	message: String
+	"""
+	Whether the condition is in its healthy state: Ready true, every pressure false.
+	"""
+	healthy: Boolean!
+	changedAt: DateTime
+}
+
+type KubernetesTaint {
+	key: String!
+	value: String
+	effect: String!
+}
+
+"""
+Cores, bytes and pod counts.
+"""
+type KubernetesNodeCapacity {
+	cpu: Float
+	cpuAllocatable: Float
+	cpuRequested: Float!
+	memory: Float
+	memoryAllocatable: Float
+	memoryRequested: Float!
+	pods: Int
+	podsRunning: Int!
+}
+
+type KubernetesNodeUsage {
+	"""
+	Share of the host's CPU busy over the last 5 minutes, 0 to 1.
+	"""
+	cpu: Float
+	memory: Float
+	memoryTotal: Float
+	"""
+	Bytes used on the root filesystem.
+	"""
+	disk: Float
+	diskTotal: Float
+}
+
+type KubernetesVolumeClaim @requiresScopes(scopes: [["kubernetes:volume:read"]]) {
+	namespace: String!
+	name: String!
+	phase: String
+	storageClass: String
+	accessModes: [String!]!
+	"""
+	Bytes the claim asked for.
+	"""
+	requested: Float
+	"""
+	Bytes the bound volume has.
+	"""
+	capacity: Float
+	"""
+	Bytes in use, as kubelet last measured them; null when no pod mounts it.
+	"""
+	used: Float @cost(weight: 5)
+	volumeName: String
+	"""
+	Pods mounting the claim.
+	"""
+	pods: [KubernetesPod!]! @listSize(assumedSize: 2)
+	"""
+	The Flux app whose pods mount the claim.
+	"""
+	fluxApp: FluxApp @requiresScopes(scopes: [["flux:app:read"]]) @cost(weight: 5)
+	longhornVolume: LonghornVolume
+		@requiresScopes(scopes: [["longhorn:volume:read"]])
+		@cost(weight: 5)
+}
+
+type LonghornVolume @requiresScopes(scopes: [["longhorn:volume:read"]]) {
+	name: String!
+	"""
+	e.g. attached, detached.
+	"""
+	state: String
+	"""
+	healthy, degraded, faulted or unknown.
+	"""
+	robustness: String
+	size: Float
+	"""
+	Bytes the replicas take on disk.
+	"""
+	actualSize: Float
+	"""
+	Replicas wanted.
+	"""
+	replicaCount: Int
+	replicas: [LonghornReplica!]! @cost(weight: 5) @listSize(assumedSize: 2)
+	"""
+	The node it's attached to.
+	"""
+	node: String
+	dataLocality: String
+	lastBackupAt: DateTime
+	claim: KubernetesVolumeClaim @requiresScopes(scopes: [["kubernetes:volume:read"]])
+}
+
+type LonghornReplica {
+	name: String!
+	node: String
+	"""
+	e.g. running, stopped.
+	"""
+	state: String
+	failedAt: DateTime
+}
+
+type CnpgCluster @requiresScopes(scopes: [["cnpg:cluster:read"]]) {
+	namespace: String!
+	name: String!
+	"""
+	e.g. Cluster in healthy state.
+	"""
+	phase: String
+	ready: Boolean!
+	instancesWanted: Int!
+	instancesReady: Int!
+	primary: String
+	image: String
+	"""
+	The Flux app whose kustomization applied the cluster.
+	"""
+	fluxApp: FluxApp @requiresScopes(scopes: [["flux:app:read"]]) @cost(weight: 5)
+	"""
+	Whether WAL archiving is succeeding.
+	"""
+	archiving: Boolean
+	conditions: [CnpgCondition!]! @listSize(assumedSize: 5)
+	instances: [CnpgInstance!]! @cost(weight: 5) @listSize(assumedSize: 2)
+	poolers: [CnpgPooler!]! @cost(weight: 5) @listSize(assumedSize: 2)
+	"""
+	The newest backup, whatever its outcome.
+	"""
+	lastBackup: CnpgBackup @cost(weight: 5)
+	lastSuccessfulBackupAt: DateTime @cost(weight: 5)
+	claims: [KubernetesVolumeClaim!]
+		@requiresScopes(scopes: [["kubernetes:volume:read"]])
+		@listSize(assumedSize: 2)
+}
+
+type CnpgCondition {
+	type: String!
+	status: String!
+	reason: String
+	message: String
+}
+
+type CnpgInstance {
+	pod: String!
+	node: String
+	primary: Boolean!
+	healthy: Boolean!
+	"""
+	Seconds a standby trails the primary.
+	"""
+	replicationLag: Float @cost(weight: 5)
+}
+
+type CnpgPooler {
+	name: String!
+	"""
+	rw or ro.
+	"""
+	type: String
+	instancesWanted: Int!
+	instancesReady: Int!
+}
+
+type CnpgBackup {
+	name: String!
+	"""
+	e.g. completed, failed, running.
+	"""
+	phase: String
+	method: String
+	startedAt: DateTime
+	stoppedAt: DateTime
+	error: String
+}
+
+type ProxmoxCluster @requiresScopes(scopes: [["proxmox:cluster:read"]]) {
+	name: String
+	quorate: Boolean!
+	"""
+	The web ui.
+	"""
+	url: String!
+	nodes: [ProxmoxNode!]! @listSize(assumedSize: 4)
+	"""
+	VMs and containers, templates included.
+	"""
+	guests: [ProxmoxGuest!]! @listSize(assumedSize: 20)
+	storages: [ProxmoxStorage!]! @listSize(assumedSize: 10)
+	"""
+	Recent tasks, newest first.
+	"""
+	tasks(failedOnly: Boolean! = false, limit: Int! = 20): [ProxmoxTask!]!
+		@cost(weight: 5)
+		@listSize(slicingArguments: ["limit"], requireOneSlicingArgument: false)
+}
+
+type ProxmoxNode {
+	name: String!
+	online: Boolean!
+	ip: String
+	"""
+	Share of the node's CPU busy, 0 to 1.
+	"""
+	cpu: Float
+	cpus: Int
+	memory: Float
+	memoryTotal: Float
+	disk: Float
+	diskTotal: Float
+	uptimeSeconds: Int
+	pveVersion: String @cost(weight: 5)
+	kernelVersion: String @cost(weight: 5)
+	cpuModel: String @cost(weight: 5)
+	"""
+	1, 5 and 15 minute load averages.
+	"""
+	load: [Float!] @cost(weight: 5)
+	url: String!
+}
+
+type ProxmoxGuest {
+	"""
+	e.g. qemu/100.
+	"""
+	id: ID!
+	vmid: Int!
+	name: String
+	"""
+	qemu or lxc.
+	"""
+	type: String!
+	node: String
+	"""
+	running or stopped.
+	"""
+	status: String
+	template: Boolean!
+	cpu: Float
+	cpus: Int
+	memory: Float
+	memoryTotal: Float
+	disk: Float
+	diskTotal: Float
+	uptimeSeconds: Int
+	tags: [String!]!
+	haState: String
+	lock: String
+	"""
+	The newest backup on any Proxmox Backup Server storage.
+	"""
+	lastBackupAt: DateTime @cost(weight: 10)
+	url: String!
+	"""
+	The cluster node running in this guest, matched by name.
+	"""
+	kubernetesNode: KubernetesNode @requiresScopes(scopes: [["kubernetes:node:read"]])
+}
+
+type ProxmoxStorage {
+	"""
+	e.g. storage/pve/local-zfs.
+	"""
+	id: ID!
+	name: String!
+	node: String
+	"""
+	e.g. zfspool, pbs, nfs.
+	"""
+	type: String
+	status: String
+	shared: Boolean!
+	used: Float
+	total: Float
+	content: [String!]!
+}
+
+type ProxmoxTask {
+	id: ID!
+	node: String!
+	"""
+	e.g. vzdump, qmstart.
+	"""
+	type: String!
+	"""
+	What it acted on, often a vmid.
+	"""
+	target: String
+	user: String
+	startedAt: DateTime!
+	endedAt: DateTime
+	"""
+	OK, an error, or null while it runs.
+	"""
+	status: String
+	ok: Boolean
 }

@@ -2,7 +2,7 @@ export const APP_ANNOTATION = 'event.toolkit.fluxcd.io/app';
 export const COMMIT_ANNOTATION = 'event.toolkit.fluxcd.io/commit';
 export const APP_PATH_ANNOTATION = 'app.ortzi.cloud/path';
 
-interface Condition {
+export interface Condition {
   type: string;
   status: string;
   message?: string;
@@ -88,6 +88,7 @@ export interface Pod {
   spec?: {
     nodeName?: string;
     containers?: { name: string; image: string; resources?: ContainerResources }[];
+    volumes?: { persistentVolumeClaim?: { claimName: string } }[];
   };
   status?: {
     phase?: string;

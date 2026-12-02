@@ -122,6 +122,22 @@
       ]
     },
     {
+      "name": "cnpg:cluster:read",
+      "description": "read postgres clusters, their instances, poolers and backups",
+      "subgraph": "bridge",
+      "groups": [
+        "platform_admins"
+      ],
+      "clients": [
+        "console",
+        "graph"
+      ],
+      "fields": [
+        "CnpgCluster",
+        "Query.cnpgClusters"
+      ]
+    },
+    {
       "name": "feature-flags:config:apply",
       "description": "reconcile flags and segments from a config file",
       "subgraph": "feature-flags",
@@ -205,7 +221,10 @@
         "graph"
       ],
       "fields": [
+        "CnpgCluster.fluxApp",
         "FluxApp",
+        "KubernetesPod.fluxApp",
+        "KubernetesVolumeClaim.fluxApp",
         "Query.fluxApp",
         "Query.fluxApps",
         "RegistryImage.fluxApps",
@@ -311,6 +330,7 @@
         "home_gateway_readers"
       ],
       "clients": [
+        "console",
         "graph",
         "home-gateway"
       ],
@@ -389,6 +409,43 @@
       ]
     },
     {
+      "name": "kubernetes:node:read",
+      "description": "read cluster nodes, their conditions, capacity, usage and pods",
+      "subgraph": "bridge",
+      "groups": [
+        "platform_admins"
+      ],
+      "clients": [
+        "console",
+        "graph"
+      ],
+      "fields": [
+        "KubernetesNode",
+        "ProxmoxGuest.kubernetesNode",
+        "Query.kubernetesNode",
+        "Query.kubernetesNodes",
+        "Subscription.kubernetesNodeUpdates"
+      ]
+    },
+    {
+      "name": "kubernetes:volume:read",
+      "description": "read persistent volume claims and how full they are",
+      "subgraph": "bridge",
+      "groups": [
+        "platform_admins"
+      ],
+      "clients": [
+        "console",
+        "graph"
+      ],
+      "fields": [
+        "CnpgCluster.claims",
+        "KubernetesVolumeClaim",
+        "LonghornVolume.claim",
+        "Query.kubernetesVolumeClaims"
+      ]
+    },
+    {
       "name": "kubernetes:workload:read",
       "description": "read workloads and their pods' health",
       "subgraph": "bridge",
@@ -419,6 +476,23 @@
       ],
       "fields": [
         "Mutation.kubernetesRestart"
+      ]
+    },
+    {
+      "name": "longhorn:volume:read",
+      "description": "read longhorn volumes, their health and replicas",
+      "subgraph": "bridge",
+      "groups": [
+        "platform_admins"
+      ],
+      "clients": [
+        "console",
+        "graph"
+      ],
+      "fields": [
+        "KubernetesVolumeClaim.longhornVolume",
+        "LonghornVolume",
+        "Query.longhornVolumes"
       ]
     },
     {
@@ -468,6 +542,23 @@
       "fields": [
         "Query.maccasPoints",
         "Query.maccasPointsByAccountId"
+      ]
+    },
+    {
+      "name": "proxmox:cluster:read",
+      "description": "read proxmox nodes, guests, storage, tasks and backups",
+      "subgraph": "bridge",
+      "groups": [
+        "platform_admins"
+      ],
+      "clients": [
+        "console",
+        "graph"
+      ],
+      "fields": [
+        "KubernetesNode.proxmoxGuest",
+        "ProxmoxCluster",
+        "Query.proxmoxCluster"
       ]
     },
     {

@@ -283,6 +283,7 @@ export class Kubernetes {
 }
 
 const FLUX = 'flux-system';
+const LONGHORN = 'longhorn-system';
 
 export const paths = {
   kustomizations: `/apis/kustomize.toolkit.fluxcd.io/v1/namespaces/${FLUX}/kustomizations`,
@@ -298,6 +299,15 @@ export const paths = {
     { kind: 'Job', path: '/apis/batch/v1/jobs', resource: 'jobs' },
   ],
   pods: '/api/v1/pods',
+  nodes: '/api/v1/nodes',
+  node: (name: string) => `/api/v1/nodes/${name}`,
+  volumeClaims: '/api/v1/persistentvolumeclaims',
+  volumes: '/api/v1/persistentvolumes',
+  longhornVolumes: `/apis/longhorn.io/v1beta2/namespaces/${LONGHORN}/volumes`,
+  longhornReplicas: `/apis/longhorn.io/v1beta2/namespaces/${LONGHORN}/replicas`,
+  cnpgClusters: '/apis/postgresql.cnpg.io/v1/clusters',
+  cnpgPoolers: '/apis/postgresql.cnpg.io/v1/poolers',
+  cnpgBackups: '/apis/postgresql.cnpg.io/v1/backups',
   replicaSets: (namespace: string) => `/apis/apps/v1/namespaces/${namespace}/replicasets`,
   events: (namespace: string) => `/api/v1/namespaces/${namespace}/events`,
   log: (namespace: string, pod: string) => `/api/v1/namespaces/${namespace}/pods/${pod}/log`,
@@ -325,4 +335,6 @@ export const watched = [
   paths.imageRepositories,
   ...paths.workloads.map((workload) => workload.path),
   paths.pods,
+  paths.nodes,
+  paths.volumeClaims,
 ];

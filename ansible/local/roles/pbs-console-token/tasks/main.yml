@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: MIT-0
+---
+- name: Read-only api token for bridge
+  become: true
+  become_user: root
+  block:
+    - name: List the configured users
+      ansible.builtin.command: proxmox-backup-manager user list --output-format json
+      changed_when: false
+      register: pbs_console_users
+
+    - name: Create the console user
+      ansible.builtin.command:
+        argv:
+          - proxmox-backup-manager
+          - user
+          - create
+          - "{{ pbs_console_user }}"
+          - --comment
+          - Read-only access for the ortzi console
+      when: pbs_console_user not in (pbs_console_users.stdout | from_json | map(attribute='userid') | list)
+
+    - name: List the console user tokens
+      ansible.builtin.command:
+        argv:
+          - proxmox-backup-manager
+          - user
+          - list-tokens
+          - "{{ pbs_console_user }}"
+          - --output-format
+          - json
+      changed_when: false
+      register: pbs_console_tokens
+
+    - name: Generate the token
+      ansible.builtin.command:
+        argv:
+          - proxmox-backup-manager
+          - user
+          - generate-token
+          - "{{ pbs_console_user }}"
+          - "{{ pbs_console_token_name }}"
+      no_log: true
+      register: pbs_console_token
+      when: pbs_console_user ~ '!' ~ pbs_console_token_name not in (pbs_console_tokens.stdout | from_json | map(attribute='tokenid') | list)
+
+    # a token holds only what both it and its user are granted
+    - name: Grant the user and the token read-only datastore access
+      ansible.builtin.command:
+        argv:
+          - proxmox-backup-manager
+          - acl
+          - update
+          - "/datastore/{{ item.0 }}"
+          - "{{ pbs_console_role }}"
+          - --auth-id
+          - "{{ item.1 }}"
+      loop: "{{ pbs_console_datastores | product([pbs_console_user, pbs_console_user ~ '!' ~ pbs_console_token_name]) | list }}"
+      loop_control:
+        label: "{{ item.1 }} -> /datastore/{{ item.0 }}"
+      changed_when: false
+
+    # the secret is only readable now, so it goes to the terminal once and never onto a disk
+    - name: Show the token secret to seed into OpenBao
+      ansible.builtin.debug:
+        msg:
+          - "seed it with: ortzi secrets set {{ pbs_console_secret_path }} PBS_TOKEN_SECRET"
+          - "then paste: {{ (pbs_console_token.stdout | regex_replace('^Result:\\s*', '') | from_json).value }}"
+      when: pbs_console_token is changed
+
+    - name: Read the certificate fingerprint
+      ansible.builtin.command: proxmox-backup-manager cert info
+      changed_when: false
+      register: pbs_console_cert
+
+    - name: Show the fingerprint to check the pinned certificate against
+      ansible.builtin.debug:
+        msg: "{{ pbs_console_cert.stdout | regex_search('Fingerprint \\(sha256\\):\\s*([0-9a-f:]+)', '\\1') | first }}"
