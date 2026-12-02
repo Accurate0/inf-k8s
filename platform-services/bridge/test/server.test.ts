@@ -47,6 +47,10 @@ sidecar:
   digest: sha256:abc # {"$imagepolicy": "flux-system:firefly-sidecar:digest"}
 plain:
   tag: latest
+whole:
+  image: ghcr.io/techarohq/anubis:v1.28.2@sha256:5fcb # {"$imagepolicy": "flux-system:forgejo-anubis"}
+  fullOverride: code.forgejo.org/forgejo/forgejo:17.0.2-rootless # {"$imagepolicy": "flux-system:forgejo-forgejo"}
+  ported: registry.local:5000/app # {"$imagepolicy": "flux-system:no-tag"}
 `;
 
   assert.deepEqual(
@@ -54,6 +58,8 @@ plain:
     [
       ['firefly-core', 'version-6.7.14'],
       ['firefly-sidecar', '1.2.3'],
+      ['forgejo-anubis', 'v1.28.2'],
+      ['forgejo-forgejo', '17.0.2-rootless'],
     ],
   );
 });

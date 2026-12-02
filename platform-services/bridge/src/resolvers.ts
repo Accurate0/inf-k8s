@@ -519,7 +519,7 @@ export function resolvers(sources: Sources): Resolvers {
     (await forgejo.repository(repository))?.default_branch ?? 'main';
 
   // tracked third-party images pin their tag with a setter in the helm values app.yaml names
-  const valuesTags = async (target: App): Promise<Map<string, string>> => {
+  const valuesTags = async (target: App, ref?: string): Promise<Map<string, string>> => {
     const source = await appSource(target);
     if (!source) {
       return new Map();
@@ -530,7 +530,7 @@ export function resolvers(sources: Sources): Resolvers {
       .flatMap((s) => (Array.isArray(s.values) ? s.values : s.values ? [s.values] : []));
     const texts = await Promise.all(
       files.map((file) =>
-        forgejo.file(source.repository, `${dir}${file}`, source.commit ?? 'main'),
+        forgejo.file(source.repository, `${dir}${file}`, ref ?? source.commit ?? 'main'),
       ),
     );
     return new Map(texts.flatMap((text) => (text ? [...setterTags(text)] : [])));
@@ -539,7 +539,10 @@ export function resolvers(sources: Sources): Resolvers {
   // read from main rather than the applied configmap, so a commit flux hasn't applied yet still counts
   const committedOf = async ({ app, image }: ImageModel) => {
     if (!app.imageValuesPath) {
-      return undefined;
+      const policy = image.policy?.metadata.name;
+      return policy
+        ? (await valuesTags(app, await defaultBranch(sources.buildRepository))).get(policy)
+        : undefined;
     }
     const text = await forgejo
       .file(

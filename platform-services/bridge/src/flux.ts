@@ -320,16 +320,32 @@ const canonical = (repository: string) =>
 export const sameRepository = (a: string, b: string) => canonical(a) === canonical(b);
 
 // `tag: version-6.7.14 # {"$imagepolicy": "flux-system:firefly-core:tag"}`, as image automation's setters mark them
+// setters pin either a tag (`ns:policy:tag`) or a whole image reference (`ns:policy`, image:tag@digest)
 export function setterTags(text: string): Map<string, string> {
   const tags = new Map<string, string>();
-  const setter = /:\s*"?([^\s"#]+)"?\s*#\s*\{\s*"\$imagepolicy"\s*:\s*"[^":]+:([^":]+):tag"\s*\}/;
+  const setter =
+    /:\s*"?([^\s"#]+)"?\s*#\s*\{\s*"\$imagepolicy"\s*:\s*"[^":]+:([^":]+)(:tag)?"\s*\}/;
   for (const line of text.split('\n')) {
     const match = setter.exec(line);
-    if (match) {
-      tags.set(match[2]!, match[1]!);
+    if (!match) {
+      continue;
+    }
+
+    const [, value, policy, tagOnly] = match;
+    const tag = tagOnly ? value : referenceTag(value!);
+    if (tag) {
+      tags.set(policy!, tag);
     }
   }
   return tags;
+}
+
+// the tag of `registry:port/repo:tag@sha256:…`; a colon before the last slash is a port
+export function referenceTag(reference: string): string | undefined {
+  const name = reference.split('@')[0]!;
+  const last = name.slice(name.lastIndexOf('/') + 1);
+  const colon = last.indexOf(':');
+  return colon >= 0 ? last.slice(colon + 1) : undefined;
 }
 
 // v1.0.<n>-<sha7>, as `ortzi app version` tags releases
