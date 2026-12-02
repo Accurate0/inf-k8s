@@ -131,7 +131,7 @@ function NodeLine({ node }: { node: NodeRow }) {
           label={`${bytes(usage?.disk)} / ${bytes(usage?.diskTotal)}`}
         />
       </Td>
-      <Td className="tabular-nums">
+      <Td className="whitespace-nowrap tabular-nums">
         {capacity.podsRunning}
         <span className="text-muted"> / {capacity.pods ?? '—'}</span>
       </Td>

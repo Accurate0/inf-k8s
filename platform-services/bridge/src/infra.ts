@@ -108,9 +108,12 @@ interface NodeModel {
 }
 
 const NODE_ROLE = 'node-role.kubernetes.io/';
-// pressure conditions are healthy when false
+// kubelet's pressure conditions are healthy when false; others, like k3s's EtcdIsVoter, only inform
+const PRESSURE = new Set(['MemoryPressure', 'DiskPressure', 'PIDPressure', 'NetworkUnavailable']);
 const healthyCondition = (condition: Condition) =>
-  condition.type === 'Ready' ? condition.status === 'True' : condition.status === 'False';
+  condition.type === 'Ready'
+    ? condition.status === 'True'
+    : !PRESSURE.has(condition.type) || condition.status === 'False';
 
 const claimKey = (namespace: string | undefined, name: string) =>
   `${namespace ?? 'default'}/${name}`;

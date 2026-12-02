@@ -216,6 +216,7 @@ const lists = () => ({
         conditions: [
           { type: 'MemoryPressure', status: 'False' },
           { type: 'DiskPressure', status: 'True', reason: 'KubeletHasDiskPressure' },
+          { type: 'EtcdIsVoter', status: 'True', reason: 'MemberNotLearner' },
           { type: 'Ready', status: 'True' },
         ],
         capacity: { cpu: '8', memory: '16Gi', pods: '110' },

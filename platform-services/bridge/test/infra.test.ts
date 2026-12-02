@@ -34,6 +34,7 @@ test('nodes show conditions, capacity against requests, usage, pods and their pr
       [
         ['MemoryPressure', true],
         ['DiskPressure', false],
+        ['EtcdIsVoter', true],
         ['Ready', true],
       ],
     );
