@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<3bca0105ac433baea7572e6b65704915>>
+ * @generated SignedSource<<f909300a9f7eec731a4c25902d7e661d>>
  * @lightSyntaxTransform
  */
 
@@ -118,80 +118,87 @@ v13 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "status",
+  "name": "number",
   "storageKey": null
 },
 v14 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "startedAt",
+  "name": "status",
   "storageKey": null
 },
 v15 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "restarts",
+  "name": "startedAt",
   "storageKey": null
 },
 v16 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "waitingReason",
+  "name": "restarts",
   "storageKey": null
 },
 v17 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "cpu",
+  "name": "waitingReason",
   "storageKey": null
 },
 v18 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "cpuRequest",
+  "name": "cpu",
   "storageKey": null
 },
 v19 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "cpuLimit",
+  "name": "cpuRequest",
   "storageKey": null
 },
 v20 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "memory",
+  "name": "cpuLimit",
   "storageKey": null
 },
 v21 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "memoryRequest",
+  "name": "memory",
   "storageKey": null
 },
 v22 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "memoryLimit",
+  "name": "memoryRequest",
   "storageKey": null
 },
 v23 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "reason",
+  "name": "memoryLimit",
   "storageKey": null
 },
 v24 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "reason",
+  "storageKey": null
+},
+v25 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
@@ -359,21 +366,94 @@ return {
               {
                 "alias": null,
                 "args": null,
-                "concreteType": "ForgejoRun",
+                "concreteType": "RegistryImage",
                 "kind": "LinkedField",
-                "name": "latestBuild",
-                "plural": false,
+                "name": "runningImages",
+                "plural": true,
                 "selections": [
                   (v2/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
                     "kind": "ScalarField",
-                    "name": "number",
+                    "name": "digest",
                     "storageKey": null
                   },
-                  (v10/*:: as any*/),
+                  {
+                    "alias": null,
+                    "args": null,
+                    "kind": "ScalarField",
+                    "name": "signedBy",
+                    "storageKey": null
+                  },
+                  {
+                    "alias": null,
+                    "args": null,
+                    "kind": "ScalarField",
+                    "name": "signedAt",
+                    "storageKey": null
+                  },
+                  {
+                    "alias": null,
+                    "args": null,
+                    "kind": "ScalarField",
+                    "name": "attested",
+                    "storageKey": null
+                  },
+                  {
+                    "alias": null,
+                    "args": null,
+                    "concreteType": "RegistrySource",
+                    "kind": "LinkedField",
+                    "name": "source",
+                    "plural": false,
+                    "selections": [
+                      (v10/*:: as any*/),
+                      {
+                        "alias": null,
+                        "args": null,
+                        "concreteType": "ForgejoCommit",
+                        "kind": "LinkedField",
+                        "name": "commit",
+                        "plural": false,
+                        "selections": [
+                          (v12/*:: as any*/),
+                          (v2/*:: as any*/)
+                        ],
+                        "storageKey": null
+                      },
+                      {
+                        "alias": null,
+                        "args": null,
+                        "concreteType": "ForgejoRun",
+                        "kind": "LinkedField",
+                        "name": "run",
+                        "plural": false,
+                        "selections": [
+                          (v13/*:: as any*/),
+                          (v12/*:: as any*/),
+                          (v2/*:: as any*/)
+                        ],
+                        "storageKey": null
+                      }
+                    ],
+                    "storageKey": null
+                  }
+                ],
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "concreteType": "ForgejoRun",
+                "kind": "LinkedField",
+                "name": "latestBuild",
+                "plural": false,
+                "selections": [
+                  (v2/*:: as any*/),
                   (v13/*:: as any*/),
+                  (v10/*:: as any*/),
+                  (v14/*:: as any*/),
                   (v11/*:: as any*/),
                   {
                     "alias": null,
@@ -382,7 +462,7 @@ return {
                     "name": "workflow",
                     "storageKey": null
                   },
-                  (v14/*:: as any*/),
+                  (v15/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -401,7 +481,7 @@ return {
                     "selections": [
                       (v2/*:: as any*/),
                       (v3/*:: as any*/),
-                      (v13/*:: as any*/),
+                      (v14/*:: as any*/),
                       (v12/*:: as any*/)
                     ],
                     "storageKey": null
@@ -450,8 +530,8 @@ return {
                 "name": "images",
                 "storageKey": null
               },
-              (v15/*:: as any*/),
               (v16/*:: as any*/),
+              (v17/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -460,10 +540,10 @@ return {
                 "name": "resources",
                 "plural": false,
                 "selections": [
-                  (v17/*:: as any*/),
                   (v18/*:: as any*/),
                   (v19/*:: as any*/),
                   (v20/*:: as any*/),
+                  (v21/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -471,8 +551,8 @@ return {
                     "name": "memoryPeak",
                     "storageKey": null
                   },
-                  (v21/*:: as any*/),
-                  (v22/*:: as any*/)
+                  (v22/*:: as any*/),
+                  (v23/*:: as any*/)
                 ],
                 "storageKey": null
               },
@@ -500,8 +580,8 @@ return {
                     "storageKey": null
                   },
                   (v4/*:: as any*/),
+                  (v16/*:: as any*/),
                   (v15/*:: as any*/),
-                  (v14/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -526,8 +606,8 @@ return {
                         "storageKey": null
                       },
                       (v4/*:: as any*/),
-                      (v15/*:: as any*/),
                       (v16/*:: as any*/),
+                      (v17/*:: as any*/),
                       {
                         "alias": null,
                         "args": null,
@@ -536,7 +616,7 @@ return {
                         "name": "lastTermination",
                         "plural": false,
                         "selections": [
-                          (v23/*:: as any*/),
+                          (v24/*:: as any*/),
                           {
                             "alias": null,
                             "args": null,
@@ -562,12 +642,12 @@ return {
                         "name": "resources",
                         "plural": false,
                         "selections": [
-                          (v17/*:: as any*/),
                           (v18/*:: as any*/),
                           (v19/*:: as any*/),
                           (v20/*:: as any*/),
                           (v21/*:: as any*/),
-                          (v22/*:: as any*/)
+                          (v22/*:: as any*/),
+                          (v23/*:: as any*/)
                         ],
                         "storageKey": null
                       }
@@ -591,8 +671,8 @@ return {
                 "name": "events",
                 "plural": true,
                 "selections": [
+                  (v25/*:: as any*/),
                   (v24/*:: as any*/),
-                  (v23/*:: as any*/),
                   (v6/*:: as any*/),
                   {
                     "alias": null,
@@ -662,7 +742,7 @@ return {
                 "plural": true,
                 "selections": [
                   (v3/*:: as any*/),
-                  (v24/*:: as any*/),
+                  (v25/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -708,12 +788,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "ce817fd52e892d34f625c6dfb1b17b5d",
+    "cacheID": "3453417e2ba4557397a799591db96a11",
     "id": null,
     "metadata": {},
     "name": "AppPageQuery",
     "operationKind": "query",
-    "text": "query AppPageQuery(\n  $name: String!\n) {\n  fluxApp(name: $name) {\n    ...AppPage_app\n    id\n  }\n}\n\nfragment AppPage_app on FluxApp {\n  id\n  name\n  ready\n  reconciling\n  message\n  suspended\n  revision\n  lastDeployedAt\n  helmReleases {\n    name\n    ready\n    reconciling\n    message\n    chartVersion\n    lastDeployedAt\n  }\n  images {\n    repository\n    desiredTag\n    selectedTag\n    lastScanAt\n    runningTags\n    stage\n    blocker\n    commit {\n      sha\n      title\n      author\n      committedAt\n      url\n      id\n    }\n    latestBuild {\n      id\n      number\n      sha\n      status\n      title\n      workflow\n      startedAt\n      stoppedAt\n      url\n      jobs {\n        id\n        name\n        status\n        url\n      }\n    }\n  }\n  workloads {\n    kind\n    name\n    namespace\n    ready\n    desired\n    images\n    restarts\n    waitingReason\n    resources {\n      cpu\n      cpuRequest\n      cpuLimit\n      memory\n      memoryPeak\n      memoryRequest\n      memoryLimit\n    }\n    pods {\n      name\n      phase\n      node\n      ready\n      restarts\n      startedAt\n      containers {\n        name\n        image\n        imageDigest\n        ready\n        restarts\n        waitingReason\n        lastTermination {\n          reason\n          exitCode\n          finishedAt\n        }\n        resources {\n          cpu\n          cpuRequest\n          cpuLimit\n          memory\n          memoryRequest\n          memoryLimit\n        }\n      }\n    }\n    events(limit: 20) {\n      type\n      reason\n      message\n      count\n      object\n      lastSeenAt\n    }\n  }\n  source {\n    path\n    revision\n    url\n    yaml\n    changedOnMain\n    repository\n    resources {\n      name\n      type\n      spec\n    }\n    routes {\n      name\n      gateway\n      hosts\n    }\n  }\n}\n"
+    "text": "query AppPageQuery(\n  $name: String!\n) {\n  fluxApp(name: $name) {\n    ...AppPage_app\n    id\n  }\n}\n\nfragment AppPage_app on FluxApp {\n  id\n  name\n  ready\n  reconciling\n  message\n  suspended\n  revision\n  lastDeployedAt\n  helmReleases {\n    name\n    ready\n    reconciling\n    message\n    chartVersion\n    lastDeployedAt\n  }\n  images {\n    repository\n    desiredTag\n    selectedTag\n    lastScanAt\n    runningTags\n    stage\n    blocker\n    commit {\n      sha\n      title\n      author\n      committedAt\n      url\n      id\n    }\n    runningImages {\n      id\n      digest\n      signedBy\n      signedAt\n      attested\n      source {\n        sha\n        commit {\n          url\n          id\n        }\n        run {\n          number\n          url\n          id\n        }\n      }\n    }\n    latestBuild {\n      id\n      number\n      sha\n      status\n      title\n      workflow\n      startedAt\n      stoppedAt\n      url\n      jobs {\n        id\n        name\n        status\n        url\n      }\n    }\n  }\n  workloads {\n    kind\n    name\n    namespace\n    ready\n    desired\n    images\n    restarts\n    waitingReason\n    resources {\n      cpu\n      cpuRequest\n      cpuLimit\n      memory\n      memoryPeak\n      memoryRequest\n      memoryLimit\n    }\n    pods {\n      name\n      phase\n      node\n      ready\n      restarts\n      startedAt\n      containers {\n        name\n        image\n        imageDigest\n        ready\n        restarts\n        waitingReason\n        lastTermination {\n          reason\n          exitCode\n          finishedAt\n        }\n        resources {\n          cpu\n          cpuRequest\n          cpuLimit\n          memory\n          memoryRequest\n          memoryLimit\n        }\n      }\n    }\n    events(limit: 20) {\n      type\n      reason\n      message\n      count\n      object\n      lastSeenAt\n    }\n  }\n  source {\n    path\n    revision\n    url\n    yaml\n    changedOnMain\n    repository\n    resources {\n      name\n      type\n      spec\n    }\n    routes {\n      name\n      gateway\n      hosts\n    }\n  }\n}\n"
   }
 };
 })();

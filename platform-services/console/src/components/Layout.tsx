@@ -1,5 +1,6 @@
 import {
   Boxes,
+  Database,
   ExternalLink,
   GitBranch,
   KeyRound,
@@ -7,6 +8,8 @@ import {
   LineChart,
   LogOut,
   Package,
+  Server,
+  ServerCog,
   Workflow,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -15,6 +18,18 @@ import { signOut } from '@/auth';
 import { cn } from '@/lib/cn';
 import { FLUX_UI, FORGEJO, GRAFANA, K8S_REPOSITORY, KANIDM, REGISTRY } from '@/lib/links';
 import { useMe } from '@/lib/me';
+
+const INFRA = [
+  { label: 'Nodes', to: '/infra/nodes', icon: Server, scope: 'kubernetes:node:read' },
+  { label: 'Storage', to: '/infra/storage', icon: Database, scope: 'kubernetes:volume:read' },
+  { label: 'Proxmox', to: '/infra/proxmox', icon: ServerCog, scope: 'proxmox:cluster:read' },
+];
+
+const linkClass = ({ isActive }: { isActive: boolean }) =>
+  cn(
+    'flex items-center gap-2 rounded-md px-2.5 py-1.5 text-muted hover:bg-subtle hover:text-fg',
+    isActive && 'bg-subtle font-medium text-fg',
+  );
 
 const EXTERNAL = [
   { label: 'Flux', href: FLUX_UI, icon: Workflow },
@@ -26,6 +41,7 @@ const EXTERNAL = [
 
 export function Layout({ children }: { children: ReactNode }) {
   const me = useMe();
+  const infra = INFRA.filter(({ scope }) => me.scopes.has(scope));
   return (
     <div className="flex min-h-screen">
       <aside className="sticky top-0 flex h-screen w-56 shrink-0 flex-col border-r border-line bg-panel">
@@ -34,19 +50,23 @@ export function Layout({ children }: { children: ReactNode }) {
           <span className="font-semibold tracking-tight">ortzi console</span>
         </div>
         <nav className="flex-1 space-y-0.5 p-2">
-          <NavLink
-            to="/"
-            end
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-2 rounded-md px-2.5 py-1.5 text-muted hover:bg-subtle hover:text-fg',
-                isActive && 'bg-subtle font-medium text-fg',
-              )
-            }
-          >
+          <NavLink to="/" end className={linkClass}>
             <LayoutGrid className="size-4" />
             Applications
           </NavLink>
+          {infra.length ? (
+            <>
+              <p className="px-2.5 pt-5 pb-1 text-xs font-medium tracking-wide text-muted uppercase">
+                Infrastructure
+              </p>
+              {infra.map(({ label, to, icon: Icon }) => (
+                <NavLink key={to} to={to} className={linkClass}>
+                  <Icon className="size-4" />
+                  {label}
+                </NavLink>
+              ))}
+            </>
+          ) : null}
           <p className="px-2.5 pt-5 pb-1 text-xs font-medium tracking-wide text-muted uppercase">
             Elsewhere
           </p>

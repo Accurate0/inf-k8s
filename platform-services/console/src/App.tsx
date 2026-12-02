@@ -9,6 +9,10 @@ import { Spinner } from './components/ui';
 import { MeContext } from './lib/me';
 import { AppPage } from './pages/AppPage';
 import { AppsPage } from './pages/AppsPage';
+import { NodePage } from './pages/infra/NodePage';
+import { NodesPage } from './pages/infra/NodesPage';
+import { ProxmoxPage } from './pages/infra/ProxmoxPage';
+import { StoragePage } from './pages/infra/StoragePage';
 import { SignedOutPage } from './pages/SignedOutPage';
 import { environment } from './relay';
 import type { AppMeQuery } from './__generated__/AppMeQuery.graphql';
@@ -50,6 +54,10 @@ export function App() {
                           <Routes>
                             <Route path="/" element={<AppsPage />} />
                             <Route path="/apps/:name/:tab?" element={<AppPage />} />
+                            <Route path="/infra/nodes" element={<NodesPage />} />
+                            <Route path="/infra/nodes/:name" element={<NodePage />} />
+                            <Route path="/infra/storage" element={<StoragePage />} />
+                            <Route path="/infra/proxmox" element={<ProxmoxPage />} />
                           </Routes>
                         </Suspense>
                       </ErrorBoundary>

@@ -1,7 +1,7 @@
 import { ChevronDown, Pause, Play, RefreshCw } from 'lucide-react';
 import { Suspense, useMemo, useState } from 'react';
 import { graphql, useFragment, useLazyLoadQuery, useSubscription } from 'react-relay';
-import { Link, NavLink, useParams } from 'react-router';
+import { Link, Navigate, NavLink, useParams } from 'react-router';
 import type { GraphQLSubscriptionConfig } from 'relay-runtime';
 import { Action } from '@/components/Action';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -25,6 +25,7 @@ import { LogsTab } from './app/LogsTab';
 import { SpecTab } from './app/SpecTab';
 import { TreeTab } from './app/TreeTab';
 import { WorkloadsTab } from './app/WorkloadsTab';
+import { AppStorage } from './infra/StoragePage';
 import type { AppPage_app$data, AppPage_app$key } from './__generated__/AppPage_app.graphql';
 import type { AppPageQuery } from './__generated__/AppPageQuery.graphql';
 import type { AppPageReconcileMutation } from './__generated__/AppPageReconcileMutation.graphql';
@@ -67,6 +68,23 @@ const appFragment = graphql`
         author
         committedAt
         url
+      }
+      runningImages {
+        id
+        digest
+        signedBy
+        signedAt
+        attested
+        source {
+          sha
+          commit {
+            url
+          }
+          run {
+            number
+            url
+          }
+        }
       }
       latestBuild {
         id
@@ -197,12 +215,14 @@ const TABS = [
   { id: 'deployment', label: 'Deployment' },
   { id: 'workloads', label: 'Workloads' },
   { id: 'logs', label: 'Logs' },
+  { id: 'storage', label: 'Storage' },
   { id: 'spec', label: 'app.yaml' },
   { id: 'history', label: 'History' },
 ] as const;
 
 export function AppPage() {
   const { name = '', tab = 'tree' } = useParams();
+  const known = TABS.some((t) => t.id === tab);
   const data = useLazyLoadQuery<AppPageQuery>(
     graphql`
       query AppPageQuery($name: String!) {
@@ -239,6 +259,9 @@ export function AppPage() {
         </Link>
       </Empty>
     );
+  }
+  if (!known) {
+    return <Navigate to={`/apps/${name}`} replace />;
   }
   return <AppView appRef={data.fluxApp} tab={tab} />;
 }
@@ -364,6 +387,7 @@ function AppView({ appRef, tab }: { appRef: AppPage_app$key; tab: string }) {
             {tab === 'deployment' && <DeploymentTab app={app} />}
             {tab === 'workloads' && <WorkloadsTab app={app} />}
             {tab === 'logs' && <LogsTab app={app} />}
+            {tab === 'storage' && <AppStorage name={app.name} />}
             {tab === 'spec' && <SpecTab app={app} />}
             {tab === 'history' && <HistoryTab app={app} />}
           </Suspense>
@@ -402,8 +426,8 @@ function Links({ app }: { app: AppData }) {
       ),
     ...(namespace
       ? [
-          { label: 'Logs in Grafana', href: grafanaLogs(namespace) },
-          { label: 'Metrics in Grafana', href: grafanaMetrics(namespace) },
+          { label: 'Logs', href: grafanaLogs(namespace) },
+          { label: 'Metrics', href: grafanaMetrics(namespace) },
         ]
       : []),
     ...app.images.flatMap((image) => {
