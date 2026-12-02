@@ -1,6 +1,6 @@
 import { Suspense, useMemo } from 'react';
 import { graphql, RelayEnvironmentProvider, useLazyLoadQuery } from 'react-relay';
-import { BrowserRouter, Route, Routes } from 'react-router';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router';
 import { currentUserName, SIGNED_OUT_PATH } from './auth';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
@@ -37,6 +37,29 @@ function Me({ children }: { children: React.ReactNode }) {
   return <MeContext value={value}>{children}</MeContext>;
 }
 
+// a page's error or loading state belongs to its section, so moving to another clears it; tabs within an app keep theirs
+function Pages() {
+  const { pathname } = useLocation();
+  const section = pathname.startsWith('/apps/')
+    ? pathname.split('/').slice(0, 3).join('/')
+    : pathname;
+  return (
+    <ErrorBoundary key={section}>
+      <Suspense fallback={<Spinner />}>
+        <Routes>
+          <Route path="/" element={<AppsPage />} />
+          <Route path="/apps/:name/:tab?" element={<AppPage />} />
+          <Route path="/infra/nodes" element={<NodesPage />} />
+          <Route path="/infra/nodes/:name" element={<NodePage />} />
+          <Route path="/infra/storage" element={<StoragePage />} />
+          <Route path="/infra/proxmox" element={<ProxmoxPage />} />
+          <Route path="/infra/unraid" element={<UnraidPage />} />
+        </Routes>
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
+
 export function App() {
   return (
     <BrowserRouter>
@@ -50,19 +73,7 @@ export function App() {
                 <Suspense fallback={<Spinner />}>
                   <Me>
                     <Layout>
-                      <ErrorBoundary>
-                        <Suspense fallback={<Spinner />}>
-                          <Routes>
-                            <Route path="/" element={<AppsPage />} />
-                            <Route path="/apps/:name/:tab?" element={<AppPage />} />
-                            <Route path="/infra/nodes" element={<NodesPage />} />
-                            <Route path="/infra/nodes/:name" element={<NodePage />} />
-                            <Route path="/infra/storage" element={<StoragePage />} />
-                            <Route path="/infra/proxmox" element={<ProxmoxPage />} />
-                            <Route path="/infra/unraid" element={<UnraidPage />} />
-                          </Routes>
-                        </Suspense>
-                      </ErrorBoundary>
+                      <Pages />
                     </Layout>
                   </Me>
                 </Suspense>
