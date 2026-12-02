@@ -38,7 +38,7 @@ resources:
   - {name: logs, type: platform, export: logs}
   - name: bridge
     type: subgraph
-    prefixes: [flux, forgejo, kubernetes, longhorn, cnpg, proxmox, dragonfly]
+    prefixes: [flux, forgejo, kubernetes, longhorn, cnpg, proxmox, dragonfly, garage]
     workload: bridge
     port: http
     path: /v1/graphql

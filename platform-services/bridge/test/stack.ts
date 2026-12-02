@@ -529,6 +529,20 @@ export function monitoring() {
         },
       });
     }
+    if (query.includes('garage_bucket_')) {
+      const value =
+        query.includes('bytes)') && !query.includes('quota')
+          ? '1562792816'
+          : query.includes('objects')
+            ? '13348'
+            : '';
+      return respond({
+        data: {
+          resultType: 'vector',
+          result: value ? [{ metric: { bucket: 'spotify-artwork' }, value: [1, value] }] : [],
+        },
+      });
+    }
     if (query.includes('dragonfly_')) {
       const pod = (name: string, role: string, extra: Record<string, string> = {}) => ({
         app: 'cache',

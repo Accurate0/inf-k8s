@@ -188,6 +188,19 @@ test('databases show their size, connections, cluster and the app that declared 
   }
 });
 
+test('garage buckets show their size from the sidecar metrics', async () => {
+  const s = await stack();
+  try {
+    const { body } = await s.post(ALL, '{ garageBuckets { name bytes objects quotaBytes } }');
+    assert.equal(body.errors, undefined);
+    assert.deepEqual(body.data.garageBuckets, [
+      { name: 'spotify-artwork', bytes: 1562792816, objects: 13348, quotaBytes: null },
+    ]);
+  } finally {
+    await s.close();
+  }
+});
+
 test('dragonfly caches show their master and each member', async () => {
   const s = await stack();
   try {

@@ -63,6 +63,13 @@ type Query {
 		@cost(weight: 5)
 		@listSize(assumedSize: 3)
 	"""
+	Each Garage bucket with its size, as the bucket-metrics sidecar reports it.
+	"""
+	garageBuckets: [GarageBucket!]
+		@requiresScopes(scopes: [["kubernetes:volume:read"]])
+		@cost(weight: 5)
+		@listSize(assumedSize: 10)
+	"""
 	Each Dragonfly cache, as its pods report to Prometheus; named as the platform cache export it serves.
 	"""
 	dragonflyInstances: [DragonflyInstance!]
@@ -764,6 +771,16 @@ type CnpgDatabase @requiresScopes(scopes: [["cnpg:cluster:read"]]) {
 	connections: Int @cost(weight: 5)
 	cluster: CnpgCluster
 	fluxApp: FluxApp @requiresScopes(scopes: [["flux:app:read"]]) @cost(weight: 5)
+}
+
+type GarageBucket @requiresScopes(scopes: [["kubernetes:volume:read"]]) {
+	"""
+	The global alias, as app.yaml bucket resources name it.
+	"""
+	name: String!
+	bytes: Float
+	objects: Float
+	quotaBytes: Float
 }
 
 type DragonflyInstance @requiresScopes(scopes: [["kubernetes:volume:read"]]) {

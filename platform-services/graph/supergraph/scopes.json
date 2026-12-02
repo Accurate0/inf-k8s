@@ -444,9 +444,11 @@
       "fields": [
         "CnpgCluster.claims",
         "DragonflyInstance",
+        "GarageBucket",
         "KubernetesVolumeClaim",
         "LonghornVolume.claim",
         "Query.dragonflyInstances",
+        "Query.garageBuckets",
         "Query.kubernetesVolumeClaims"
       ]
     },

@@ -207,6 +207,15 @@ export function infraResolvers(sources: InfraSources): Resolvers {
         (await kubernetes.list<CnpgDatabase>(paths.cnpgDatabases))
           .filter((database) => !app || database.metadata.name === app)
           .sort((a, b) => a.metadata.name.localeCompare(b.metadata.name)),
+      garageBuckets: async () =>
+        [...(await prometheus.garageBuckets())]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([name, sizes]) => ({
+            name,
+            bytes: sizes.bytes ?? null,
+            objects: sizes.objects ?? null,
+            quotaBytes: sizes.quotaBytes ?? null,
+          })),
       dragonflyInstances: async () =>
         [...(await prometheus.dragonfly())]
           .sort(([a], [b]) => a.localeCompare(b))

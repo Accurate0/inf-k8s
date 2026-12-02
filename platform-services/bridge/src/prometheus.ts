@@ -128,6 +128,30 @@ export class Prometheus {
     );
   }
 
+  // garage buckets by their global alias, from the bucket-metrics sidecar
+  garageBuckets(): Promise<Map<string, { bytes?: number; objects?: number; quotaBytes?: number }>> {
+    return this.#cached('garage-buckets', async () => {
+      const [bytes, objects, quota] = await Promise.all(
+        ['garage_bucket_bytes', 'garage_bucket_objects', 'garage_bucket_quota_bytes'].map((query) =>
+          this.#query(`max by (bucket) (${query})`),
+        ),
+      );
+
+      const buckets = new Map<string, { bytes?: number; objects?: number; quotaBytes?: number }>();
+      const set = (samples: Sample[], key: 'bytes' | 'objects' | 'quotaBytes') => {
+        for (const { metric, value } of samples) {
+          if (metric.bucket) {
+            buckets.set(metric.bucket, { ...buckets.get(metric.bucket), [key]: number(value) });
+          }
+        }
+      };
+      set(bytes!, 'bytes');
+      set(objects!, 'objects');
+      set(quota!, 'quotaBytes');
+      return buckets;
+    });
+  }
+
   // each dragonfly instance by its app label, with what every pod reports
   dragonfly(): Promise<Map<string, DragonflyMember[]>> {
     return this.#cached('dragonfly', async () => {
