@@ -28,7 +28,6 @@ import { runHealth, STAGE_LABEL, STAGES, stageHealth } from '@/lib/status';
 import type { AppData } from '../AppPage';
 import type { DeploymentTabCancelMutation } from './__generated__/DeploymentTabCancelMutation.graphql';
 import type { DeploymentTabJobLogQuery } from './__generated__/DeploymentTabJobLogQuery.graphql';
-import type { DeploymentTabRegistryQuery } from './__generated__/DeploymentTabRegistryQuery.graphql';
 import type { DeploymentTabUpdateImagesMutation } from './__generated__/DeploymentTabUpdateImagesMutation.graphql';
 import type { DeploymentTabRerunMutation } from './__generated__/DeploymentTabRerunMutation.graphql';
 
@@ -70,7 +69,12 @@ export function DeploymentTab({ app }: { app: AppData }) {
   return (
     <div className="space-y-4">
       {app.images.map((image) => (
-        <ImageCard key={image.repository} app={app.name} image={image} />
+        <ImageCard
+          key={image.repository}
+          app={app.name}
+          image={image}
+          rollout={rollout(app, image.repository)}
+        />
       ))}
     </div>
   );
@@ -85,7 +89,23 @@ const STEP: Record<string, string> = {
   LIVE: 'Live',
 };
 
-function Pipeline({ image }: { image: Image }) {
+// pods of the workloads running this image, as ready/desired
+function rollout(app: AppData, repository: string): string | undefined {
+  const workloads = (app.workloads ?? []).filter((workload) =>
+    workload.images.some(
+      (ref) => ref.startsWith(`${repository}:`) || ref.startsWith(`${repository}@`),
+    ),
+  );
+  if (!workloads.length) {
+    return undefined;
+  }
+
+  const ready = workloads.reduce((n, w) => n + w.ready, 0);
+  const desired = workloads.reduce((n, w) => n + w.desired, 0);
+  return `${ready}/${desired} ready`;
+}
+
+function Pipeline({ image, rollout }: { image: Image; rollout?: string }) {
   const stage = image.stage;
   const failedAt =
     stage === 'BUILD_FAILED' ? 0 : stage === 'DEGRADED' ? STAGES.indexOf('ROLLING_OUT') : -1;
@@ -97,6 +117,7 @@ function Pipeline({ image }: { image: Image }) {
     SCAN_PENDING: { value: ago(image.lastScanAt), title: absolute(image.lastScanAt) },
     SELECTED: { value: image.selectedTag, title: 'Selected by ImagePolicy', mono: true },
     COMMITTED: { value: image.desiredTag, title: 'In git (desired)', mono: true },
+    ROLLING_OUT: { value: rollout, title: 'Pods running this image' },
     LIVE: { value: image.runningTags?.join(', '), title: 'Running', mono: true },
   };
 
@@ -156,7 +177,7 @@ function Pipeline({ image }: { image: Image }) {
   );
 }
 
-function ImageCard({ app, image }: { app: string; image: Image }) {
+function ImageCard({ app, image, rollout }: { app: string; image: Image; rollout?: string }) {
   const [log, setLog] = useState<string | null>(null);
   const build = image.latestBuild;
   const registry = registryRepository(image.repository);
@@ -174,7 +195,7 @@ function ImageCard({ app, image }: { app: string; image: Image }) {
       }
     >
       <div className="space-y-4 p-4">
-        <Pipeline image={image} />
+        <Pipeline image={image} rollout={rollout} />
         {image.blocker ? (
           <div className="flex items-center gap-3 rounded-md bg-warn/10 px-3 py-2 text-xs text-warn">
             <p className="flex-1">{image.blocker}</p>
@@ -207,23 +228,7 @@ function ImageCard({ app, image }: { app: string; image: Image }) {
                 </p>
               </div>
             ) : null}
-            <ErrorBoundary
-              fallback={(error) => (
-                <p className="px-3 py-2 text-xs text-muted">
-                  Registry provenance unavailable: {error.message}
-                </p>
-              )}
-            >
-              <Suspense
-                fallback={
-                  <div className="px-3 py-2">
-                    <Spinner label="Loading registry provenance…" />
-                  </div>
-                }
-              >
-                <Provenance app={app} repository={image.repository} sha={image.commit?.sha} />
-              </Suspense>
-            </ErrorBoundary>
+            <Provenance image={image} />
           </div>
         </Section>
 
@@ -423,60 +428,32 @@ function Section({
   );
 }
 
-function Provenance({ app, repository, sha }: { app: string; repository: string; sha?: string }) {
-  const data = useLazyLoadQuery<DeploymentTabRegistryQuery>(
-    graphql`
-      query DeploymentTabRegistryQuery($name: String!) {
-        fluxApp(name: $name) {
-          images {
-            repository
-            runningImages {
-              id
-              digest
-              signedBy
-              signedAt
-              attested
-              source {
-                sha
-                commit {
-                  url
-                }
-                run {
-                  number
-                  url
-                }
-              }
-            }
-          }
-        }
-      }
-    `,
-    { name: app },
-  );
-  const running = data.fluxApp?.images.find((i) => i.repository === repository)?.runningImages;
+function Provenance({ image }: { image: Image }) {
+  const running = image.runningImages;
+  const sha = image.commit?.sha;
   if (!running?.length) {
     return null;
   }
 
-  return running.map((image) => (
-    <div key={image.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-xs">
-      <ShieldCheck className={cn('size-4', image.attested ? 'text-ok' : 'text-muted')} />
+  return running.map((ri) => (
+    <div key={ri.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-xs">
+      <ShieldCheck className={cn('size-4', ri.attested ? 'text-ok' : 'text-muted')} />
       {(() => {
-        const href = registryArtifact(repository, image.digest);
-        const tag = <Tag>{image.digest.slice(0, 19)}</Tag>;
+        const href = registryArtifact(image.repository, ri.digest);
+        const tag = <Tag>{ri.digest.slice(0, 19)}</Tag>;
         return href ? <External href={href}>{tag}</External> : tag;
       })()}
       <span className="text-muted">
-        signed by {image.signedBy} {ago(image.signedAt)}
+        signed by {ri.signedBy} {ago(ri.signedAt)}
       </span>
-      {image.attested ? <Tag className="text-ok">SLSA provenance</Tag> : null}
-      {image.source?.commit && image.source.sha !== sha ? (
-        <External href={image.source.commit.url} className="font-mono">
-          {shortSha(image.source.sha)}
+      {ri.attested ? <Tag className="text-ok">SLSA provenance</Tag> : null}
+      {ri.source?.commit && ri.source.sha !== sha ? (
+        <External href={ri.source.commit.url} className="font-mono">
+          {shortSha(ri.source.sha)}
         </External>
       ) : null}
-      {image.source?.run ? (
-        <External href={image.source.run.url}>run #{image.source.run.number}</External>
+      {ri.source?.run ? (
+        <External href={ri.source.run.url}>run #{ri.source.run.number}</External>
       ) : null}
     </div>
   ));

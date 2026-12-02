@@ -55,11 +55,26 @@ export const HEALTH_LABEL: Record<Health, string> = {
   unknown: 'Unknown',
 };
 
+// kubelet reports these while a container is still coming up, not because it failed
+const STARTING = new Set(['ContainerCreating', 'PodInitializing']);
+
+export const waitingHealth = (reason: string): Health =>
+  STARTING.has(reason) ? 'progressing' : 'degraded';
+
+export const WAITING_TEXT: Record<Health, string> = {
+  ready: 'text-ok',
+  progressing: 'text-warn',
+  degraded: 'text-bad',
+  suspended: 'text-muted',
+  unknown: 'text-muted',
+};
+
 export const workloadHealth = (w: {
   ready: number;
   desired: number;
   waitingReason?: string | null;
-}): Health => (w.waitingReason ? 'degraded' : w.ready < w.desired ? 'progressing' : 'ready');
+}): Health =>
+  w.waitingReason ? waitingHealth(w.waitingReason) : w.ready < w.desired ? 'progressing' : 'ready';
 
 export const runHealth = (status: string): Health =>
   status === 'success'

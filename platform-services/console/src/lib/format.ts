@@ -47,12 +47,14 @@ export function cores(value: number | null | undefined): string {
   }
   const milli = value * 1000;
   if (milli === 0) {
-    return '0m';
+    return '0 mCPU';
   }
   if (milli < 1) {
-    return '<1m';
+    return '<1 mCPU';
   }
-  return value < 1 ? `${milli < 10 ? milli.toFixed(1) : Math.round(milli)}m` : value.toFixed(2);
+  return value < 1
+    ? `${milli < 10 ? milli.toFixed(1) : Math.round(milli)} mCPU`
+    : `${value.toFixed(2)} cores`;
 }
 
 export const shortImage = (image: string) => image.split('/').slice(-1)[0] ?? image;

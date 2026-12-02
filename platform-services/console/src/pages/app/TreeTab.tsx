@@ -25,9 +25,9 @@ import { appHealth, type Health, releaseHealth, workloadHealth } from '@/lib/sta
 import type { AppData } from '../AppPage';
 import { NodeDrawer, type Selected } from './NodeDrawer';
 
-const W = 232;
+const W = 240;
 const H = 46;
-const GAP_X = 72;
+const GAP_X = 56;
 const GAP_Y = 8;
 
 const RESOURCE_ICON: Record<string, LucideIcon> = {
@@ -197,6 +197,7 @@ export function TreeTab({ app }: { app: AppData }) {
               <button
                 key={node.key}
                 onClick={() => setSelected({ key: node.key, value: node.selected })}
+                title={`${node.label}\n${node.kind}${node.detail ? ` · ${node.detail}` : ''}`}
                 style={{ left: x, top: y, width: W, height: H }}
                 className={cn(
                   'absolute flex items-center gap-2.5 rounded-md border border-l-4 border-line bg-panel px-2.5 text-left shadow-xs transition-shadow hover:shadow-md',

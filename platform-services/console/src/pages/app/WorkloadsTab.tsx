@@ -1,14 +1,10 @@
-import { ChevronDown, ScrollText } from 'lucide-react';
-import { Fragment, Suspense, useState } from 'react';
-import { Link } from 'react-router';
-import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { Card, Dot, Empty, External, Meter, Pill, Spinner, Tag } from '@/components/ui';
-import { cn } from '@/lib/cn';
+import { Fragment, useState } from 'react';
+import { Card, Dot, Empty, External, Meter, Pill, Tag } from '@/components/ui';
 import { ago, bytes, cores, shortRef } from '@/lib/format';
 import { grafanaLogs, grafanaMetrics, registryImage } from '@/lib/links';
-import { workloadHealth } from '@/lib/status';
+import { WAITING_TEXT, waitingHealth, workloadHealth } from '@/lib/status';
 import type { AppData } from '../AppPage';
-import { ContainerRow, Events, LogTail, RestartButton, type Workload } from './parts';
+import { ContainerRow, Events, RestartButton, type Workload } from './parts';
 
 export function WorkloadsTab({ app }: { app: AppData }) {
   if (!app.workloads?.length) {
@@ -19,7 +15,6 @@ export function WorkloadsTab({ app }: { app: AppData }) {
       {app.workloads.map((workload) => (
         <WorkloadCard
           key={`${workload.namespace}/${workload.kind}/${workload.name}`}
-          app={app}
           workload={workload}
         />
       ))}
@@ -27,16 +22,7 @@ export function WorkloadsTab({ app }: { app: AppData }) {
   );
 }
 
-function WorkloadCard({ app, workload }: { app: AppData; workload: Workload }) {
-  const [tails, setTails] = useState<Set<string>>(new Set());
-  const toggle = (key: string) =>
-    setTails((current) => {
-      const next = new Set(current);
-      if (!next.delete(key)) {
-        next.add(key);
-      }
-      return next;
-    });
+function WorkloadCard({ workload }: { workload: Workload }) {
   const [events, setEvents] = useState(false);
   const r = workload.resources;
   const warnings = workload.events?.filter((e) => e.type === 'Warning').length ?? 0;
@@ -51,20 +37,17 @@ function WorkloadCard({ app, workload }: { app: AppData; workload: Workload }) {
           <span className="text-xs font-normal text-muted">{workload.kind}</span>
           {workload.name}
           <span className="text-xs font-normal text-muted">in {workload.namespace}</span>
-          {workload.waitingReason ? <Tag className="text-bad">{workload.waitingReason}</Tag> : null}
+          {workload.waitingReason ? (
+            <Tag className={WAITING_TEXT[waitingHealth(workload.waitingReason)]}>
+              {workload.waitingReason}
+            </Tag>
+          ) : null}
         </span>
       }
       actions={
         <>
-          <Link
-            to={`/apps/${app.name}/logs?workload=${encodeURIComponent(workload.name)}`}
-            className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
-          >
-            <ScrollText className="size-3.5" />
-            Logs
-          </Link>
           <External href={grafanaLogs(workload.namespace, workload.name)} className="text-xs">
-            Loki
+            Logs
           </External>
           <External href={grafanaMetrics(workload.namespace, workload.name)} className="text-xs">
             Metrics
@@ -133,46 +116,16 @@ function WorkloadCard({ app, workload }: { app: AppData; workload: Workload }) {
                   <td className="px-4 py-2 whitespace-nowrap text-muted">{pod.node ?? '—'}</td>
                   <td className="px-4 py-2 whitespace-nowrap text-muted">{ago(pod.startedAt)}</td>
                   <td className="space-y-2 px-4 py-2">
-                    {pod.containers.map((container) => {
-                      const open = tails.has(`${pod.name}/${container.name}`);
-
-                      return (
-                        <div key={container.name} className="flex items-center gap-2">
-                          <ContainerRow container={container} />
-                          <button
-                            aria-expanded={open}
-                            className={cn(
-                              'ml-auto inline-flex items-center gap-1 text-xs hover:text-fg',
-                              open ? 'text-fg' : 'text-muted',
-                            )}
-                            onClick={() => toggle(`${pod.name}/${container.name}`)}
-                          >
-                            Log
-                            <ChevronDown
-                              className={cn('size-3.5 transition-transform', open && 'rotate-180')}
-                            />
-                          </button>
-                        </div>
-                      );
-                    })}
+                    {pod.containers.map((container) => (
+                      <div key={container.name} className="flex items-center gap-2">
+                        <ContainerRow
+                          container={container}
+                          showImage={!workload.images.includes(container.image)}
+                        />
+                      </div>
+                    ))}
                   </td>
                 </tr>
-                {pod.containers
-                  .filter((container) => tails.has(`${pod.name}/${container.name}`))
-                  .map((container) => (
-                    <tr key={`${container.name}-log`} className="!border-t-0">
-                      <td colSpan={4} className="px-4 pb-3">
-                        {pod.containers.length > 1 ? (
-                          <p className="mb-2 text-xs text-muted">{container.name}</p>
-                        ) : null}
-                        <ErrorBoundary>
-                          <Suspense fallback={<Spinner label="Fetching log…" />}>
-                            <LogTail app={app.name} pod={pod.name} container={container.name} />
-                          </Suspense>
-                        </ErrorBoundary>
-                      </td>
-                    </tr>
-                  ))}
               </Fragment>
             ))}
           </tbody>

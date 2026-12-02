@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { graphql, useLazyLoadQuery } from 'react-relay';
 import { Action } from '@/components/Action';
 import { Tail } from '@/components/Tail';
-import { Button, Empty, Pill, Tag } from '@/components/ui';
+import { Button, Dot, Empty, Tag } from '@/components/ui';
+import { WAITING_TEXT, waitingHealth } from '@/lib/status';
 import { cn } from '@/lib/cn';
 import { ago, bytes, cores, shortRef } from '@/lib/format';
 import type { AppData } from '../AppPage';
@@ -69,20 +70,39 @@ export function Events({ events }: { events: Workload['events'] }) {
   );
 }
 
-export function ContainerRow({ container }: { container: Container }) {
+export function ContainerRow({
+  container,
+  showImage = true,
+}: {
+  container: Container;
+  showImage?: boolean;
+}) {
   const r = container.resources;
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-      <Pill
-        health={container.ready ? 'ready' : container.waitingReason ? 'degraded' : 'progressing'}
-      >
+      <span className="flex items-center gap-2 font-mono">
+        <Dot
+          health={
+            container.ready
+              ? 'ready'
+              : container.waitingReason
+                ? waitingHealth(container.waitingReason)
+                : 'progressing'
+          }
+        />
         {container.name}
-      </Pill>
-      <span className="font-mono text-muted" title={container.image}>
-        {shortRef(container.image)}
       </span>
+      {showImage ? (
+        <span className="font-mono text-muted" title={container.image}>
+          {shortRef(container.image)}
+        </span>
+      ) : null}
       {container.restarts ? <Tag>{container.restarts} restarts</Tag> : null}
-      {container.waitingReason ? <Tag className="text-bad">{container.waitingReason}</Tag> : null}
+      {container.waitingReason ? (
+        <Tag className={WAITING_TEXT[waitingHealth(container.waitingReason)]}>
+          {container.waitingReason}
+        </Tag>
+      ) : null}
       {container.lastTermination?.reason ? (
         <Tag className="text-warn">
           last exit {container.lastTermination.reason} ({container.lastTermination.exitCode}){' '}

@@ -192,34 +192,41 @@ function Tile({ app }: { app: AppRow }) {
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 className="truncate font-semibold group-hover:text-accent">{app.name}</h2>
-          <p className="truncate text-xs text-muted">
-            {app.source?.path ?? 'kubernetes/ (hand-written)'}
+          <p className="truncate text-xs text-muted" title={app.source?.path}>
+            {host ? (
+              <span className="font-mono">{host}</span>
+            ) : (
+              (app.source?.path ?? 'kubernetes/ (hand-written)')
+            )}
           </p>
         </div>
         <Pill health={health} />
       </div>
       <dl className="mt-4 grid grid-cols-3 gap-2 text-xs">
-        <div>
-          <dt className="text-muted">Revision</dt>
-          <dd className="mt-0.5 font-mono">{shortSha(app.revision?.split(':').pop())}</dd>
-        </div>
-        <div>
-          <dt className="text-muted">Pods</dt>
-          <dd className={cn('mt-0.5 tabular-nums', ready < desired && 'text-warn')}>
-            {desired ? `${ready}/${desired}` : '—'}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted">Deployed</dt>
-          <dd className="mt-0.5">{ago(app.lastDeployedAt)}</dd>
-        </div>
-      </dl>
-      <div className="mt-3 flex min-h-5 flex-wrap items-center gap-1.5">
-        {app.source?.changedOnMain ? (
-          <Tag className="text-warn">app.yaml changed on main</Tag>
+        {app.revision ? (
+          <div>
+            <dt className="text-muted">Revision</dt>
+            <dd className="mt-0.5 font-mono">{shortSha(app.revision.split(':').pop())}</dd>
+          </div>
         ) : null}
-        {host ? <Tag>{host}</Tag> : null}
-      </div>
+        {desired ? (
+          <div>
+            <dt className="text-muted">Pods</dt>
+            <dd className={cn('mt-0.5 tabular-nums', ready < desired && 'text-warn')}>
+              {ready}/{desired}
+            </dd>
+          </div>
+        ) : null}
+        {app.lastDeployedAt ? (
+          <div>
+            <dt className="text-muted">Deployed</dt>
+            <dd className="mt-0.5">{ago(app.lastDeployedAt)}</dd>
+          </div>
+        ) : null}
+      </dl>
+      {app.source?.changedOnMain ? (
+        <Tag className="mt-3 text-warn">app.yaml changed on main</Tag>
+      ) : null}
       {app.message && health !== 'ready' ? (
         <p
           className={cn(
