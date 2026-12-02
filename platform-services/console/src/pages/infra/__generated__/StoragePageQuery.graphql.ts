@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<65b4e07f971dc1eb9b2472bdf663829e>>
+ * @generated SignedSource<<b0570bb5e7a42a28fadf90c21b2d1eaf>>
  * @lightSyntaxTransform
  */
 
@@ -9,6 +9,7 @@
 
 import { ConcreteRequest } from 'relay-runtime';
 export type StoragePageQuery$variables = {
+  apps: boolean;
   cnpg: boolean;
   longhorn: boolean;
 };
@@ -66,6 +67,33 @@ export type StoragePageQuery$data = {
     readonly present: boolean;
     readonly size: number | null | undefined;
   }> | null | undefined;
+  readonly dragonflyInstances: ReadonlyArray<{
+    readonly members: ReadonlyArray<{
+      readonly pod: string;
+      readonly role: string | null | undefined;
+    }>;
+    readonly name: string;
+    readonly primary: {
+      readonly clients: number;
+      readonly keys: ReadonlyArray<{
+        readonly db: string;
+        readonly keys: number;
+      }>;
+      readonly memory: number | null | undefined;
+      readonly memoryMax: number | null | undefined;
+      readonly pod: string;
+    } | null | undefined;
+  }> | null | undefined;
+  readonly fluxApps?: ReadonlyArray<{
+    readonly name: string;
+    readonly source: {
+      readonly resources: ReadonlyArray<{
+        readonly name: string;
+        readonly spec: unknown;
+        readonly type: string;
+      }>;
+    } | null | undefined;
+  }> | null | undefined;
   readonly kubernetesVolumeClaims: ReadonlyArray<{
     readonly capacity: number | null | undefined;
     readonly fluxApp: {
@@ -102,70 +130,75 @@ const node: ConcreteRequest = (function(){
 var v0 = {
   "defaultValue": null,
   "kind": "LocalArgument",
-  "name": "cnpg"
+  "name": "apps"
 },
 v1 = {
   "defaultValue": null,
   "kind": "LocalArgument",
-  "name": "longhorn"
+  "name": "cnpg"
 },
 v2 = {
+  "defaultValue": null,
+  "kind": "LocalArgument",
+  "name": "longhorn"
+},
+v3 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "namespace",
   "storageKey": null
 },
-v3 = {
+v4 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "name",
   "storageKey": null
 },
-v4 = {
+v5 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "phase",
   "storageKey": null
 },
-v5 = {
+v6 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "storageClass",
   "storageKey": null
 },
-v6 = {
+v7 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "capacity",
   "storageKey": null
 },
-v7 = {
+v8 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "requested",
   "storageKey": null
 },
-v8 = {
+v9 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "used",
   "storageKey": null
 },
-v9 = {
+v10 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "node",
   "storageKey": null
 },
-v10 = {
+v11 = {
   "alias": null,
   "args": null,
   "concreteType": "KubernetesPod",
@@ -173,11 +206,11 @@ v10 = {
   "name": "pods",
   "plural": true,
   "selections": [
-    (v9/*:: as any*/)
+    (v10/*:: as any*/)
   ],
   "storageKey": null
 },
-v11 = {
+v12 = {
   "alias": null,
   "args": null,
   "concreteType": "FluxApp",
@@ -185,18 +218,18 @@ v11 = {
   "name": "fluxApp",
   "plural": false,
   "selections": [
-    (v3/*:: as any*/)
+    (v4/*:: as any*/)
   ],
   "storageKey": null
 },
-v12 = {
+v13 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "state",
   "storageKey": null
 },
-v13 = {
+v14 = {
   "condition": "longhorn",
   "kind": "Condition",
   "passingValue": true,
@@ -216,7 +249,7 @@ v13 = {
           "name": "robustness",
           "storageKey": null
         },
-        (v12/*:: as any*/),
+        (v13/*:: as any*/),
         {
           "alias": null,
           "args": null,
@@ -239,9 +272,9 @@ v13 = {
           "name": "replicas",
           "plural": true,
           "selections": [
-            (v3/*:: as any*/),
-            (v9/*:: as any*/),
-            (v12/*:: as any*/)
+            (v4/*:: as any*/),
+            (v10/*:: as any*/),
+            (v13/*:: as any*/)
           ],
           "storageKey": null
         }
@@ -250,63 +283,197 @@ v13 = {
     }
   ]
 },
-v14 = {
-  "alias": null,
-  "args": null,
-  "kind": "ScalarField",
-  "name": "database",
-  "storageKey": null
-},
 v15 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "owner",
+  "name": "pod",
   "storageKey": null
 },
 v16 = {
   "alias": null,
   "args": null,
-  "kind": "ScalarField",
-  "name": "present",
+  "concreteType": "DragonflyInstance",
+  "kind": "LinkedField",
+  "name": "dragonflyInstances",
+  "plural": true,
+  "selections": [
+    (v4/*:: as any*/),
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "DragonflyMember",
+      "kind": "LinkedField",
+      "name": "primary",
+      "plural": false,
+      "selections": [
+        (v15/*:: as any*/),
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "memory",
+          "storageKey": null
+        },
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "memoryMax",
+          "storageKey": null
+        },
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "clients",
+          "storageKey": null
+        },
+        {
+          "alias": null,
+          "args": null,
+          "concreteType": "DragonflyKeys",
+          "kind": "LinkedField",
+          "name": "keys",
+          "plural": true,
+          "selections": [
+            {
+              "alias": null,
+              "args": null,
+              "kind": "ScalarField",
+              "name": "db",
+              "storageKey": null
+            },
+            {
+              "alias": null,
+              "args": null,
+              "kind": "ScalarField",
+              "name": "keys",
+              "storageKey": null
+            }
+          ],
+          "storageKey": null
+        }
+      ],
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "DragonflyMember",
+      "kind": "LinkedField",
+      "name": "members",
+      "plural": true,
+      "selections": [
+        (v15/*:: as any*/),
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "role",
+          "storageKey": null
+        }
+      ],
+      "storageKey": null
+    }
+  ],
   "storageKey": null
 },
 v17 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "applied",
+  "name": "type",
   "storageKey": null
 },
 v18 = {
   "alias": null,
   "args": null,
-  "kind": "ScalarField",
-  "name": "message",
+  "concreteType": "FluxAppSource",
+  "kind": "LinkedField",
+  "name": "source",
+  "plural": false,
+  "selections": [
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "FluxAppResource",
+      "kind": "LinkedField",
+      "name": "resources",
+      "plural": true,
+      "selections": [
+        (v4/*:: as any*/),
+        (v17/*:: as any*/),
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "spec",
+          "storageKey": null
+        }
+      ],
+      "storageKey": null
+    }
+  ],
   "storageKey": null
 },
 v19 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "size",
+  "name": "database",
   "storageKey": null
 },
 v20 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "connections",
+  "name": "owner",
   "storageKey": null
 },
 v21 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "ready",
+  "name": "present",
   "storageKey": null
 },
 v22 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "applied",
+  "storageKey": null
+},
+v23 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "message",
+  "storageKey": null
+},
+v24 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "size",
+  "storageKey": null
+},
+v25 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "connections",
+  "storageKey": null
+},
+v26 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "ready",
+  "storageKey": null
+},
+v27 = {
   "alias": null,
   "args": null,
   "concreteType": "CnpgCluster",
@@ -314,48 +481,48 @@ v22 = {
   "name": "cluster",
   "plural": false,
   "selections": [
-    (v2/*:: as any*/),
     (v3/*:: as any*/),
-    (v21/*:: as any*/)
+    (v4/*:: as any*/),
+    (v26/*:: as any*/)
   ],
   "storageKey": null
 },
-v23 = {
+v28 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "instancesWanted",
   "storageKey": null
 },
-v24 = {
+v29 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "instancesReady",
   "storageKey": null
 },
-v25 = {
+v30 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "primary",
   "storageKey": null
 },
-v26 = {
+v31 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "image",
   "storageKey": null
 },
-v27 = {
+v32 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "archiving",
   "storageKey": null
 },
-v28 = {
+v33 = {
   "alias": null,
   "args": null,
   "concreteType": "CnpgInstance",
@@ -363,15 +530,9 @@ v28 = {
   "name": "instances",
   "plural": true,
   "selections": [
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "pod",
-      "storageKey": null
-    },
-    (v9/*:: as any*/),
-    (v25/*:: as any*/),
+    (v15/*:: as any*/),
+    (v10/*:: as any*/),
+    (v30/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -389,7 +550,7 @@ v28 = {
   ],
   "storageKey": null
 },
-v29 = {
+v34 = {
   "alias": null,
   "args": null,
   "concreteType": "CnpgPooler",
@@ -397,20 +558,14 @@ v29 = {
   "name": "poolers",
   "plural": true,
   "selections": [
-    (v3/*:: as any*/),
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "type",
-      "storageKey": null
-    },
-    (v23/*:: as any*/),
-    (v24/*:: as any*/)
+    (v4/*:: as any*/),
+    (v17/*:: as any*/),
+    (v28/*:: as any*/),
+    (v29/*:: as any*/)
   ],
   "storageKey": null
 },
-v30 = {
+v35 = {
   "alias": null,
   "args": null,
   "concreteType": "CnpgBackup",
@@ -418,8 +573,8 @@ v30 = {
   "name": "lastBackup",
   "plural": false,
   "selections": [
-    (v3/*:: as any*/),
     (v4/*:: as any*/),
+    (v5/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -444,14 +599,21 @@ v30 = {
   ],
   "storageKey": null
 },
-v31 = {
+v36 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "lastSuccessfulBackupAt",
   "storageKey": null
 },
-v32 = {
+v37 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "id",
+  "storageKey": null
+},
+v38 = {
   "alias": null,
   "args": null,
   "concreteType": "FluxApp",
@@ -459,14 +621,8 @@ v32 = {
   "name": "fluxApp",
   "plural": false,
   "selections": [
-    (v3/*:: as any*/),
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "id",
-      "storageKey": null
-    }
+    (v4/*:: as any*/),
+    (v37/*:: as any*/)
   ],
   "storageKey": null
 };
@@ -474,7 +630,8 @@ return {
   "fragment": {
     "argumentDefinitions": [
       (v0/*:: as any*/),
-      (v1/*:: as any*/)
+      (v1/*:: as any*/),
+      (v2/*:: as any*/)
     ],
     "kind": "Fragment",
     "metadata": null,
@@ -488,18 +645,39 @@ return {
         "name": "kubernetesVolumeClaims",
         "plural": true,
         "selections": [
-          (v2/*:: as any*/),
           (v3/*:: as any*/),
           (v4/*:: as any*/),
           (v5/*:: as any*/),
           (v6/*:: as any*/),
           (v7/*:: as any*/),
           (v8/*:: as any*/),
-          (v10/*:: as any*/),
+          (v9/*:: as any*/),
           (v11/*:: as any*/),
-          (v13/*:: as any*/)
+          (v12/*:: as any*/),
+          (v14/*:: as any*/)
         ],
         "storageKey": null
+      },
+      (v16/*:: as any*/),
+      {
+        "condition": "apps",
+        "kind": "Condition",
+        "passingValue": true,
+        "selections": [
+          {
+            "alias": null,
+            "args": null,
+            "concreteType": "FluxApp",
+            "kind": "LinkedField",
+            "name": "fluxApps",
+            "plural": true,
+            "selections": [
+              (v4/*:: as any*/),
+              (v18/*:: as any*/)
+            ],
+            "storageKey": null
+          }
+        ]
       },
       {
         "condition": "cnpg",
@@ -514,16 +692,16 @@ return {
             "name": "cnpgDatabases",
             "plural": true,
             "selections": [
-              (v3/*:: as any*/),
-              (v14/*:: as any*/),
-              (v15/*:: as any*/),
-              (v16/*:: as any*/),
-              (v17/*:: as any*/),
-              (v18/*:: as any*/),
+              (v4/*:: as any*/),
               (v19/*:: as any*/),
               (v20/*:: as any*/),
+              (v21/*:: as any*/),
               (v22/*:: as any*/),
-              (v11/*:: as any*/)
+              (v23/*:: as any*/),
+              (v24/*:: as any*/),
+              (v25/*:: as any*/),
+              (v27/*:: as any*/),
+              (v12/*:: as any*/)
             ],
             "storageKey": null
           },
@@ -535,20 +713,20 @@ return {
             "name": "cnpgClusters",
             "plural": true,
             "selections": [
-              (v2/*:: as any*/),
               (v3/*:: as any*/),
               (v4/*:: as any*/),
-              (v21/*:: as any*/),
-              (v23/*:: as any*/),
-              (v24/*:: as any*/),
-              (v25/*:: as any*/),
+              (v5/*:: as any*/),
               (v26/*:: as any*/),
-              (v27/*:: as any*/),
-              (v11/*:: as any*/),
               (v28/*:: as any*/),
               (v29/*:: as any*/),
               (v30/*:: as any*/),
-              (v31/*:: as any*/)
+              (v31/*:: as any*/),
+              (v32/*:: as any*/),
+              (v12/*:: as any*/),
+              (v33/*:: as any*/),
+              (v34/*:: as any*/),
+              (v35/*:: as any*/),
+              (v36/*:: as any*/)
             ],
             "storageKey": null
           }
@@ -561,6 +739,7 @@ return {
   "kind": "Request",
   "operation": {
     "argumentDefinitions": [
+      (v2/*:: as any*/),
       (v1/*:: as any*/),
       (v0/*:: as any*/)
     ],
@@ -575,18 +754,40 @@ return {
         "name": "kubernetesVolumeClaims",
         "plural": true,
         "selections": [
-          (v2/*:: as any*/),
           (v3/*:: as any*/),
           (v4/*:: as any*/),
           (v5/*:: as any*/),
           (v6/*:: as any*/),
           (v7/*:: as any*/),
           (v8/*:: as any*/),
-          (v10/*:: as any*/),
-          (v32/*:: as any*/),
-          (v13/*:: as any*/)
+          (v9/*:: as any*/),
+          (v11/*:: as any*/),
+          (v38/*:: as any*/),
+          (v14/*:: as any*/)
         ],
         "storageKey": null
+      },
+      (v16/*:: as any*/),
+      {
+        "condition": "apps",
+        "kind": "Condition",
+        "passingValue": true,
+        "selections": [
+          {
+            "alias": null,
+            "args": null,
+            "concreteType": "FluxApp",
+            "kind": "LinkedField",
+            "name": "fluxApps",
+            "plural": true,
+            "selections": [
+              (v4/*:: as any*/),
+              (v18/*:: as any*/),
+              (v37/*:: as any*/)
+            ],
+            "storageKey": null
+          }
+        ]
       },
       {
         "condition": "cnpg",
@@ -601,16 +802,16 @@ return {
             "name": "cnpgDatabases",
             "plural": true,
             "selections": [
-              (v3/*:: as any*/),
-              (v14/*:: as any*/),
-              (v15/*:: as any*/),
-              (v16/*:: as any*/),
-              (v17/*:: as any*/),
-              (v18/*:: as any*/),
+              (v4/*:: as any*/),
               (v19/*:: as any*/),
               (v20/*:: as any*/),
+              (v21/*:: as any*/),
               (v22/*:: as any*/),
-              (v32/*:: as any*/)
+              (v23/*:: as any*/),
+              (v24/*:: as any*/),
+              (v25/*:: as any*/),
+              (v27/*:: as any*/),
+              (v38/*:: as any*/)
             ],
             "storageKey": null
           },
@@ -622,20 +823,20 @@ return {
             "name": "cnpgClusters",
             "plural": true,
             "selections": [
-              (v2/*:: as any*/),
               (v3/*:: as any*/),
               (v4/*:: as any*/),
-              (v21/*:: as any*/),
-              (v23/*:: as any*/),
-              (v24/*:: as any*/),
-              (v25/*:: as any*/),
+              (v5/*:: as any*/),
               (v26/*:: as any*/),
-              (v27/*:: as any*/),
-              (v32/*:: as any*/),
               (v28/*:: as any*/),
               (v29/*:: as any*/),
               (v30/*:: as any*/),
-              (v31/*:: as any*/)
+              (v31/*:: as any*/),
+              (v32/*:: as any*/),
+              (v38/*:: as any*/),
+              (v33/*:: as any*/),
+              (v34/*:: as any*/),
+              (v35/*:: as any*/),
+              (v36/*:: as any*/)
             ],
             "storageKey": null
           }
@@ -644,16 +845,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "b1d7d3aacdc1dcea40e4bc2dafa2d95a",
+    "cacheID": "df74b6eb43999fad6390f807db5c2dfd",
     "id": null,
     "metadata": {},
     "name": "StoragePageQuery",
     "operationKind": "query",
-    "text": "query StoragePageQuery(\n  $longhorn: Boolean!\n  $cnpg: Boolean!\n) {\n  kubernetesVolumeClaims {\n    namespace\n    name\n    phase\n    storageClass\n    capacity\n    requested\n    used\n    pods {\n      node\n    }\n    fluxApp {\n      name\n      id\n    }\n    longhornVolume @include(if: $longhorn) {\n      robustness\n      state\n      replicaCount\n      lastBackupAt\n      replicas {\n        name\n        node\n        state\n      }\n    }\n  }\n  cnpgDatabases @include(if: $cnpg) {\n    name\n    database\n    owner\n    present\n    applied\n    message\n    size\n    connections\n    cluster {\n      namespace\n      name\n      ready\n    }\n    fluxApp {\n      name\n      id\n    }\n  }\n  cnpgClusters @include(if: $cnpg) {\n    namespace\n    name\n    phase\n    ready\n    instancesWanted\n    instancesReady\n    primary\n    image\n    archiving\n    fluxApp {\n      name\n      id\n    }\n    instances {\n      pod\n      node\n      primary\n      healthy\n      replicationLag\n    }\n    poolers {\n      name\n      type\n      instancesWanted\n      instancesReady\n    }\n    lastBackup {\n      name\n      phase\n      stoppedAt\n      startedAt\n      error\n    }\n    lastSuccessfulBackupAt\n  }\n}\n"
+    "text": "query StoragePageQuery(\n  $longhorn: Boolean!\n  $cnpg: Boolean!\n  $apps: Boolean!\n) {\n  kubernetesVolumeClaims {\n    namespace\n    name\n    phase\n    storageClass\n    capacity\n    requested\n    used\n    pods {\n      node\n    }\n    fluxApp {\n      name\n      id\n    }\n    longhornVolume @include(if: $longhorn) {\n      robustness\n      state\n      replicaCount\n      lastBackupAt\n      replicas {\n        name\n        node\n        state\n      }\n    }\n  }\n  dragonflyInstances {\n    name\n    primary {\n      pod\n      memory\n      memoryMax\n      clients\n      keys {\n        db\n        keys\n      }\n    }\n    members {\n      pod\n      role\n    }\n  }\n  fluxApps @include(if: $apps) {\n    name\n    source {\n      resources {\n        name\n        type\n        spec\n      }\n    }\n    id\n  }\n  cnpgDatabases @include(if: $cnpg) {\n    name\n    database\n    owner\n    present\n    applied\n    message\n    size\n    connections\n    cluster {\n      namespace\n      name\n      ready\n    }\n    fluxApp {\n      name\n      id\n    }\n  }\n  cnpgClusters @include(if: $cnpg) {\n    namespace\n    name\n    phase\n    ready\n    instancesWanted\n    instancesReady\n    primary\n    image\n    archiving\n    fluxApp {\n      name\n      id\n    }\n    instances {\n      pod\n      node\n      primary\n      healthy\n      replicationLag\n    }\n    poolers {\n      name\n      type\n      instancesWanted\n      instancesReady\n    }\n    lastBackup {\n      name\n      phase\n      stoppedAt\n      startedAt\n      error\n    }\n    lastSuccessfulBackupAt\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "e6de7dd59eeea92e126bc38920e42e4c";
+(node as any).hash = "fe7be08a30ed83725f03861d9d173e0b";
 
 export default node;

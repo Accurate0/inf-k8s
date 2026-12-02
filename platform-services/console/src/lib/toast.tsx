@@ -12,6 +12,10 @@ const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
 
 export function toast(kind: Toast['kind'], text: string) {
+  if (toasts.some((t) => t.kind === kind && t.text === text)) {
+    return;
+  }
+
   const id = next++;
   toasts = [...toasts, { id, kind, text }];
   emit();

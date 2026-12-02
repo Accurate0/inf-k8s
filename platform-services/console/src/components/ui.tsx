@@ -153,21 +153,27 @@ export function Meter({
   request,
   limit,
   format,
+  label,
 }: {
   value: number | null | undefined;
   request: number | null | undefined;
   limit: number | null | undefined;
   format: (n: number | null | undefined) => string;
+  label?: string;
 }) {
   const max = limit ?? request ?? null;
   const pct = value != null && max ? Math.min(100, (value / max) * 100) : null;
   return (
     <div className="min-w-32">
       <div className="flex flex-wrap justify-between gap-x-2 text-xs">
-        <span className="font-mono whitespace-nowrap">{format(value)}</span>
+        <span className="font-mono whitespace-nowrap">
+          {label ? <span className="mr-1.5 font-sans text-muted">{label}</span> : null}
+          {format(value)}
+        </span>
         <span className="whitespace-nowrap text-muted">
+          {request == null && limit == null ? 'no request or limit' : ''}
           {request != null ? `req ${format(request)}` : ''}
-          {limit != null ? ` · lim ${format(limit)}` : ''}
+          {limit != null ? `${request != null ? ' · ' : ''}lim ${format(limit)}` : ''}
         </span>
       </div>
       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-subtle">

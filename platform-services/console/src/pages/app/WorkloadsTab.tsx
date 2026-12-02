@@ -22,6 +22,40 @@ export function WorkloadsTab({ app }: { app: AppData }) {
   );
 }
 
+type Usage = Record<
+  'cpu' | 'cpuRequest' | 'cpuLimit' | 'memory' | 'memoryRequest' | 'memoryLimit',
+  number | null
+>;
+
+const add = (a: number | null, b: number | null | undefined) => (b == null ? a : (a ?? 0) + b);
+
+// a workload's sum hides which container sets what, so a sidecar's request can read as the app's
+function perContainer(workload: Workload): (Usage & { name: string })[] {
+  const byName = new Map<string, Usage>();
+  for (const pod of workload.pods ?? []) {
+    for (const container of pod.containers) {
+      const sum = byName.get(container.name) ?? {
+        cpu: null,
+        cpuRequest: null,
+        cpuLimit: null,
+        memory: null,
+        memoryRequest: null,
+        memoryLimit: null,
+      };
+      const r = container.resources;
+      byName.set(container.name, {
+        cpu: add(sum.cpu, r?.cpu),
+        cpuRequest: add(sum.cpuRequest, r?.cpuRequest),
+        cpuLimit: add(sum.cpuLimit, r?.cpuLimit),
+        memory: add(sum.memory, r?.memory),
+        memoryRequest: add(sum.memoryRequest, r?.memoryRequest),
+        memoryLimit: add(sum.memoryLimit, r?.memoryLimit),
+      });
+    }
+  }
+  return [...byName].map(([name, usage]) => ({ name, ...usage }));
+}
+
 function WorkloadCard({ workload }: { workload: Workload }) {
   const [events, setEvents] = useState(false);
   const r = workload.resources;
@@ -69,13 +103,35 @@ function WorkloadCard({ workload }: { workload: Workload }) {
         </div>
         {r ? (
           <div className="space-y-3">
-            <Meter value={r.cpu} request={r.cpuRequest} limit={r.cpuLimit} format={cores} />
-            <Meter
-              value={r.memory}
-              request={r.memoryRequest}
-              limit={r.memoryLimit}
-              format={bytes}
-            />
+            {perContainer(workload).length > 1 ? (
+              perContainer(workload).map((c) => (
+                <div key={c.name} className="space-y-2">
+                  <Meter
+                    label={c.name}
+                    value={c.cpu}
+                    request={c.cpuRequest}
+                    limit={c.cpuLimit}
+                    format={cores}
+                  />
+                  <Meter
+                    value={c.memory}
+                    request={c.memoryRequest}
+                    limit={c.memoryLimit}
+                    format={bytes}
+                  />
+                </div>
+              ))
+            ) : (
+              <>
+                <Meter value={r.cpu} request={r.cpuRequest} limit={r.cpuLimit} format={cores} />
+                <Meter
+                  value={r.memory}
+                  request={r.memoryRequest}
+                  limit={r.memoryLimit}
+                  format={bytes}
+                />
+              </>
+            )}
             {r.memoryPeak != null ? (
               <p className="text-xs text-muted">24h memory peak {bytes(r.memoryPeak)}</p>
             ) : null}

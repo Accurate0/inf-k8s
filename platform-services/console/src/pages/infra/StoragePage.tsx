@@ -16,6 +16,30 @@ type Claim = NonNullable<StoragePageQuery$data['kubernetesVolumeClaims']>[number
 type Volume = NonNullable<Claim['longhornVolume']>;
 type Postgres = NonNullable<StoragePageQuery$data['cnpgClusters']>[number];
 type Database = NonNullable<StoragePageQuery$data['cnpgDatabases']>[number];
+type Dragonfly = NonNullable<StoragePageQuery$data['dragonflyInstances']>[number];
+type AppResources = NonNullable<StoragePageQuery$data['fluxApps']>;
+
+interface Uses {
+  app: string;
+  resource: string;
+  spec: Record<string, unknown>;
+}
+
+// app.yaml's cache and bucket resources, by type, with the app declaring each
+function uses(apps: AppResources | null | undefined, type: 'cache' | 'bucket'): Uses[] {
+  return (apps ?? []).flatMap((app) =>
+    (app.source?.resources ?? [])
+      .filter((resource) => resource.type === type)
+      .map((resource) => ({
+        app: app.name,
+        resource: resource.name,
+        spec: (resource.spec ?? {}) as Record<string, unknown>,
+      })),
+  );
+}
+
+const cacheInstance = (use: Uses) =>
+  typeof use.spec.instance === 'string' ? use.spec.instance : 'cache';
 
 const ROBUSTNESS: Record<string, Health> = {
   healthy: 'ready',
@@ -32,10 +56,11 @@ function useStorage() {
   const fetchKey = usePoll();
   const longhorn = useCan('longhorn:volume:read');
   const cnpg = useCan('cnpg:cluster:read');
+  const apps = useCan('flux:app:read');
 
   const data = useLazyLoadQuery<StoragePageQuery>(
     graphql`
-      query StoragePageQuery($longhorn: Boolean!, $cnpg: Boolean!) {
+      query StoragePageQuery($longhorn: Boolean!, $cnpg: Boolean!, $apps: Boolean!) {
         kubernetesVolumeClaims {
           namespace
           name
@@ -59,6 +84,33 @@ function useStorage() {
               name
               node
               state
+            }
+          }
+        }
+        dragonflyInstances {
+          name
+          primary {
+            pod
+            memory
+            memoryMax
+            clients
+            keys {
+              db
+              keys
+            }
+          }
+          members {
+            pod
+            role
+          }
+        }
+        fluxApps @include(if: $apps) {
+          name
+          source {
+            resources {
+              name
+              type
+              spec
             }
           }
         }
@@ -117,7 +169,7 @@ function useStorage() {
         }
       }
     `,
-    { longhorn, cnpg },
+    { longhorn, cnpg, apps },
     { fetchKey, fetchPolicy: 'store-and-network' },
   );
 
@@ -136,6 +188,8 @@ export function StoragePage() {
       </PageHeader>
       {data.cnpgClusters ? <PostgresCard clusters={data.cnpgClusters} /> : null}
       {data.cnpgDatabases ? <DatabasesCard databases={data.cnpgDatabases} /> : null}
+      <CachesCard instances={data.dragonflyInstances ?? []} caches={uses(data.fluxApps, 'cache')} />
+      <BucketsCard buckets={uses(data.fluxApps, 'bucket')} />
       <ClaimsCard claims={claims} />
     </div>
   );
@@ -152,14 +206,27 @@ export function AppStorage({ name }: { name: string }) {
     (database) => (database.fluxApp?.name ?? database.name) === name,
   );
 
-  if (!claims.length && !clusters?.length && !databases?.length) {
-    return <Empty>This app has no volumes, databases or Postgres clusters.</Empty>;
+  const caches = uses(data.fluxApps, 'cache').filter((use) => use.app === name);
+  const used = new Set(caches.map(cacheInstance));
+  const instances = (data.dragonflyInstances ?? []).filter((i) => used.has(i.name));
+  const buckets = uses(data.fluxApps, 'bucket').filter((use) => use.app === name);
+
+  if (
+    !claims.length &&
+    !clusters?.length &&
+    !databases?.length &&
+    !caches.length &&
+    !buckets.length
+  ) {
+    return <Empty>This app has no volumes, databases, caches or buckets.</Empty>;
   }
 
   return (
     <div className="space-y-4">
       {databases?.length ? <DatabasesCard databases={databases} /> : null}
       {clusters?.length ? <PostgresCard clusters={clusters} /> : null}
+      {caches.length ? <CachesCard instances={instances} caches={caches} /> : null}
+      {buckets.length ? <BucketsCard buckets={buckets} /> : null}
       {claims.length ? <ClaimsCard claims={claims} /> : null}
     </div>
   );
@@ -342,6 +409,139 @@ function DatabasesCard({ databases }: { databases: readonly Database[] }) {
                 ) : (
                   <span className="text-bad">missing</span>
                 )}
+              </Td>
+            </tr>
+          ))}
+        </Table>
+      )}
+    </Card>
+  );
+}
+
+function CachesCard({ instances, caches }: { instances: readonly Dragonfly[]; caches: Uses[] }) {
+  const names = [
+    ...new Set([...instances.map((i) => i.name), ...caches.map(cacheInstance)]),
+  ].sort();
+  return (
+    <Card title="Caches">
+      {names.length === 0 ? (
+        <Empty>No caches.</Empty>
+      ) : (
+        <Table
+          head={
+            <>
+              <Th>Instance</Th>
+              <Th>Members</Th>
+              <Th>Memory</Th>
+              <Th>Clients</Th>
+              <Th>Keys</Th>
+              <Th>Used by</Th>
+            </>
+          }
+        >
+          {names.map((name) => {
+            const instance = instances.find((i) => i.name === name);
+            const primary = instance?.primary;
+            const users = caches.filter((use) => cacheInstance(use) === name);
+            return (
+              <tr key={name} className="hover:bg-subtle/60">
+                <Td>
+                  <div className="font-medium">{name}</div>
+                  <div className="text-xs text-muted">dragonfly</div>
+                </Td>
+                <Td>
+                  {instance ? (
+                    <div className="flex flex-wrap gap-1">
+                      {instance.members.map((member) => (
+                        <Tag key={member.pod} className="whitespace-nowrap">
+                          {member.pod}
+                          {member.role === 'master' ? ' · master' : ''}
+                        </Tag>
+                      ))}
+                    </div>
+                  ) : (
+                    <Pill health="unknown">no metrics</Pill>
+                  )}
+                </Td>
+                <Td>
+                  {primary ? (
+                    <Bar
+                      value={ratio(primary.memory, primary.memoryMax)}
+                      label={`${bytes(primary.memory)} / ${bytes(primary.memoryMax)}`}
+                    />
+                  ) : (
+                    '—'
+                  )}
+                </Td>
+                <Td className="text-xs tabular-nums">{primary?.clients ?? '—'}</Td>
+                <Td className="text-xs">
+                  {primary?.keys.length
+                    ? primary.keys.map((k) => (
+                        <div key={k.db} className="whitespace-nowrap tabular-nums">
+                          <span className="text-muted">{k.db}</span> {k.keys.toLocaleString()}
+                        </div>
+                      ))
+                    : '—'}
+                </Td>
+                <Td className="text-xs">
+                  <div className="flex flex-wrap gap-x-2">
+                    {users.map((use) => (
+                      <Link
+                        key={`${use.app}/${use.resource}`}
+                        to={`/apps/${use.app}/storage`}
+                        className="whitespace-nowrap hover:text-accent"
+                      >
+                        {use.app}
+                      </Link>
+                    ))}
+                  </div>
+                </Td>
+              </tr>
+            );
+          })}
+        </Table>
+      )}
+    </Card>
+  );
+}
+
+function BucketsCard({ buckets }: { buckets: Uses[] }) {
+  const sorted = [...buckets].sort((a, b) =>
+    String(a.spec.bucket ?? '').localeCompare(String(b.spec.bucket ?? '')),
+  );
+  return (
+    <Card title="Buckets">
+      {sorted.length === 0 ? (
+        <Empty>No buckets.</Empty>
+      ) : (
+        <Table
+          head={
+            <>
+              <Th>Bucket</Th>
+              <Th>Provider</Th>
+              <Th>App</Th>
+              <Th>Credentials</Th>
+            </>
+          }
+        >
+          {sorted.map((use) => (
+            <tr key={`${use.app}/${use.resource}`} className="hover:bg-subtle/60">
+              <Td>
+                <div className="font-mono text-xs whitespace-nowrap">
+                  {String(use.spec.bucket ?? use.resource)}
+                </div>
+                <div className="text-xs text-muted">{use.resource}</div>
+              </Td>
+              <Td>
+                <Tag>{String(use.spec.provider ?? '—')}</Tag>
+              </Td>
+              <Td>
+                <Link to={`/apps/${use.app}/storage`} className="hover:text-accent">
+                  {use.app}
+                </Link>
+              </Td>
+              <Td className="font-mono text-xs text-muted">
+                {typeof use.spec.secretName === 'string' ? use.spec.secretName : '—'}
               </Td>
             </tr>
           ))}

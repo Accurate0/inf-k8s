@@ -52,6 +52,7 @@ function surfaceErrors(body: GraphQLResponse): GraphQLResponse {
   }
 
   for (const error of errors) {
+    console.warn('graphql field error', errorPath(error), error);
     toast('error', error.message);
   }
   return body;
