@@ -184,6 +184,14 @@ export class Forgejo {
     );
   }
 
+  async pullFiles(repository: string, number: number): Promise<string[]> {
+    const files = await this.#json<{ filename: string }[]>(
+      `/repos/${repository}/pulls/${number}/files?limit=100`,
+      '/repos/{owner}/{repo}/pulls/{index}/files',
+    );
+    return (files ?? []).map((file) => file.filename);
+  }
+
   async pulls(repository: string, state: string, limit: number): Promise<ForgejoPullJson[]> {
     return (
       (await this.#json<ForgejoPullJson[]>(

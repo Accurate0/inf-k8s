@@ -179,6 +179,13 @@ type FluxApp implements Node
 	ExternalSecrets the app's helm releases and kustomizations apply.
 	"""
 	secrets: [FluxAppSecret!] @cost(weight: 2) @listSize(assumedSize: 3)
+	"""
+	Open pull requests in the app's own repository, or here when they touch its directory.
+	"""
+	pullRequests: [ForgejoPullRequest!]
+		@requiresScopes(scopes: [["forgejo:pull:read"]])
+		@cost(weight: 5)
+		@listSize(assumedSize: 5)
 }
 
 """

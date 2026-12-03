@@ -646,6 +646,40 @@ export function resolvers(sources: Sources): Resolvers {
       });
   };
 
+  // an app built from its own repository has that repository's forgejo twin, a github mirror of it;
+  // one built here gets the open pull requests that touch its directory
+  const appPulls = async (target: App) => {
+    const source = await appSource(target);
+    const external = source?.spec.repository;
+
+    if (external) {
+      const name = external.replace(/\/+$/, '').split('/').pop();
+      const owner = sources.buildRepository.split('/')[0];
+      const repository = `${owner}/${name}`;
+      if (!name || !(await forgejo.repository(repository))) {
+        return [];
+      }
+
+      return (await forgejo.pulls(repository, 'open', PULL_PAGE)).map(pull(repository));
+    }
+
+    const own = appPath(target)?.replace(/\/[^/]+$/, '');
+    if (!own) {
+      return [];
+    }
+
+    const repository = sources.buildRepository;
+    const open = await forgejo.pulls(repository, 'open', PULL_PAGE);
+    const touching = await Promise.all(
+      open.map(async (json) =>
+        (await forgejo.pullFiles(repository, json.number)).some((file) =>
+          file.startsWith(`${own}/`),
+        ),
+      ),
+    );
+    return open.filter((_, index) => touching[index]).map(pull(repository));
+  };
+
   // flux labels what each helm release and kustomization applies with its owner's name
   const appSecrets = async (target: App) => {
     const releases = new Set(target.releases.map((release) => release.metadata.name));
@@ -1000,6 +1034,7 @@ export function resolvers(sources: Sources): Resolvers {
       history: ({ app }: AppModel, { limit }: { limit: number }) =>
         appHistory(app, clamp(limit, 1, 100)),
       secrets: ({ app }: AppModel) => appSecrets(app),
+      pullRequests: ({ app }: AppModel) => appPulls(app),
     },
 
     FluxAppSource: {

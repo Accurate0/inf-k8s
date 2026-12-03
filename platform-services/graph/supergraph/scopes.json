@@ -275,6 +275,7 @@
         "graph"
       ],
       "fields": [
+        "FluxApp.pullRequests",
         "ForgejoPullRequest",
         "ForgejoRepository.pullRequests",
         "Query.forgejoPullRequest"
