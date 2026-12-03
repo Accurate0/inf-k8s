@@ -603,7 +603,7 @@ export function resolvers(sources: Sources): Resolvers {
     const repository = sources.buildRepository;
     const branch = await defaultBranch(repository);
     const own = appPath(target)?.replace(/\/[^/]+$/, '');
-    const manifests = target.kustomization.spec.path?.replace(/^\.\//, '').split('/')[0];
+    const manifests = target.kustomization.spec.path?.replace(/^\.\//, '').replace(/\/+$/, '');
 
     const [ownCommits, manifestCommits] = await Promise.all([
       own ? forgejo.commits(repository, branch, own, limit) : [],
