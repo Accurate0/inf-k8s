@@ -95,37 +95,46 @@ function WorkloadCard({ appName, workload }: { appName: string; workload: Worklo
         </>
       }
     >
-      <div className="grid gap-6 p-4 lg:grid-cols-[1fr_320px]">
-        <div className="space-y-1">
-          {workload.images.map((image) => {
-            const href = registryImage(image);
-            return (
-              <p key={image} className="truncate font-mono text-xs text-muted" title={image}>
-                {href ? <External href={href}>{shortRef(image)}</External> : shortRef(image)}
-              </p>
-            );
-          })}
+      <div className="grid gap-6 p-4 lg:grid-cols-[1fr_minmax(0,640px)]">
+        <div className="min-w-0 space-y-4">
+          <div className="space-y-1">
+            {workload.images.map((image) => {
+              const href = registryImage(image);
+              return (
+                <p key={image} className="truncate font-mono text-xs text-muted" title={image}>
+                  {href ? <External href={href}>{shortRef(image)}</External> : shortRef(image)}
+                </p>
+              );
+            })}
+          </div>
+          <ErrorBoundary fallback={() => null}>
+            <Suspense fallback={<div className="h-14" />}>
+              <UsageCharts appName={appName} workload={workload} />
+            </Suspense>
+          </ErrorBoundary>
         </div>
         {r ? (
           <div className="space-y-3">
             {perContainer(workload).length > 1 ? (
-              perContainer(workload).map((c) => (
-                <div key={c.name} className="space-y-2">
-                  <Meter
-                    label={c.name}
-                    value={c.cpu}
-                    request={c.cpuRequest}
-                    limit={c.cpuLimit}
-                    format={cores}
-                  />
-                  <Meter
-                    value={c.memory}
-                    request={c.memoryRequest}
-                    limit={c.memoryLimit}
-                    format={bytes}
-                  />
-                </div>
-              ))
+              <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                {perContainer(workload).map((c) => (
+                  <div key={c.name} className="space-y-2">
+                    <Meter
+                      label={c.name}
+                      value={c.cpu}
+                      request={c.cpuRequest}
+                      limit={c.cpuLimit}
+                      format={cores}
+                    />
+                    <Meter
+                      value={c.memory}
+                      request={c.memoryRequest}
+                      limit={c.memoryLimit}
+                      format={bytes}
+                    />
+                  </div>
+                ))}
+              </div>
             ) : (
               <>
                 <Meter value={r.cpu} request={r.cpuRequest} limit={r.cpuLimit} format={cores} />
@@ -140,11 +149,6 @@ function WorkloadCard({ appName, workload }: { appName: string; workload: Worklo
             {r.memoryPeak != null ? (
               <p className="text-xs text-muted">24h memory peak {bytes(r.memoryPeak)}</p>
             ) : null}
-            <ErrorBoundary fallback={() => null}>
-              <Suspense fallback={<div className="h-24" />}>
-                <UsageCharts appName={appName} workload={workload} />
-              </Suspense>
-            </ErrorBoundary>
           </div>
         ) : null}
       </div>
@@ -249,7 +253,7 @@ function UsageCharts({ appName, workload }: { appName: string; workload: Workloa
   }
 
   return (
-    <div className="space-y-2 pt-1">
+    <div className="grid max-w-3xl gap-x-6 gap-y-2 sm:grid-cols-2">
       <Sparkline points={history.cpu} label="CPU, 24h" format={(n) => cores(n)} />
       <Sparkline points={history.memory} label="Memory, 24h" format={(n) => bytes(n)} />
     </div>
