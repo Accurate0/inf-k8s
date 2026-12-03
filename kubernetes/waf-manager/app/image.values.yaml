@@ -1,4 +1,4 @@
 images:
   registry.anurag.sh/containers/waf-manager:
-    tag: v1.0.140-9005a24 # {"$imagepolicy": "flux-system:waf-manager-waf-manager:tag"}
-    digest: sha256:a5bafd087eea37ef70374a291bc5ec7d7c08e6efaae1208e97fb489239b56561 # {"$imagepolicy": "flux-system:waf-manager-waf-manager:digest"}
+    tag: v1.0.141-df9badd # {"$imagepolicy": "flux-system:waf-manager-waf-manager:tag"}
+    digest: sha256:f6f74211a57dd87bbea47f146e1b28fef32582a81a0807298c2bee68b5f0a72b # {"$imagepolicy": "flux-system:waf-manager-waf-manager:digest"}
