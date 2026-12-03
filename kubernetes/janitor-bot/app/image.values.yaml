@@ -1,4 +1,4 @@
 images:
   registry.anurag.sh/containers/janitor-bot:
-    tag: v1.0.305-be54c68 # {"$imagepolicy": "flux-system:janitor-bot-janitor-bot:tag"}
-    digest: sha256:a3c47660e741782134a5149b9d2e50cd4ac71551626c636328e843f3ec6af5c2 # {"$imagepolicy": "flux-system:janitor-bot-janitor-bot:digest"}
+    tag: v1.0.307-15a89c5 # {"$imagepolicy": "flux-system:janitor-bot-janitor-bot:tag"}
+    digest: sha256:738c38e73c9297c0206d448df15172eb0b01dc2ff808d533afb9c6cd08e24319 # {"$imagepolicy": "flux-system:janitor-bot-janitor-bot:digest"}
