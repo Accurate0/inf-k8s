@@ -428,6 +428,16 @@ type KubernetesEvent {
 	lastSeenAt: DateTime
 }
 
+type ForgejoCommitStatus {
+	context: String!
+	"""
+	`success`, `pending`, `failure`, `error` or `warning`.
+	"""
+	state: String!
+	description: String
+	url: String
+}
+
 type ForgejoCommit implements Node
 	@key(fields: "id")
 	@key(fields: "repository { fullName } sha")
@@ -525,7 +535,15 @@ type ForgejoPullRequest implements Node
 	url: String!
 	headRef: String
 	headSha: String!
+	labels: [String!]!
 	head: ForgejoCommit @requiresScopes(scopes: [["forgejo:run:read"]]) @cost(weight: 5)
+	"""
+	Commit statuses of the head commit, the latest per context.
+	"""
+	statuses: [ForgejoCommitStatus!]
+		@requiresScopes(scopes: [["forgejo:run:read"]])
+		@cost(weight: 5)
+		@listSize(assumedSize: 5)
 	"""
 	Runs of the head commit.
 	"""

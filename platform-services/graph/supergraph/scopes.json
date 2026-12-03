@@ -297,6 +297,7 @@
         "ForgejoCommit",
         "ForgejoPullRequest.head",
         "ForgejoPullRequest.runs",
+        "ForgejoPullRequest.statuses",
         "ForgejoRepository",
         "ForgejoRun",
         "Query.forgejoCommit",

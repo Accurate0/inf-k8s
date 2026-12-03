@@ -43,6 +43,14 @@ export interface ForgejoPullJson {
   merged_at?: string | null;
   user?: { login?: string };
   head: { sha: string; ref?: string };
+  labels?: { name: string }[];
+}
+
+export interface ForgejoStatusJson {
+  context: string;
+  status: string;
+  description?: string;
+  target_url?: string;
 }
 
 const TIMEOUT_MS = 8_000;
@@ -157,6 +165,16 @@ export class Forgejo {
         '/repos/{owner}/{repo}/pulls',
       )) ?? []
     );
+  }
+
+  // the combined status keeps only the latest status per context
+  async statuses(repository: string, sha: string): Promise<ForgejoStatusJson[]> {
+    const combined = await this.#json<{ statuses?: ForgejoStatusJson[] | null }>(
+      `/repos/${repository}/commits/${sha}/status`,
+      '/repos/{owner}/{repo}/commits/{ref}/status',
+      LIVE_TTL_MS,
+    );
+    return combined?.statuses ?? [];
   }
 
   async runs(repository: string, limit: number): Promise<ForgejoRunJson[]> {

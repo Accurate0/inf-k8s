@@ -1178,9 +1178,17 @@ export function resolvers(sources: Sources): Resolvers {
       url: ({ json }: PullModel) => json.html_url,
       headRef: ({ json }: PullModel) => json.head.ref ?? null,
       headSha: ({ json }: PullModel) => json.head.sha,
+      labels: ({ json }: PullModel) => (json.labels ?? []).map((label) => label.name),
       head: async ({ repository, json }: PullModel) =>
         (await commit(repository, json.head.sha)) ?? null,
       runs: ({ repository, json }: PullModel) => runsOf(repository, json.head.sha),
+      statuses: async ({ repository, json }: PullModel) =>
+        (await forgejo.statuses(repository, json.head.sha)).map((status) => ({
+          context: status.context,
+          state: status.status,
+          description: status.description || null,
+          url: status.target_url || null,
+        })),
     },
 
     RegistryImage: {
