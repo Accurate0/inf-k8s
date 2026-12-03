@@ -266,10 +266,16 @@ export function AppPage() {
   return <AppView appRef={data.fluxApp} tab={tab} />;
 }
 
+// hand-written components have no app.yaml, and flux reports their revision as the artifact digest
 function AppView({ appRef, tab }: { appRef: AppPage_app$key; tab: string }) {
   const app = useFragment(appFragment, appRef);
   const health = appHealth(app);
   const sha = app.source?.revision ?? app.revision?.split(':').pop();
+  const tabs = TABS.filter((t) => t.id !== 'spec' || app.source);
+
+  if (!tabs.some((t) => t.id === tab)) {
+    return <Navigate to={`/apps/${app.name}`} replace />;
+  }
 
   return (
     <div>
@@ -337,7 +343,9 @@ function AppView({ appRef, tab }: { appRef: AppPage_app$key; tab: string }) {
                   {shortSha(sha)}
                 </External>
               ) : (
-                <span className="font-mono">{app.revision ?? '—'}</span>
+                <span className="font-mono" title={app.revision ?? undefined}>
+                  {shortDigest(app.revision)}
+                </span>
               )}
             </Meta>
             <Meta label="Last deployed">
@@ -362,7 +370,7 @@ function AppView({ appRef, tab }: { appRef: AppPage_app$key; tab: string }) {
             </p>
           ) : null}
           <nav className="mt-4 -mb-px flex gap-1">
-            {TABS.map((t) => (
+            {tabs.map((t) => (
               <NavLink
                 key={t.id}
                 to={`/apps/${app.name}${t.id === 'tree' ? '' : `/${t.id}`}`}
@@ -396,6 +404,15 @@ function AppView({ appRef, tab }: { appRef: AppPage_app$key; tab: string }) {
     </div>
   );
 }
+
+const shortDigest = (revision: string | null | undefined) => {
+  if (!revision) {
+    return '—';
+  }
+
+  const [ref, digest] = revision.split('@');
+  return digest ? `${ref}@${shortSha(digest.split(':').pop())}` : revision;
+};
 
 const Meta = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <div>
