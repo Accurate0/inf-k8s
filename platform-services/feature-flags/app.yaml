@@ -19,7 +19,7 @@ resources:
     websocket: /v1/graphql/ws
     schema: subgraph.graphql
     auth:
-      clients: [graph]
+      clients: [graph, console]
       groups: [feature_flags_admins]
       scopes:
         - name: feature-flags:flag:read

@@ -20,7 +20,7 @@ resources:
     websocket: /v1/graphql/ws
     schema: subgraph.graphql
     auth:
-      clients: [graph]
+      clients: [graph, console]
       groups: [ai_gateway_admins]
       scopes:
         - name: ai-gateway:key:read
