@@ -176,7 +176,7 @@ impl From<VariantInput> for pb::Variant {
     }
 }
 
-#[derive(SimpleObject)]
+#[derive(SimpleObject, Clone)]
 #[graphql(name = "FeatureFlagsConstraint")]
 pub struct Constraint {
     pub attribute: String,
@@ -249,8 +249,25 @@ pub struct Rule {
     pub bucket_salt: String,
 }
 
+#[derive(SimpleObject)]
+#[graphql(name = "FeatureFlagsConstraintGroup")]
+pub struct ConstraintGroup {
+    /// Any one of these matching satisfies the group.
+    pub constraints: Vec<Constraint>,
+}
+
 #[ComplexObject]
 impl Rule {
+    /// `constraintGroups` as objects, for clients that cannot hold a list of lists.
+    async fn groups(&self) -> Vec<ConstraintGroup> {
+        self.constraint_groups
+            .iter()
+            .map(|constraints| ConstraintGroup {
+                constraints: constraints.clone(),
+            })
+            .collect()
+    }
+
     async fn segment(&self, ctx: &Context<'_>) -> Result<Option<Segment>> {
         match &self.segment_key {
             Some(key) => Segment::load(ctx, key).await.map(Some),

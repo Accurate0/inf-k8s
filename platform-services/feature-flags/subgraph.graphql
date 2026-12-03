@@ -29,6 +29,13 @@ type FeatureFlagsConstraint {
 	values: [JSON!]!
 }
 
+type FeatureFlagsConstraintGroup {
+	"""
+	Any one of these matching satisfies the group.
+	"""
+	constraints: [FeatureFlagsConstraint!]!
+}
+
 input FeatureFlagsConstraintInput {
 	attribute: String!
 	operator: FeatureFlagsConstraintOperator!
@@ -132,6 +139,10 @@ type FeatureFlagsRule {
 	"""
 	constraintGroups: [[FeatureFlagsConstraint!]!]!
 	bucketSalt: String!
+	"""
+	`constraintGroups` as objects, for clients that cannot hold a list of lists.
+	"""
+	groups: [FeatureFlagsConstraintGroup!]!
 	segment: FeatureFlagsSegment
 }
 
