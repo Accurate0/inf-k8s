@@ -80,6 +80,19 @@ interface AppYaml {
   }[];
 }
 
+interface ExternalSecret {
+  metadata: Metadata;
+  spec?: {
+    refreshInterval?: string;
+    secretStoreRef?: { name?: string; kind?: string };
+    target?: { name?: string };
+  };
+  status?: {
+    refreshTime?: string;
+    conditions?: { type: string; status: string; reason?: string; message?: string }[];
+  };
+}
+
 interface SourceModel {
   repository: string;
   path: string;
@@ -633,6 +646,41 @@ export function resolvers(sources: Sources): Resolvers {
       });
   };
 
+  // flux labels what each helm release and kustomization applies with its owner's name
+  const appSecrets = async (target: App) => {
+    const releases = new Set(target.releases.map((release) => release.metadata.name));
+    const kustomizations = new Set(
+      [target.kustomization, ...target.kustomizations].map((ks) => ks.metadata.name),
+    );
+
+    return (await kubernetes.list<ExternalSecret>(paths.externalSecrets))
+      .filter((secret) => {
+        const labels = secret.metadata.labels ?? {};
+        const release = labels['helm.toolkit.fluxcd.io/name'];
+        const kustomization = labels['kustomize.toolkit.fluxcd.io/name'];
+        return (
+          (release !== undefined && releases.has(release)) ||
+          (kustomization !== undefined && kustomizations.has(kustomization))
+        );
+      })
+      .sort((a, b) => a.metadata.name.localeCompare(b.metadata.name))
+      .map((secret) => {
+        const ready = secret.status?.conditions?.find((c) => c.type === 'Ready');
+        return {
+          name: secret.metadata.name,
+          namespace: secret.metadata.namespace ?? 'default',
+          secretName: secret.spec?.target?.name ?? secret.metadata.name,
+          store: secret.spec?.secretStoreRef?.name ?? null,
+          storeKind: secret.spec?.secretStoreRef?.kind ?? null,
+          ready: ready?.status === 'True',
+          reason: ready?.reason ?? null,
+          message: ready?.message ?? null,
+          refreshedAt: secret.status?.refreshTime ?? null,
+          refreshInterval: secret.spec?.refreshInterval ?? null,
+        };
+      });
+  };
+
   const findApp = async (name: string) => {
     const found = assemble(name, await cluster());
     return found ? app(found) : null;
@@ -951,6 +999,7 @@ export function resolvers(sources: Sources): Resolvers {
       source: ({ app }: AppModel) => appSource(app),
       history: ({ app }: AppModel, { limit }: { limit: number }) =>
         appHistory(app, clamp(limit, 1, 100)),
+      secrets: ({ app }: AppModel) => appSecrets(app),
     },
 
     FluxAppSource: {
@@ -1049,6 +1098,13 @@ export function resolvers(sources: Sources): Resolvers {
       desired: ({ workload }: WorkloadModel) => replicas(workload).desired,
       images: ({ workload }: WorkloadModel) => containerImages(workload),
       restarts: ({ pods }: WorkloadModel) => health(pods).restarts,
+      usageHistory: ({ workload }: WorkloadModel, { hours }: { hours: number }) =>
+        prometheus.workloadHistory(
+          workload.metadata.namespace ?? 'default',
+          workload.kind,
+          workload.metadata.name,
+          clamp(hours, 1, 24 * 7),
+        ),
       waitingReason: ({ pods }: WorkloadModel) => health(pods).waitingReason ?? null,
       pods: ({ pods }: WorkloadModel) =>
         [...pods].sort((a, b) => a.metadata.name.localeCompare(b.metadata.name)),

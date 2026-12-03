@@ -28,6 +28,23 @@ interface Sample {
   value: [number, string];
 }
 
+interface RangeSample {
+  metric: Record<string, string | undefined>;
+  values: [number, string][];
+}
+
+export interface Point {
+  at: string;
+  value: number;
+}
+
+export interface UsageHistory {
+  cpu: Point[];
+  memory: Point[];
+}
+
+const HISTORY_POINTS = 120;
+
 const TIMEOUT_MS = 8_000;
 const TTL_MS = 15_000;
 
@@ -67,6 +84,40 @@ export class Prometheus {
   constructor(url: string, fetcher: typeof fetch = fetch) {
     this.#url = url.replace(/\/+$/, '');
     this.#fetch = tracedFetch('prometheus', fetcher);
+  }
+
+  // summed over the workload's pods, past and present, through kube-prometheus's pod owner rule
+  workloadHistory(
+    namespace: string,
+    kind: string,
+    name: string,
+    hours: number,
+  ): Promise<UsageHistory> {
+    const owner = `namespace_workload_pod:kube_pod_owner:relabel{namespace=${JSON.stringify(namespace)},workload=${JSON.stringify(name)},workload_type=${JSON.stringify(kind.toLowerCase())}}`;
+    const scope = `namespace=${JSON.stringify(namespace)}`;
+    const sum = (series: string) =>
+      `sum(${series}{${scope}} * on(namespace, pod) group_left(workload) ${owner})`;
+
+    return this.#cached(`history:${namespace}/${kind}/${name}/${hours}`, async () => {
+      const end = Math.floor(Date.now() / 1000);
+      const start = end - hours * 3600;
+      const step = Math.max(15, Math.floor((hours * 3600) / HISTORY_POINTS));
+      const [cpu, memory] = await Promise.all([
+        this.#queryRange(
+          sum('node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m'),
+          start,
+          end,
+          step,
+        ),
+        this.#queryRange(
+          sum('node_namespace_pod_container:container_memory_working_set_bytes'),
+          start,
+          end,
+          step,
+        ),
+      ]);
+      return { cpu, memory };
+    });
   }
 
   namespaceUsage(namespace: string): Promise<Map<string, Usage>> {
@@ -245,6 +296,29 @@ export class Prometheus {
       }
     });
     return usage;
+  }
+
+  async #queryRange(query: string, start: number, end: number, step: number): Promise<Point[]> {
+    const params = new URLSearchParams({
+      query,
+      start: String(start),
+      end: String(end),
+      step: String(step),
+    });
+    const response = await this.#fetch(`${this.#url}/api/v1/query_range?${params}`, {
+      template: '/api/v1/query_range',
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      throw new Error(`prometheus range query returned ${response.status}`);
+    }
+
+    const body = (await response.json()) as { data?: { result?: RangeSample[] } };
+    return (body.data?.result?.[0]?.values ?? []).flatMap(([at, raw]) => {
+      const value = Number(raw);
+      return Number.isFinite(value) ? [{ at: new Date(at * 1000).toISOString(), value }] : [];
+    });
   }
 
   async #query(query: string): Promise<Sample[]> {
