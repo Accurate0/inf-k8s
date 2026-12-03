@@ -171,11 +171,31 @@ type FluxApp implements Node
 	The app.yaml Flux last applied, null for apps not rendered from one.
 	"""
 	source: FluxAppSource @cost(weight: 5)
+	"""
+	Commits to the app's own directory and its manifests, newest first.
+	"""
+	history(limit: Int! = 30): [FluxAppChange!] @cost(weight: 5) @listSize(assumedSize: 30)
 }
 
 """
 An app.yaml Flux applies, read from the repository at the commit Flux last applied.
 """
+type FluxAppChange {
+	sha: String!
+	title: String!
+	author: String
+	committedAt: DateTime
+	url: String!
+	"""
+	`source` for the app's own directory, `deploy` for an image tag bump, `manifest` for its other manifests.
+	"""
+	kind: String!
+	"""
+	Whether Flux has applied it; null when the app carries no applied commit.
+	"""
+	live: Boolean
+}
+
 type FluxAppSource {
 	"""
 	e.g. platform-services/bridge/app.yaml

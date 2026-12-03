@@ -24,7 +24,11 @@ export interface ForgejoJobJson {
 export interface ForgejoCommitJson {
   sha: string;
   html_url?: string;
-  commit: { message: string; author?: { name?: string; date?: string } };
+  commit: {
+    message: string;
+    author?: { name?: string; date?: string };
+    committer?: { date?: string };
+  };
 }
 
 export interface ForgejoRepositoryJson {
@@ -144,6 +148,28 @@ export class Forgejo {
     return this.#json(
       `/repos/${repository}/git/commits/${sha}`,
       '/repos/{owner}/{repo}/git/commits/{sha}',
+    );
+  }
+
+  async commits(
+    repository: string,
+    branch: string,
+    path: string,
+    limit: number,
+  ): Promise<ForgejoCommitJson[]> {
+    const query = new URLSearchParams({
+      sha: branch,
+      path,
+      limit: String(limit),
+      stat: 'false',
+      verification: 'false',
+      files: 'false',
+    });
+    return (
+      (await this.#json<ForgejoCommitJson[]>(
+        `/repos/${repository}/commits?${query.toString()}`,
+        '/repos/{owner}/{repo}/commits',
+      )) ?? []
     );
   }
 

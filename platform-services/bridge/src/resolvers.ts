@@ -584,6 +584,55 @@ export function resolvers(sources: Sources): Resolvers {
     return { repository, path, commit, text, spec };
   };
 
+  // commits to the app's own directory and its manifests, newest first; flux has applied those
+  // committed no later than the commit stamped on the app, which hand-written apps don't carry
+  const appHistory = async (target: App, limit: number) => {
+    const repository = sources.buildRepository;
+    const branch = await defaultBranch(repository);
+    const own = appPath(target)?.replace(/\/[^/]+$/, '');
+    const manifests = target.kustomization.spec.path?.replace(/^\.\//, '').split('/')[0];
+
+    const [ownCommits, manifestCommits] = await Promise.all([
+      own ? forgejo.commits(repository, branch, own, limit) : [],
+      manifests ? forgejo.commits(repository, branch, `kubernetes/${manifests}`, limit) : [],
+    ]);
+
+    const applied = commitOf(revision(target));
+    const appliedAt = applied
+      ? (await forgejo.commit(repository, applied))?.commit.committer?.date
+      : undefined;
+
+    const changes = new Map<string, { json: ForgejoCommitJson; kind: string }>();
+    for (const json of manifestCommits) {
+      const title = json.commit.message.split('\n')[0] ?? '';
+      changes.set(json.sha, { json, kind: /^deploy\b/.test(title) ? 'deploy' : 'manifest' });
+    }
+    for (const json of ownCommits) {
+      changes.set(json.sha, { json, kind: 'source' });
+    }
+
+    const at = (json: ForgejoCommitJson) => json.commit.committer?.date ?? json.commit.author?.date;
+
+    return [...changes.values()]
+      .sort((a, b) => (at(b.json) ?? '').localeCompare(at(a.json) ?? ''))
+      .slice(0, limit)
+      .map(({ json, kind }) => {
+        const committedAt = at(json);
+        return {
+          sha: json.sha,
+          title: json.commit.message.split('\n')[0] ?? '',
+          author: json.commit.author?.name ?? null,
+          committedAt: committedAt ?? null,
+          url: json.html_url ?? `${forgejo.publicUrl}/${repository}/commit/${json.sha}`,
+          kind,
+          live:
+            appliedAt && committedAt
+              ? new Date(committedAt).getTime() <= new Date(appliedAt).getTime()
+              : null,
+        };
+      });
+  };
+
   const findApp = async (name: string) => {
     const found = assemble(name, await cluster());
     return found ? app(found) : null;
@@ -900,6 +949,8 @@ export function resolvers(sources: Sources): Resolvers {
       images: ({ app }: AppModel): ImageModel[] => app.images.map((image) => ({ app, image })),
       workloads: ({ app }: AppModel) => appWorkloads(app),
       source: ({ app }: AppModel) => appSource(app),
+      history: ({ app }: AppModel, { limit }: { limit: number }) =>
+        appHistory(app, clamp(limit, 1, 100)),
     },
 
     FluxAppSource: {
