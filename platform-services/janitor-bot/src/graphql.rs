@@ -369,6 +369,17 @@ impl QueryRoot {
         rules(ctx)
     }
 
+    /// The repositories janitor watches, whose open pull requests the cron re-evaluates.
+    #[graphql(requires_scopes = "janitor:rule:read")]
+    async fn janitor_repositories(&self, ctx: &Context<'_>) -> Vec<ForgejoRepository> {
+        state(ctx)
+            .orchestrator
+            .watch_repos()
+            .into_iter()
+            .map(|(owner, repo)| ForgejoRepository::new(format!("{owner}/{repo}")))
+            .collect()
+    }
+
     /// This replica's counters and histograms, as Prometheus scrapes them.
     #[graphql(requires_scopes = "janitor:rule:read")]
     async fn janitor_metrics(&self) -> Vec<MetricSample> {

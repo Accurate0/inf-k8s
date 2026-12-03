@@ -372,6 +372,7 @@
         "Query.janitorEvaluations",
         "Query.janitorHealth",
         "Query.janitorMetrics",
+        "Query.janitorRepositories",
         "Query.janitorRules"
       ]
     },

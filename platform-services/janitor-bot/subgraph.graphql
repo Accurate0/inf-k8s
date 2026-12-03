@@ -154,6 +154,10 @@ interface Node {
 type Query {
 	janitorRules: [JanitorRule!]! @requiresScopes(scopes: [["janitor:rule:read"]])
 	"""
+	The repositories janitor watches, whose open pull requests the cron re-evaluates.
+	"""
+	janitorRepositories: [ForgejoRepository!]! @requiresScopes(scopes: [["janitor:rule:read"]])
+	"""
 	This replica's counters and histograms, as Prometheus scrapes them.
 	"""
 	janitorMetrics: [JanitorMetricSample!]! @requiresScopes(scopes: [["janitor:rule:read"]])
