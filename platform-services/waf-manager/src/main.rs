@@ -12,7 +12,6 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
-use tower_http::services::ServeDir;
 use waf_manager::controller::{
     Context, SYNC_DEBOUNCE, block_error_policy, policy_error_policy, reconcile_block,
     reconcile_policy,
@@ -164,10 +163,9 @@ async fn main() -> Result<()> {
         }
     };
 
-    let app = Routes::router(state.clone())
+    let app = Routes::router()
         .merge(api::Api::router(state))
         .merge(graph)
-        .nest_service("/static", ServeDir::new("static"))
         .layer(OtelInResponseLayer)
         .layer(OtelAxumLayer::default().filter(|path| !matches!(path, "/health" | "/metrics")));
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000")

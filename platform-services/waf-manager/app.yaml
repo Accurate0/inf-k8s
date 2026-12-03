@@ -65,24 +65,6 @@ resources:
           description: add and remove allowlist entries
           grantedBy:
             - {groups: [waf_admins]}
-  - name: waf-manager-route
-    type: route
-    auth:
-      mode: oidc
-      client: waf-manager
-      scopes: [openid, email, profile]
-      forwardAccessToken: true
-      jwt:
-        cacheDuration: 3600s
-        claimToHeaders:
-          - {claim: preferred_username, header: x-waf-user}
-          - {claim: name, header: x-waf-user-name}
-          - {claim: email, header: x-waf-user-email}
-          - {claim: sub, header: x-waf-user-sub}
-    gateways:
-      - {gateway: internal-gateway, hosts: [waf-manager.ortzi.cloud]}
-    backend: {name: api, port: 80}
-    paths: [/]
   - name: waf-manager-api
     type: route
     auth: {mode: jwt, clients: [waf-manager-cli, waf-manager]}

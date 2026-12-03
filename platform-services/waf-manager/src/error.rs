@@ -27,9 +27,6 @@ pub enum Error {
     #[error("unexpected response from loki: {0}")]
     Loki(String),
 
-    #[error("template render failed: {0}")]
-    Render(String),
-
     #[error("unauthorized: {0}")]
     Unauthorized(String),
 
