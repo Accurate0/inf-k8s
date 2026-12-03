@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<4d106d98a0937384d2adf468e8ca9cc8>>
+ * @generated SignedSource<<575f0a721e239a161b5efea2c331cf78>>
  * @lightSyntaxTransform
  */
 
@@ -15,7 +15,7 @@ export type FlagPageArchiveMutation$variables = {
 };
 export type FlagPageArchiveMutation$data = {
   readonly featureFlagsArchiveFlag: {
-    readonly " $fragmentSpreads": FragmentRefs<"flags_flag">;
+    readonly " $fragmentSpreads": FragmentRefs<"flag_fields">;
   };
 };
 export type FlagPageArchiveMutation = {
@@ -81,7 +81,7 @@ return {
           {
             "args": null,
             "kind": "FragmentSpread",
-            "name": "flags_flag"
+            "name": "flag_fields"
           }
         ],
         "storageKey": null
@@ -214,30 +214,41 @@ return {
               {
                 "alias": null,
                 "args": null,
-                "concreteType": "FeatureFlagsConstraint",
+                "concreteType": "FeatureFlagsConstraintGroup",
                 "kind": "LinkedField",
-                "name": "constraintGroups",
+                "name": "groups",
                 "plural": true,
                 "selections": [
                   {
                     "alias": null,
                     "args": null,
-                    "kind": "ScalarField",
-                    "name": "attribute",
-                    "storageKey": null
-                  },
-                  {
-                    "alias": null,
-                    "args": null,
-                    "kind": "ScalarField",
-                    "name": "operator",
-                    "storageKey": null
-                  },
-                  {
-                    "alias": null,
-                    "args": null,
-                    "kind": "ScalarField",
-                    "name": "values",
+                    "concreteType": "FeatureFlagsConstraint",
+                    "kind": "LinkedField",
+                    "name": "constraints",
+                    "plural": true,
+                    "selections": [
+                      {
+                        "alias": null,
+                        "args": null,
+                        "kind": "ScalarField",
+                        "name": "attribute",
+                        "storageKey": null
+                      },
+                      {
+                        "alias": null,
+                        "args": null,
+                        "kind": "ScalarField",
+                        "name": "operator",
+                        "storageKey": null
+                      },
+                      {
+                        "alias": null,
+                        "args": null,
+                        "kind": "ScalarField",
+                        "name": "values",
+                        "storageKey": null
+                      }
+                    ],
                     "storageKey": null
                   }
                 ],
@@ -252,16 +263,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "21c3943b7996d0364391e187638e7056",
+    "cacheID": "7b898533ba69af7bf11bf4283cef7e48",
     "id": null,
     "metadata": {},
     "name": "FlagPageArchiveMutation",
     "operationKind": "mutation",
-    "text": "mutation FlagPageArchiveMutation(\n  $key: String!\n  $archived: Boolean!\n) {\n  featureFlagsArchiveFlag(key: $key, archived: $archived) {\n    ...flags_flag\n    id\n  }\n}\n\nfragment flags_flag on FeatureFlagsFlag {\n  id\n  key\n  valueType\n  enabled\n  archived\n  defaultVariantKey\n  variants {\n    key\n    value\n  }\n  rules {\n    rank\n    segmentKey\n    variantKey\n    bucketSalt\n    distributions {\n      variantKey\n      weight\n    }\n    constraintGroups {\n      attribute\n      operator\n      values\n    }\n  }\n}\n"
+    "text": "mutation FlagPageArchiveMutation(\n  $key: String!\n  $archived: Boolean!\n) {\n  featureFlagsArchiveFlag(key: $key, archived: $archived) {\n    ...flag_fields\n    id\n  }\n}\n\nfragment flag_fields on FeatureFlagsFlag {\n  id\n  key\n  valueType\n  enabled\n  archived\n  defaultVariantKey\n  variants {\n    key\n    value\n  }\n  rules {\n    rank\n    segmentKey\n    variantKey\n    bucketSalt\n    distributions {\n      variantKey\n      weight\n    }\n    groups {\n      constraints {\n        attribute\n        operator\n        values\n      }\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "6dcf910ba4079b8c035282b24942d3b7";
+(node as any).hash = "307c6db5758081c7c6393f94409be1f7";
 
 export default node;

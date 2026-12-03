@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<55cc54c020fe85f8c665b4b98b88670c>>
+ * @generated SignedSource<<e536863536f3fcae08fed51567385d0a>>
  * @lightSyntaxTransform
  */
 
@@ -25,7 +25,7 @@ export type SegmentsTabUpdateMutation$variables = {
 };
 export type SegmentsTabUpdateMutation$data = {
   readonly featureFlagsUpdateSegment: {
-    readonly " $fragmentSpreads": FragmentRefs<"SegmentsTab_segment">;
+    readonly " $fragmentSpreads": FragmentRefs<"flag_segment">;
   };
 };
 export type SegmentsTabUpdateMutation = {
@@ -66,7 +66,7 @@ return {
           {
             "args": null,
             "kind": "FragmentSpread",
-            "name": "SegmentsTab_segment"
+            "name": "flag_segment"
           }
         ],
         "storageKey": null
@@ -148,16 +148,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "38f8c7dd7793f83e3a479a04dd5ce36e",
+    "cacheID": "b7e20c12adc25d8e7a1447285d99825b",
     "id": null,
     "metadata": {},
     "name": "SegmentsTabUpdateMutation",
     "operationKind": "mutation",
-    "text": "mutation SegmentsTabUpdateMutation(\n  $input: FeatureFlagsSegmentInput!\n) {\n  featureFlagsUpdateSegment(input: $input) {\n    ...SegmentsTab_segment\n    id\n  }\n}\n\nfragment SegmentsTab_segment on FeatureFlagsSegment {\n  id\n  key\n  name\n  constraints {\n    attribute\n    operator\n    values\n  }\n}\n"
+    "text": "mutation SegmentsTabUpdateMutation(\n  $input: FeatureFlagsSegmentInput!\n) {\n  featureFlagsUpdateSegment(input: $input) {\n    ...flag_segment\n    id\n  }\n}\n\nfragment flag_segment on FeatureFlagsSegment {\n  id\n  key\n  name\n  constraints {\n    attribute\n    operator\n    values\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "6df8236a3ababf7ff4040e5fd887caeb";
+(node as any).hash = "5d00ac1874aeffaef7c8853c28ced2e4";
 
 export default node;

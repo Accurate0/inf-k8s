@@ -1,9 +1,13 @@
-import { Fragment, useState } from 'react';
+import { Fragment, Suspense, useState } from 'react';
+import { graphql, useLazyLoadQuery } from 'react-relay';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { Sparkline } from '@/components/Sparkline';
 import { Card, Dot, Empty, External, Meter, Pill, Tag } from '@/components/ui';
 import { ago, bytes, cores, shortRef } from '@/lib/format';
 import { grafanaLogs, grafanaMetrics, registryImage } from '@/lib/links';
 import { WAITING_TEXT, waitingHealth, workloadHealth } from '@/lib/status';
 import type { AppData } from '../AppPage';
+import type { WorkloadsTabHistoryQuery } from './__generated__/WorkloadsTabHistoryQuery.graphql';
 import { ContainerRow, Events, RestartButton, type Workload } from './parts';
 
 export function WorkloadsTab({ app }: { app: AppData }) {
@@ -15,6 +19,7 @@ export function WorkloadsTab({ app }: { app: AppData }) {
       {app.workloads.map((workload) => (
         <WorkloadCard
           key={`${workload.namespace}/${workload.kind}/${workload.name}`}
+          appName={app.name}
           workload={workload}
         />
       ))}
@@ -56,7 +61,7 @@ function perContainer(workload: Workload): (Usage & { name: string })[] {
   return [...byName].map(([name, usage]) => ({ name, ...usage }));
 }
 
-function WorkloadCard({ workload }: { workload: Workload }) {
+function WorkloadCard({ appName, workload }: { appName: string; workload: Workload }) {
   const [events, setEvents] = useState(false);
   const r = workload.resources;
   const warnings = workload.events?.filter((e) => e.type === 'Warning').length ?? 0;
@@ -135,6 +140,11 @@ function WorkloadCard({ workload }: { workload: Workload }) {
             {r.memoryPeak != null ? (
               <p className="text-xs text-muted">24h memory peak {bytes(r.memoryPeak)}</p>
             ) : null}
+            <ErrorBoundary fallback={() => null}>
+              <Suspense fallback={<div className="h-24" />}>
+                <UsageCharts appName={appName} workload={workload} />
+              </Suspense>
+            </ErrorBoundary>
           </div>
         ) : null}
       </div>
@@ -199,5 +209,49 @@ function WorkloadCard({ workload }: { workload: Workload }) {
         {events ? <Events events={workload.events} /> : null}
       </div>
     </Card>
+  );
+}
+
+// every card asks the same query, which relay sends once
+function UsageCharts({ appName, workload }: { appName: string; workload: Workload }) {
+  const data = useLazyLoadQuery<WorkloadsTabHistoryQuery>(
+    graphql`
+      query WorkloadsTabHistoryQuery($name: String!) {
+        fluxApp(name: $name) {
+          workloads {
+            kind
+            name
+            namespace
+            usageHistory(hours: 24) {
+              cpu {
+                at
+                value
+              }
+              memory {
+                at
+                value
+              }
+            }
+          }
+        }
+      }
+    `,
+    { name: appName },
+    { fetchPolicy: 'store-or-network' },
+  );
+
+  const history = data.fluxApp?.workloads?.find(
+    (w) =>
+      w.kind === workload.kind && w.name === workload.name && w.namespace === workload.namespace,
+  )?.usageHistory;
+  if (!history) {
+    return null;
+  }
+
+  return (
+    <div className="space-y-2 pt-1">
+      <Sparkline points={history.cpu} label="CPU, 24h" format={(n) => cores(n)} />
+      <Sparkline points={history.memory} label="Memory, 24h" format={(n) => bytes(n)} />
+    </div>
   );
 }

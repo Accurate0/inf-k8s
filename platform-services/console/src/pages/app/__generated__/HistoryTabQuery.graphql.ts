@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<6da0f1d13ca7b4f91b60b5e04d0f3321>>
+ * @generated SignedSource<<75486dbfb9ae0f525730199ea15d1344>>
  * @lightSyntaxTransform
  */
 
@@ -13,8 +13,16 @@ export type HistoryTabQuery$variables = {
 };
 export type HistoryTabQuery$data = {
   readonly fluxApp: {
+    readonly history: ReadonlyArray<{
+      readonly author: string | null | undefined;
+      readonly committedAt: string | null | undefined;
+      readonly kind: string;
+      readonly live: boolean | null | undefined;
+      readonly sha: string;
+      readonly title: string;
+      readonly url: string;
+    }> | null | undefined;
     readonly janitorEvaluations: ReadonlyArray<{
-      readonly elapsedMs: number;
       readonly eventKey: string;
       readonly eventKind: string;
       readonly matchedRules: ReadonlyArray<{
@@ -47,6 +55,72 @@ v1 = [
 ],
 v2 = {
   "alias": null,
+  "args": [
+    {
+      "kind": "Literal",
+      "name": "limit",
+      "value": 40
+    }
+  ],
+  "concreteType": "FluxAppChange",
+  "kind": "LinkedField",
+  "name": "history",
+  "plural": true,
+  "selections": [
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "sha",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "title",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "author",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "committedAt",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "url",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "kind",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "live",
+      "storageKey": null
+    }
+  ],
+  "storageKey": "history(limit:40)"
+},
+v3 = {
+  "alias": null,
   "args": null,
   "concreteType": "JanitorEvaluation",
   "kind": "LinkedField",
@@ -72,13 +146,6 @@ v2 = {
       "args": null,
       "kind": "ScalarField",
       "name": "eventKey",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "elapsedMs",
       "storageKey": null
     },
     {
@@ -124,7 +191,8 @@ return {
         "name": "fluxApp",
         "plural": false,
         "selections": [
-          (v2/*:: as any*/)
+          (v2/*:: as any*/),
+          (v3/*:: as any*/)
         ],
         "storageKey": null
       }
@@ -147,6 +215,7 @@ return {
         "plural": false,
         "selections": [
           (v2/*:: as any*/),
+          (v3/*:: as any*/),
           {
             "alias": null,
             "args": null,
@@ -160,16 +229,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "2e06540073664fc598fbcfe59173232b",
+    "cacheID": "7171dcc0dd75e6df5d4160c702259068",
     "id": null,
     "metadata": {},
     "name": "HistoryTabQuery",
     "operationKind": "query",
-    "text": "query HistoryTabQuery(\n  $name: String!\n) {\n  fluxApp(name: $name) {\n    janitorEvaluations {\n      timestamp\n      eventKind\n      eventKey\n      elapsedMs\n      matchedRules {\n        name\n        dryRun\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query HistoryTabQuery(\n  $name: String!\n) {\n  fluxApp(name: $name) {\n    history(limit: 40) {\n      sha\n      title\n      author\n      committedAt\n      url\n      kind\n      live\n    }\n    janitorEvaluations {\n      timestamp\n      eventKind\n      eventKey\n      matchedRules {\n        name\n        dryRun\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "7357681c0ad466be97b920f8ddca6c19";
+(node as any).hash = "af02a45ebfae4f5b005ecfff7a5e6b5f";
 
 export default node;

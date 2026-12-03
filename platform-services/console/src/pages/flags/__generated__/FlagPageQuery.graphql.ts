@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<e7d108c192d3e77d874b9b0550299397>>
+ * @generated SignedSource<<df1f624a112fc007c2de9556fa5ec8d6>>
  * @lightSyntaxTransform
  */
 
@@ -32,14 +32,16 @@ export type FlagPageQuery$data = {
     readonly key: string;
     readonly rules: ReadonlyArray<{
       readonly bucketSalt: string;
-      readonly constraintGroups: ReadonlyArray<ReadonlyArray<{
-        readonly attribute: string;
-        readonly operator: FeatureFlagsConstraintOperator;
-        readonly values: ReadonlyArray<unknown>;
-      }>>;
       readonly distributions: ReadonlyArray<{
         readonly variantKey: string;
         readonly weight: number;
+      }>;
+      readonly groups: ReadonlyArray<{
+        readonly constraints: ReadonlyArray<{
+          readonly attribute: string;
+          readonly operator: FeatureFlagsConstraintOperator;
+          readonly values: ReadonlyArray<unknown>;
+        }>;
       }>;
       readonly rank: number;
       readonly segmentKey: string | null | undefined;
@@ -205,30 +207,41 @@ v4 = {
         {
           "alias": null,
           "args": null,
-          "concreteType": "FeatureFlagsConstraint",
+          "concreteType": "FeatureFlagsConstraintGroup",
           "kind": "LinkedField",
-          "name": "constraintGroups",
+          "name": "groups",
           "plural": true,
           "selections": [
             {
               "alias": null,
               "args": null,
-              "kind": "ScalarField",
-              "name": "attribute",
-              "storageKey": null
-            },
-            {
-              "alias": null,
-              "args": null,
-              "kind": "ScalarField",
-              "name": "operator",
-              "storageKey": null
-            },
-            {
-              "alias": null,
-              "args": null,
-              "kind": "ScalarField",
-              "name": "values",
+              "concreteType": "FeatureFlagsConstraint",
+              "kind": "LinkedField",
+              "name": "constraints",
+              "plural": true,
+              "selections": [
+                {
+                  "alias": null,
+                  "args": null,
+                  "kind": "ScalarField",
+                  "name": "attribute",
+                  "storageKey": null
+                },
+                {
+                  "alias": null,
+                  "args": null,
+                  "kind": "ScalarField",
+                  "name": "operator",
+                  "storageKey": null
+                },
+                {
+                  "alias": null,
+                  "args": null,
+                  "kind": "ScalarField",
+                  "name": "values",
+                  "storageKey": null
+                }
+              ],
               "storageKey": null
             }
           ],
@@ -363,16 +376,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "2e612f470c13a762a65ab7c4e2c00e17",
+    "cacheID": "be2450216b7bd170c91d5f42ed4753de",
     "id": null,
     "metadata": {},
     "name": "FlagPageQuery",
     "operationKind": "query",
-    "text": "query FlagPageQuery(\n  $key: String!\n) {\n  featureFlag(key: $key) {\n    id\n    key\n    valueType\n    enabled\n    archived\n    defaultVariantKey\n    variants {\n      key\n      value\n    }\n    rules {\n      rank\n      segmentKey\n      variantKey\n      bucketSalt\n      distributions {\n        variantKey\n        weight\n      }\n      constraintGroups {\n        attribute\n        operator\n        values\n      }\n    }\n    history(limit: 50) {\n      id\n      version\n      actor\n      action\n      targetKind\n      targetKey\n      detail\n      createdAt\n    }\n  }\n  featureFlagsSegments {\n    key\n    name\n    id\n  }\n}\n"
+    "text": "query FlagPageQuery(\n  $key: String!\n) {\n  featureFlag(key: $key) {\n    id\n    key\n    valueType\n    enabled\n    archived\n    defaultVariantKey\n    variants {\n      key\n      value\n    }\n    rules {\n      rank\n      segmentKey\n      variantKey\n      bucketSalt\n      distributions {\n        variantKey\n        weight\n      }\n      groups {\n        constraints {\n          attribute\n          operator\n          values\n        }\n      }\n    }\n    history(limit: 50) {\n      id\n      version\n      actor\n      action\n      targetKind\n      targetKey\n      detail\n      createdAt\n    }\n  }\n  featureFlagsSegments {\n    key\n    name\n    id\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "bb3b26f467e3bfcc86de4c8000f282d5";
+(node as any).hash = "ced6fdf00137d1b521e9b6168c5d07d8";
 
 export default node;

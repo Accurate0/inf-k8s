@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<c8f08833c5f8c6a3a03a100b2bdfd7b2>>
+ * @generated SignedSource<<cf5ac605d695e2effe446514a3c29c07>>
  * @lightSyntaxTransform
  */
 
@@ -19,14 +19,16 @@ export type flag_fields$data = {
   readonly key: string;
   readonly rules: ReadonlyArray<{
     readonly bucketSalt: string;
-    readonly constraintGroups: ReadonlyArray<ReadonlyArray<{
-      readonly attribute: string;
-      readonly operator: FeatureFlagsConstraintOperator;
-      readonly values: ReadonlyArray<unknown>;
-    }>>;
     readonly distributions: ReadonlyArray<{
       readonly variantKey: string;
       readonly weight: number;
+    }>;
+    readonly groups: ReadonlyArray<{
+      readonly constraints: ReadonlyArray<{
+        readonly attribute: string;
+        readonly operator: FeatureFlagsConstraintOperator;
+        readonly values: ReadonlyArray<unknown>;
+      }>;
     }>;
     readonly rank: number;
     readonly segmentKey: string | null | undefined;
@@ -172,30 +174,41 @@ return {
         {
           "alias": null,
           "args": null,
-          "concreteType": "FeatureFlagsConstraint",
+          "concreteType": "FeatureFlagsConstraintGroup",
           "kind": "LinkedField",
-          "name": "constraintGroups",
+          "name": "groups",
           "plural": true,
           "selections": [
             {
               "alias": null,
               "args": null,
-              "kind": "ScalarField",
-              "name": "attribute",
-              "storageKey": null
-            },
-            {
-              "alias": null,
-              "args": null,
-              "kind": "ScalarField",
-              "name": "operator",
-              "storageKey": null
-            },
-            {
-              "alias": null,
-              "args": null,
-              "kind": "ScalarField",
-              "name": "values",
+              "concreteType": "FeatureFlagsConstraint",
+              "kind": "LinkedField",
+              "name": "constraints",
+              "plural": true,
+              "selections": [
+                {
+                  "alias": null,
+                  "args": null,
+                  "kind": "ScalarField",
+                  "name": "attribute",
+                  "storageKey": null
+                },
+                {
+                  "alias": null,
+                  "args": null,
+                  "kind": "ScalarField",
+                  "name": "operator",
+                  "storageKey": null
+                },
+                {
+                  "alias": null,
+                  "args": null,
+                  "kind": "ScalarField",
+                  "name": "values",
+                  "storageKey": null
+                }
+              ],
               "storageKey": null
             }
           ],
@@ -210,6 +223,6 @@ return {
 };
 })();
 
-(node as any).hash = "e483d5dfcc5085b5ef7d2619e30c23ac";
+(node as any).hash = "1be9f7fe56a78add923a8fbb6a41af75";
 
 export default node;

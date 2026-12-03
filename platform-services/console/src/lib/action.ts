@@ -11,17 +11,21 @@ export function useAction<T extends MutationParameters>(
   const [commit, busy] = useMutation<T>(mutation);
   const allowed = useCan(scope);
 
-  const run = (variables: T['variables'], done: string, onDone?: () => void) =>
+  const run = (
+    variables: T['variables'],
+    done: string,
+    onDone?: (response: T['response']) => void,
+  ) =>
     commit({
       variables,
-      onCompleted: (_, errors) => {
+      onCompleted: (response, errors) => {
         if (errors?.length) {
           toast('error', errors.map((e) => e.message).join('; '));
           return;
         }
 
         toast('ok', done);
-        onDone?.();
+        onDone?.(response);
       },
       onError: (error) => toast('error', error.message),
     });

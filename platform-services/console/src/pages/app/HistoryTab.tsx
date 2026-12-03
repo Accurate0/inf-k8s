@@ -1,14 +1,22 @@
 import { graphql, useLazyLoadQuery } from 'react-relay';
-import { Dot, Empty, Tag } from '@/components/ui';
-import { absolute, ago } from '@/lib/format';
+import { Card, Dot, Empty, External, Pill, Tag } from '@/components/ui';
+import { absolute, ago, shortSha } from '@/lib/format';
 import type { Health } from '@/lib/status';
 import type { AppData } from '../AppPage';
 import type { HistoryTabQuery } from './__generated__/HistoryTabQuery.graphql';
 
-const KIND: Record<string, string> = { flux_sync: 'Flux sync' };
+type Entry = {
+  at: string;
+  health: Health;
+  title: React.ReactNode;
+  detail: React.ReactNode;
+};
 
-const kindLabel = (kind: string) =>
-  KIND[kind] ?? kind.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+const KIND_LABEL: Record<string, string> = {
+  deploy: 'Image deployed',
+  source: 'Source change',
+  manifest: 'Manifest change',
+};
 
 // janitor keys flux events as `<name> (<result>)`
 function parseKey(key: string): { subject: string; result?: string } {
@@ -25,17 +33,24 @@ const resultHealth = (result?: string): Health =>
         ? 'degraded'
         : 'progressing';
 
-// the janitor sees every flux sync event of the app; that's the closest thing to a sync history
 export function HistoryTab({ app }: { app: AppData }) {
   const data = useLazyLoadQuery<HistoryTabQuery>(
     graphql`
       query HistoryTabQuery($name: String!) {
         fluxApp(name: $name) {
+          history(limit: 40) {
+            sha
+            title
+            author
+            committedAt
+            url
+            kind
+            live
+          }
           janitorEvaluations {
             timestamp
             eventKind
             eventKey
-            elapsedMs
             matchedRules {
               name
               dryRun
@@ -47,42 +62,140 @@ export function HistoryTab({ app }: { app: AppData }) {
     { name: app.name },
     { fetchPolicy: 'store-and-network' },
   );
-  const events = [...(data.fluxApp?.janitorEvaluations ?? [])].reverse();
-  if (!events.length) {
-    return <Empty>No sync events recorded yet.</Empty>;
-  }
-  return (
-    <ol className="relative ml-2 border-l border-line">
-      {events.map((event, i) => {
-        const { subject, result } = parseKey(event.eventKey);
 
-        return (
-          <li key={i} className="mb-4 ml-5">
-            <Dot
-              health={resultHealth(result)}
-              className="absolute -left-[5px] mt-1.5 animate-none ring-4 ring-bg"
-            />
-            <p className="text-sm">
-              <span className="font-medium">{kindLabel(event.eventKind)}</span>
-              {result ? <span className="text-muted"> · {result}</span> : null}
-            </p>
-            <p className="text-xs text-muted">
-              <span className="font-mono">{subject}</span> ·{' '}
-              <span title={absolute(event.timestamp)}>{ago(event.timestamp)}</span>
-            </p>
-            {event.matchedRules.length ? (
-              <div className="mt-1 flex flex-wrap gap-1">
-                {event.matchedRules.map((rule) => (
-                  <Tag key={rule.name}>
-                    {rule.name}
-                    {rule.dryRun ? ' (dry run)' : ''}
-                  </Tag>
-                ))}
-              </div>
-            ) : null}
-          </li>
-        );
-      })}
-    </ol>
+  const history = data.fluxApp?.history ?? [];
+  const pending = history.filter((change) => change.live === false);
+
+  const commits: Entry[] = history
+    .filter((change) => change.live !== false && change.committedAt)
+    .map((change) => ({
+      at: change.committedAt ?? '',
+      health: change.kind === 'deploy' ? 'ready' : 'unknown',
+      title: (
+        <>
+          <span className="font-medium">{KIND_LABEL[change.kind] ?? change.kind}</span>
+          <span className="text-muted"> · {change.title}</span>
+        </>
+      ),
+      detail: (
+        <>
+          <External href={change.url} className="font-mono">
+            {shortSha(change.sha)}
+          </External>
+          {change.author ? <> · {change.author}</> : null}
+        </>
+      ),
+    }));
+
+  const syncs: Entry[] = (data.fluxApp?.janitorEvaluations ?? []).map((event) => {
+    const { subject, result } = parseKey(event.eventKey);
+    return {
+      at: event.timestamp,
+      health: resultHealth(result),
+      title: (
+        <>
+          <span className="font-medium">Flux sync</span>
+          {result ? <span className="text-muted"> · {result}</span> : null}
+        </>
+      ),
+      detail: (
+        <>
+          <span className="font-mono">{subject}</span>
+          {event.matchedRules.map((rule) => (
+            <Tag key={rule.name} className="ml-1">
+              {rule.name}
+              {rule.dryRun ? ' (dry run)' : ''}
+            </Tag>
+          ))}
+        </>
+      ),
+    };
+  });
+
+  const crashes: Entry[] = (app.workloads ?? []).flatMap((workload) =>
+    (workload.pods ?? []).flatMap((pod) =>
+      pod.containers.flatMap((container) =>
+        container.lastTermination?.finishedAt
+          ? [
+              {
+                at: container.lastTermination.finishedAt,
+                health: 'degraded' as Health,
+                title: (
+                  <>
+                    <span className="font-medium">Container exited</span>
+                    <span className="text-muted">
+                      {' '}
+                      · {container.lastTermination.reason ?? 'unknown'}
+                      {container.lastTermination.exitCode != null
+                        ? ` (${container.lastTermination.exitCode})`
+                        : ''}
+                    </span>
+                  </>
+                ),
+                detail: (
+                  <span className="font-mono">
+                    {pod.name} / {container.name} · {container.restarts} restart
+                    {container.restarts === 1 ? '' : 's'}
+                  </span>
+                ),
+              },
+            ]
+          : [],
+      ),
+    ),
+  );
+
+  const entries = [...commits, ...syncs, ...crashes].sort((a, b) => b.at.localeCompare(a.at));
+
+  return (
+    <div className="space-y-4">
+      {pending.length ? (
+        <Card
+          title={
+            <span className="flex items-center gap-2">
+              Not live yet <Pill health="progressing">{pending.length}</Pill>
+            </span>
+          }
+        >
+          <ul className="divide-y divide-line">
+            {pending.map((change) => (
+              <li key={change.sha} className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm">
+                <Tag>{change.kind}</Tag>
+                <span>{change.title}</span>
+                <span className="text-xs text-muted">
+                  <External href={change.url} className="font-mono">
+                    {shortSha(change.sha)}
+                  </External>{' '}
+                  · {change.author ?? 'unknown'} ·{' '}
+                  <span title={absolute(change.committedAt)}>{ago(change.committedAt)}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="border-t border-line px-4 py-2 text-xs text-muted">
+            Committed to main after the revision Flux last applied; source changes go live once
+            their image is built and deployed.
+          </p>
+        </Card>
+      ) : null}
+      {entries.length === 0 ? (
+        <Empty>No history recorded yet.</Empty>
+      ) : (
+        <ol className="relative ml-2 border-l border-line">
+          {entries.map((entry, i) => (
+            <li key={i} className="mb-4 ml-5">
+              <Dot
+                health={entry.health}
+                className="absolute -left-[5px] mt-1.5 animate-none ring-4 ring-bg"
+              />
+              <p className="text-sm">{entry.title}</p>
+              <p className="text-xs text-muted">
+                {entry.detail} · <span title={absolute(entry.at)}>{ago(entry.at)}</span>
+              </p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
   );
 }

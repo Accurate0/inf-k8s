@@ -30,7 +30,7 @@ export function Action<T extends MutationParameters>({
       return;
     }
 
-    run(variables, done, onDone);
+    run(variables, done, () => onDone?.());
   };
 
   return (

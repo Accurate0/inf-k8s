@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<7c994727e18eeb3735301189d7a820ae>>
+ * @generated SignedSource<<4172e475de27418019ad56e286413d58>>
  * @lightSyntaxTransform
  */
 
@@ -227,30 +227,41 @@ return {
               {
                 "alias": null,
                 "args": null,
-                "concreteType": "FeatureFlagsConstraint",
+                "concreteType": "FeatureFlagsConstraintGroup",
                 "kind": "LinkedField",
-                "name": "constraintGroups",
+                "name": "groups",
                 "plural": true,
                 "selections": [
                   {
                     "alias": null,
                     "args": null,
-                    "kind": "ScalarField",
-                    "name": "attribute",
-                    "storageKey": null
-                  },
-                  {
-                    "alias": null,
-                    "args": null,
-                    "kind": "ScalarField",
-                    "name": "operator",
-                    "storageKey": null
-                  },
-                  {
-                    "alias": null,
-                    "args": null,
-                    "kind": "ScalarField",
-                    "name": "values",
+                    "concreteType": "FeatureFlagsConstraint",
+                    "kind": "LinkedField",
+                    "name": "constraints",
+                    "plural": true,
+                    "selections": [
+                      {
+                        "alias": null,
+                        "args": null,
+                        "kind": "ScalarField",
+                        "name": "attribute",
+                        "storageKey": null
+                      },
+                      {
+                        "alias": null,
+                        "args": null,
+                        "kind": "ScalarField",
+                        "name": "operator",
+                        "storageKey": null
+                      },
+                      {
+                        "alias": null,
+                        "args": null,
+                        "kind": "ScalarField",
+                        "name": "values",
+                        "storageKey": null
+                      }
+                    ],
                     "storageKey": null
                   }
                 ],
@@ -265,12 +276,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "ca1ee7801cdfdcc2d7245c208991d4c8",
+    "cacheID": "7f44b23cf10272e762e6b6921bac2be0",
     "id": null,
     "metadata": {},
     "name": "flagUpdateMutation",
     "operationKind": "mutation",
-    "text": "mutation flagUpdateMutation(\n  $key: String!\n  $enabled: Boolean!\n  $defaultVariantKey: String!\n) {\n  featureFlagsUpdateFlag(key: $key, enabled: $enabled, defaultVariantKey: $defaultVariantKey) {\n    ...flag_fields\n    id\n  }\n}\n\nfragment flag_fields on FeatureFlagsFlag {\n  id\n  key\n  valueType\n  enabled\n  archived\n  defaultVariantKey\n  variants {\n    key\n    value\n  }\n  rules {\n    rank\n    segmentKey\n    variantKey\n    bucketSalt\n    distributions {\n      variantKey\n      weight\n    }\n    constraintGroups {\n      attribute\n      operator\n      values\n    }\n  }\n}\n"
+    "text": "mutation flagUpdateMutation(\n  $key: String!\n  $enabled: Boolean!\n  $defaultVariantKey: String!\n) {\n  featureFlagsUpdateFlag(key: $key, enabled: $enabled, defaultVariantKey: $defaultVariantKey) {\n    ...flag_fields\n    id\n  }\n}\n\nfragment flag_fields on FeatureFlagsFlag {\n  id\n  key\n  valueType\n  enabled\n  archived\n  defaultVariantKey\n  variants {\n    key\n    value\n  }\n  rules {\n    rank\n    segmentKey\n    variantKey\n    bucketSalt\n    distributions {\n      variantKey\n      weight\n    }\n    groups {\n      constraints {\n        attribute\n        operator\n        values\n      }\n    }\n  }\n}\n"
   }
 };
 })();

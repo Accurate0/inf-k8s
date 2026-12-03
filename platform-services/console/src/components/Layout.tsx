@@ -1,4 +1,5 @@
 import {
+  Bot,
   Boxes,
   Database,
   ExternalLink,
@@ -12,6 +13,8 @@ import {
   Server,
   ServerCog,
   Shield,
+  Sparkles,
+  ToggleRight,
   Workflow,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -28,7 +31,19 @@ const INFRA = [
   { label: 'Unraid', to: '/infra/unraid', icon: HardDrive, scope: 'home:api:access' },
 ];
 
-const SECURITY = [{ label: 'WAF', to: '/waf', icon: Shield, scope: 'waf:block:read' }];
+const SECTIONS = [
+  { title: 'Infrastructure', items: INFRA },
+  {
+    title: 'Services',
+    items: [
+      { label: 'WAF', to: '/waf', icon: Shield, scope: 'waf:block:read' },
+      { label: 'Feature flags', to: '/flags', icon: ToggleRight, scope: 'feature-flags:flag:read' },
+      { label: 'AI Gateway', to: '/ai', icon: Sparkles, scope: 'ai-gateway:usage:read' },
+      { label: 'Janitor', to: '/janitor', icon: Bot, scope: 'janitor:rule:read' },
+      { label: 'Registry', to: '/registry', icon: Package, scope: 'registry:package:read' },
+    ],
+  },
+];
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
@@ -40,14 +55,16 @@ const EXTERNAL = [
   { label: 'Flux', href: FLUX_UI, icon: Workflow },
   { label: 'Forgejo', href: `${FORGEJO}/${K8S_REPOSITORY}`, icon: GitBranch },
   { label: 'Grafana', href: GRAFANA, icon: LineChart },
-  { label: 'Registry', href: REGISTRY, icon: Package },
+  { label: 'Harbor', href: REGISTRY, icon: Package },
   { label: 'Kanidm', href: KANIDM, icon: KeyRound },
 ];
 
 export function Layout({ children }: { children: ReactNode }) {
   const me = useMe();
-  const infra = INFRA.filter(({ scope }) => me.scopes.has(scope));
-  const security = SECURITY.filter(({ scope }) => me.scopes.has(scope));
+  const sections = SECTIONS.map(({ title, items }) => ({
+    title,
+    items: items.filter(({ scope }) => me.scopes.has(scope)),
+  })).filter(({ items }) => items.length);
   return (
     <div className="flex min-h-screen">
       <aside className="sticky top-0 flex h-screen w-56 shrink-0 flex-col border-r border-line bg-panel">
@@ -60,32 +77,19 @@ export function Layout({ children }: { children: ReactNode }) {
             <LayoutGrid className="size-4" />
             Applications
           </NavLink>
-          {infra.length ? (
-            <>
+          {sections.map(({ title, items }) => (
+            <div key={title}>
               <p className="px-2.5 pt-5 pb-1 text-xs font-medium tracking-wide text-muted uppercase">
-                Infrastructure
+                {title}
               </p>
-              {infra.map(({ label, to, icon: Icon }) => (
+              {items.map(({ label, to, icon: Icon }) => (
                 <NavLink key={to} to={to} className={linkClass}>
                   <Icon className="size-4" />
                   {label}
                 </NavLink>
               ))}
-            </>
-          ) : null}
-          {security.length ? (
-            <>
-              <p className="px-2.5 pt-5 pb-1 text-xs font-medium tracking-wide text-muted uppercase">
-                Security
-              </p>
-              {security.map(({ label, to, icon: Icon }) => (
-                <NavLink key={to} to={to} className={linkClass}>
-                  <Icon className="size-4" />
-                  {label}
-                </NavLink>
-              ))}
-            </>
-          ) : null}
+            </div>
+          ))}
           <p className="px-2.5 pt-5 pb-1 text-xs font-medium tracking-wide text-muted uppercase">
             Elsewhere
           </p>

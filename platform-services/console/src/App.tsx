@@ -15,6 +15,12 @@ import { ProxmoxPage } from './pages/infra/ProxmoxPage';
 import { StoragePage } from './pages/infra/StoragePage';
 import { UnraidPage } from './pages/infra/UnraidPage';
 import { SignedOutPage } from './pages/SignedOutPage';
+import { AiPage } from './pages/ai/AiPage';
+import { FlagPage } from './pages/flags/FlagPage';
+import { JanitorPage } from './pages/janitor/JanitorPage';
+import { PackagePage } from './pages/registry/PackagePage';
+import { RegistryPage } from './pages/registry/RegistryPage';
+import { FlagsPage } from './pages/flags/FlagsPage';
 import { IpPage } from './pages/waf/IpPage';
 import { WafPage } from './pages/waf/WafPage';
 import { environment } from './relay';
@@ -45,6 +51,16 @@ function WafIpRoute() {
   return <IpPage key={pathname} />;
 }
 
+function PackageRoute() {
+  const { pathname } = useLocation();
+  return <PackagePage key={pathname} />;
+}
+
+function FlagRoute() {
+  const { pathname } = useLocation();
+  return <FlagPage key={pathname} />;
+}
+
 // a page's error or loading state belongs to its section, so moving to another clears it; tabs within an app keep theirs
 function Pages() {
   const { pathname } = useLocation();
@@ -63,6 +79,14 @@ function Pages() {
           <Route path="/infra/proxmox" element={<ProxmoxPage />} />
           <Route path="/infra/unraid" element={<UnraidPage />} />
           <Route path="/waf/ip/:addr" element={<WafIpRoute />} />
+          <Route path="/ai/:tab?" element={<AiPage />} />
+          <Route path="/janitor/:tab?" element={<JanitorPage />} />
+          <Route path="/registry" element={<RegistryPage />} />
+          <Route path="/registry/-/:tab" element={<RegistryPage />} />
+          <Route path="/registry/:name" element={<PackageRoute />} />
+          <Route path="/flags" element={<FlagsPage />} />
+          <Route path="/flags/-/:tab" element={<FlagsPage />} />
+          <Route path="/flags/:key" element={<FlagRoute />} />
           <Route path="/waf/:tab?" element={<WafPage />} />
         </Routes>
       </Suspense>
