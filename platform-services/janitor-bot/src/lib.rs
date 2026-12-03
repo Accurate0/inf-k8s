@@ -1,8 +1,6 @@
 pub mod auth;
-pub mod cache;
 pub mod clients;
 pub mod command;
-pub mod dashboard;
 pub mod event;
 pub mod feature_flag;
 pub mod flux;

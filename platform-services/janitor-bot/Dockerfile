@@ -38,7 +38,6 @@ USER appuser
 
 WORKDIR /opt/${BINARY_NAME}
 
-COPY --from=builder /app/platform-services/janitor-bot/static ./static
 
 RUN ln -s /usr/local/bin/${BINARY_NAME} executable
 ENTRYPOINT ["./executable"]

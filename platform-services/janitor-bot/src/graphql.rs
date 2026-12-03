@@ -375,7 +375,6 @@ impl QueryRoot {
         state(ctx)
             .orchestrator
             .watch_repos()
-            .into_iter()
             .map(|(owner, repo)| ForgejoRepository::new(format!("{owner}/{repo}")))
             .collect()
     }
