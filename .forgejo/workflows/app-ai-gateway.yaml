@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-11-24T15:10:50.513Z
+# generated at 2026-12-03T11:39:20.105Z
 name: app ai-gateway
 on:
   push:
@@ -55,7 +55,7 @@ jobs:
     runs-on: docker
     services:
       db:
-        image: timescale/timescaledb:latest-pg17@sha256:6a6b7d7a346d7c6be03a310c240706f3bbc6d7adbdf3fbc07823570b34337f5e
+        image: timescale/timescaledb:latest-pg17@sha256:844aeb5302947ea03687b2d36e385632095b1aaf5c13ecea5380b25856ea33bc
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
