@@ -503,10 +503,10 @@ fn rule(rule: gql::Rule) -> pb::Rule {
             })
             .collect(),
         constraint_groups: rule
-            .constraint_groups
+            .groups
             .into_iter()
             .map(|group| pb::ConstraintGroup {
-                constraints: group.into_iter().map(constraint).collect(),
+                constraints: group.constraints.into_iter().map(constraint).collect(),
             })
             .collect(),
         bucket_salt: rule.bucket_salt,

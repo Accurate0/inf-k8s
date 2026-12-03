@@ -244,7 +244,7 @@ pub struct Rule {
     pub segment_key: Option<String>,
     pub variant_key: Option<String>,
     pub distributions: Vec<Distribution>,
-    /// Groups of constraints the rule matches on.
+    #[graphql(skip)]
     pub constraint_groups: Vec<Vec<Constraint>>,
     pub bucket_salt: String,
 }
@@ -258,7 +258,7 @@ pub struct ConstraintGroup {
 
 #[ComplexObject]
 impl Rule {
-    /// `constraintGroups` as objects, for clients that cannot hold a list of lists.
+    /// Groups of constraints the rule matches on: all groups must match, and a group matches when any one of its constraints does.
     async fn groups(&self) -> Vec<ConstraintGroup> {
         self.constraint_groups
             .iter()

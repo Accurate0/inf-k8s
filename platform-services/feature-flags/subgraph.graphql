@@ -134,13 +134,9 @@ type FeatureFlagsRule {
 	segmentKey: String
 	variantKey: String
 	distributions: [FeatureFlagsDistribution!]!
-	"""
-	Groups of constraints the rule matches on.
-	"""
-	constraintGroups: [[FeatureFlagsConstraint!]!]!
 	bucketSalt: String!
 	"""
-	`constraintGroups` as objects, for clients that cannot hold a list of lists.
+	Groups of constraints the rule matches on: all groups must match, and a group matches when any one of its constraints does.
 	"""
 	groups: [FeatureFlagsConstraintGroup!]!
 	segment: FeatureFlagsSegment

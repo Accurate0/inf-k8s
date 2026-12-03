@@ -88,8 +88,14 @@ pub struct Rule {
     pub segment_key: Option<String>,
     pub variant_key: Option<String>,
     pub distributions: Vec<Distribution>,
-    pub constraint_groups: Vec<Vec<Constraint>>,
+    pub groups: Vec<ConstraintGroup>,
     pub bucket_salt: String,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "FeatureFlagsConstraintGroup")]
+pub struct ConstraintGroup {
+    pub constraints: Vec<Constraint>,
 }
 
 #[derive(cynic::QueryFragment, Debug)]
