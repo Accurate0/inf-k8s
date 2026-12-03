@@ -7,7 +7,6 @@ ignore: |
   kubernetes/cnpg-system/cloudnative-pg/config/manifest.yaml
   platform-services/kanidm-sync/manifests/crd.yaml
   platform-services/waf-manager/manifests/crd.yaml
-  platform-services/feature-flags/config/*
   ansible/*/roles/*/templates/
 rules:
   line-length: disable

@@ -398,7 +398,7 @@ mod tests {
     #[test]
     fn every_other_path_requires_a_token() {
         assert!(!AuthLayer::is_open("/featureflag.v1.Admin/ListFlags"));
-        assert!(!AuthLayer::is_open("/featureflag.v1.Admin/ApplyConfig"));
+        assert!(!AuthLayer::is_open("/featureflag.v1.Admin/SetFlagRules"));
         assert!(!AuthLayer::is_open(
             "/grpc.reflection.v1.ServerReflection/ServerReflectionInfo"
         ));

@@ -5,13 +5,6 @@ The input/output is a string in RFC3339 format.
 """
 scalar DateTime
 
-type FeatureFlagsApplyResult {
-	changes: [FeatureFlagsConfigChange!]!
-	fromVersion: Int!
-	toVersion: Int!
-	applied: Boolean!
-}
-
 type FeatureFlagsChange implements Node @key(fields: "id") {
 	version: Int!
 	actor: String!
@@ -21,20 +14,6 @@ type FeatureFlagsChange implements Node @key(fields: "id") {
 	detail: JSON!
 	createdAt: DateTime!
 	id: ID!
-}
-
-enum FeatureFlagsChangeOp {
-	UNSPECIFIED
-	CREATE
-	UPDATE
-	DELETE
-}
-
-type FeatureFlagsConfigChange {
-	targetKind: String!
-	targetKey: String!
-	op: FeatureFlagsChangeOp!
-	detail: JSON!
 }
 
 type FeatureFlagsConfigEvent {
@@ -133,16 +112,6 @@ type FeatureFlagsFlag implements Node @key(fields: "id") {
 	history(limit: Int! = 50): [FeatureFlagsChange!]!
 }
 
-input FeatureFlagsFlagInput {
-	key: String!
-	valueType: FeatureFlagsValueType!
-	enabled: Boolean!
-	defaultVariantKey: String!
-	archived: Boolean! = false
-	variants: [FeatureFlagsVariantInput!]!
-	rules: [FeatureFlagsRuleInput!]! = []
-}
-
 enum FeatureFlagsReason {
 	UNSPECIFIED
 	STATIC
@@ -231,10 +200,6 @@ type Mutation {
 	featureFlagsCreateSegment(input: FeatureFlagsSegmentInput!): FeatureFlagsSegment! @requiresScopes(scopes: [["feature-flags:segment:write"]])
 	featureFlagsUpdateSegment(input: FeatureFlagsSegmentInput!): FeatureFlagsSegment! @requiresScopes(scopes: [["feature-flags:segment:write"]])
 	featureFlagsDeleteSegment(key: String!): ID! @requiresScopes(scopes: [["feature-flags:segment:write"]])
-	"""
-	Reconciles the whole config to these flags and segments, like `ffctl apply`.
-	"""
-	featureFlagsApplyConfig(flags: [FeatureFlagsFlagInput!]!, segments: [FeatureFlagsSegmentInput!]!, dryRun: Boolean! = false, expectedVersion: Int! = 0): FeatureFlagsApplyResult! @requiresScopes(scopes: [["feature-flags:config:apply"]])
 }
 
 interface Node {

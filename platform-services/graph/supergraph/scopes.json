@@ -146,21 +146,6 @@
       ]
     },
     {
-      "name": "feature-flags:config:apply",
-      "description": "reconcile flags and segments from a config file",
-      "subgraph": "feature-flags",
-      "groups": [
-        "feature_flags_admins"
-      ],
-      "clients": [
-        "console",
-        "graph"
-      ],
-      "fields": [
-        "Mutation.featureFlagsApplyConfig"
-      ]
-    },
-    {
       "name": "feature-flags:flag:read",
       "description": "read flags, segments, history and evaluations, and follow changes",
       "subgraph": "feature-flags",

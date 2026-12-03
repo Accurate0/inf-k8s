@@ -72,15 +72,6 @@ pub enum EventType {
     Resync,
 }
 
-#[derive(Enum, Copy, Clone, Eq, PartialEq)]
-#[graphql(name = "FeatureFlagsChangeOp", remote = "pb::ChangeOp")]
-pub enum ChangeOp {
-    Unspecified,
-    Create,
-    Update,
-    Delete,
-}
-
 fn value_type(raw: i32) -> ValueType {
     pb::ValueType::try_from(raw)
         .unwrap_or(pb::ValueType::Unspecified)
@@ -507,37 +498,6 @@ impl From<ContextInput> for pb::EvaluationContext {
                 .map(|a| crate::convert::json_to_struct(&a.0)),
         }
     }
-}
-
-#[derive(SimpleObject)]
-#[graphql(name = "FeatureFlagsConfigChange")]
-pub struct ConfigChange {
-    pub target_kind: String,
-    pub target_key: String,
-    pub op: ChangeOp,
-    pub detail: Json<Value>,
-}
-
-impl From<pb::ConfigChange> for ConfigChange {
-    fn from(change: pb::ConfigChange) -> Self {
-        Self {
-            op: pb::ChangeOp::try_from(change.op)
-                .unwrap_or(pb::ChangeOp::Unspecified)
-                .into(),
-            detail: Json(serde_json::from_str(&change.detail).unwrap_or(Value::Null)),
-            target_kind: change.target_kind,
-            target_key: change.target_key,
-        }
-    }
-}
-
-#[derive(SimpleObject)]
-#[graphql(name = "FeatureFlagsApplyResult")]
-pub struct ApplyResult {
-    pub changes: Vec<ConfigChange>,
-    pub from_version: i64,
-    pub to_version: i64,
-    pub applied: bool,
 }
 
 #[derive(SimpleObject)]

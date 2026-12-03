@@ -34,10 +34,6 @@ resources:
           description: create, update and delete segments
           grantedBy:
             - {groups: [feature_flags_admins]}
-        - name: feature-flags:config:apply
-          description: reconcile flags and segments from a config file
-          grantedBy:
-            - {groups: [feature_flags_admins]}
   - name: feature-flags-api
     type: route
     auth:

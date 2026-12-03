@@ -51,15 +51,6 @@ pub enum Reason {
 }
 
 #[derive(cynic::Enum, Clone, Copy, Debug)]
-#[cynic(graphql_type = "FeatureFlagsChangeOp")]
-pub enum ChangeOp {
-    Unspecified,
-    Create,
-    Update,
-    Delete,
-}
-
-#[derive(cynic::Enum, Clone, Copy, Debug)]
 #[cynic(graphql_type = "FeatureFlagsEventType")]
 pub enum EventType {
     Unspecified,
@@ -135,24 +126,6 @@ pub struct Change {
 }
 
 #[derive(cynic::QueryFragment, Debug)]
-#[cynic(graphql_type = "FeatureFlagsConfigChange")]
-pub struct ConfigChange {
-    pub target_kind: String,
-    pub target_key: String,
-    pub op: ChangeOp,
-    pub detail: Json,
-}
-
-#[derive(cynic::QueryFragment, Debug)]
-#[cynic(graphql_type = "FeatureFlagsApplyResult")]
-pub struct ApplyResult {
-    pub changes: Vec<ConfigChange>,
-    pub from_version: i32,
-    pub to_version: i32,
-    pub applied: bool,
-}
-
-#[derive(cynic::QueryFragment, Debug)]
 #[cynic(graphql_type = "FeatureFlagsEvaluation")]
 pub struct Evaluation {
     pub flag_key: String,
@@ -212,18 +185,6 @@ pub struct CreateFlagInput {
     pub enabled: bool,
     pub default_variant_key: String,
     pub variants: Vec<VariantInput>,
-}
-
-#[derive(cynic::InputObject, Debug)]
-#[cynic(graphql_type = "FeatureFlagsFlagInput")]
-pub struct FlagInput {
-    pub key: String,
-    pub value_type: ValueType,
-    pub enabled: bool,
-    pub default_variant_key: String,
-    pub archived: bool,
-    pub variants: Vec<VariantInput>,
-    pub rules: Vec<RuleInput>,
 }
 
 #[derive(cynic::InputObject, Debug)]
@@ -428,21 +389,6 @@ pub struct UpdateSegment {
 pub struct DeleteSegment {
     #[arguments(key: $key)]
     pub feature_flags_delete_segment: cynic::Id,
-}
-
-#[derive(cynic::QueryVariables, Debug)]
-pub struct ApplyConfigVariables {
-    pub flags: Vec<FlagInput>,
-    pub segments: Vec<SegmentInput>,
-    pub dry_run: bool,
-    pub expected_version: i32,
-}
-
-#[derive(cynic::QueryFragment, Debug)]
-#[cynic(graphql_type = "Mutation", variables = "ApplyConfigVariables")]
-pub struct ApplyConfig {
-    #[arguments(flags: $flags, segments: $segments, dryRun: $dry_run, expectedVersion: $expected_version)]
-    pub feature_flags_apply_config: ApplyResult,
 }
 
 #[derive(cynic::QueryFragment, Debug)]

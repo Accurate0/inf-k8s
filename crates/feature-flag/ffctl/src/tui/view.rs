@@ -1,7 +1,7 @@
 use super::input::Input;
 use super::{App, Confirm, EvalForm, Mode, Prompt, Tab};
 use crate::convert::Convert;
-use crate::plan::DiffTag;
+use crate::diff::DiffTag;
 use feature_flag_proto as pb;
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Position, Rect};

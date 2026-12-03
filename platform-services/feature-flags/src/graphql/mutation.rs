@@ -1,8 +1,6 @@
 use async_graphql::{Context, ID, InputObject, Object, Result};
 
-use super::objects::{
-    ApplyResult, Flag, RuleInput, Segment, SegmentInput, ValueType, VariantInput,
-};
+use super::objects::{Flag, RuleInput, Segment, SegmentInput, ValueType, VariantInput};
 use super::{IDS, Services, grpc, request};
 use crate::pb;
 use crate::pb::admin_server::Admin;
@@ -18,34 +16,6 @@ pub struct CreateFlagInput {
     enabled: bool,
     default_variant_key: String,
     variants: Vec<VariantInput>,
-}
-
-#[derive(InputObject)]
-#[graphql(name = "FeatureFlagsFlagInput")]
-pub struct FlagInput {
-    key: String,
-    value_type: ValueType,
-    enabled: bool,
-    default_variant_key: String,
-    #[graphql(default)]
-    archived: bool,
-    variants: Vec<VariantInput>,
-    #[graphql(default)]
-    rules: Vec<RuleInput>,
-}
-
-impl From<FlagInput> for pb::Flag {
-    fn from(input: FlagInput) -> Self {
-        Self {
-            key: input.key,
-            value_type: pb::ValueType::from(input.value_type) as i32,
-            enabled: input.enabled,
-            default_variant_key: input.default_variant_key,
-            archived: input.archived,
-            variants: input.variants.into_iter().map(Into::into).collect(),
-            rules: input.rules.into_iter().map(Into::into).collect(),
-        }
-    }
 }
 
 fn admin<'a>(ctx: &Context<'a>) -> &'a crate::grpc::AdminService {
@@ -223,33 +193,5 @@ impl MutationRoot {
         .await
         .map_err(grpc)?;
         Ok(IDS.encode("segment", key))
-    }
-
-    /// Reconciles the whole config to these flags and segments, like `ffctl apply`.
-    #[graphql(requires_scopes = "feature-flags:config:apply")]
-    async fn feature_flags_apply_config(
-        &self,
-        ctx: &Context<'_>,
-        flags: Vec<FlagInput>,
-        segments: Vec<SegmentInput>,
-        #[graphql(default)] dry_run: bool,
-        #[graphql(default)] expected_version: i64,
-    ) -> Result<ApplyResult> {
-        let message = pb::ApplyConfigRequest {
-            flags: flags.into_iter().map(Into::into).collect(),
-            segments: segments.into_iter().map(Into::into).collect(),
-            dry_run,
-            expected_version,
-        };
-        let outcome = Admin::apply_config(admin(ctx), request(ctx, message)?)
-            .await
-            .map_err(grpc)?
-            .into_inner();
-        Ok(ApplyResult {
-            changes: outcome.changes.into_iter().map(Into::into).collect(),
-            from_version: outcome.from_version,
-            to_version: outcome.to_version,
-            applied: outcome.applied,
-        })
     }
 }

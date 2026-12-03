@@ -1,4 +1,4 @@
-use crate::flag_config::{ConstraintDoc, DistDoc, FlagDoc, RuleDoc, SegmentDoc};
+use crate::doc::{ConstraintDoc, DistDoc, FlagDoc, RuleDoc, SegmentDoc};
 use anyhow::{Context as _, bail};
 use feature_flag_proto as pb;
 use prost_types::value::Kind;

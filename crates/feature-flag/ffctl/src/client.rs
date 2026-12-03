@@ -247,48 +247,6 @@ impl Api {
         Ok(deleted.into_inner())
     }
 
-    pub async fn apply_config(
-        &self,
-        request: pb::ApplyConfigRequest,
-    ) -> anyhow::Result<pb::ApplyConfigResponse> {
-        let flags = request
-            .flags
-            .iter()
-            .map(flag_in)
-            .collect::<anyhow::Result<_>>()?;
-        let segments = request
-            .segments
-            .iter()
-            .map(segment_in)
-            .collect::<anyhow::Result<_>>()?;
-        let result = self
-            .graph
-            .run(gql::ApplyConfig::build(gql::ApplyConfigVariables {
-                flags,
-                segments,
-                dry_run: request.dry_run,
-                expected_version: i32::try_from(request.expected_version)?,
-            }))
-            .await?
-            .feature_flags_apply_config;
-
-        Ok(pb::ApplyConfigResponse {
-            changes: result
-                .changes
-                .into_iter()
-                .map(|change| pb::ConfigChange {
-                    target_kind: change.target_kind,
-                    target_key: change.target_key,
-                    op: change.op as i32,
-                    detail: detail(change.detail),
-                })
-                .collect(),
-            from_version: result.from_version.into(),
-            to_version: result.to_version.into(),
-            applied: result.applied,
-        })
-    }
-
     pub async fn list_changes(
         &self,
         target_kind: &str,
@@ -664,22 +622,6 @@ fn rule_in(rule: &pb::Rule) -> anyhow::Result<gql::RuleInput> {
             .map(|group| group.constraints.iter().map(constraint_in).collect())
             .collect::<anyhow::Result<_>>()?,
         bucket_salt: rule.bucket_salt.clone(),
-    })
-}
-
-fn flag_in(flag: &pb::Flag) -> anyhow::Result<gql::FlagInput> {
-    Ok(gql::FlagInput {
-        key: flag.key.clone(),
-        value_type: value_type_in(flag.value_type)?,
-        enabled: flag.enabled,
-        default_variant_key: flag.default_variant_key.clone(),
-        archived: flag.archived,
-        variants: flag.variants.iter().map(variant_in).collect(),
-        rules: flag
-            .rules
-            .iter()
-            .map(rule_in)
-            .collect::<anyhow::Result<_>>()?,
     })
 }
 

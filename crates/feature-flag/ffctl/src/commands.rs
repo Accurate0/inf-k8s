@@ -1,120 +1,15 @@
-use crate::cli::{Command, ConfigAction, FlagAction, RulesAction, SegmentAction, VariantAction};
+use crate::cli::{Command, FlagAction, RulesAction, SegmentAction, VariantAction};
 use crate::client::{Api, EvalInput};
 use crate::convert::Convert;
+use crate::diff::Diff;
 use crate::editor::Editor;
-use crate::flag_config::{FlagDoc, SegmentsFile};
 use crate::output::Output;
-use crate::plan::{Diff, LiveState, Plan};
 use crate::watch::SnapshotTracker;
 use anyhow::{Context as _, bail};
 use feature_flag_proto as pb;
 use futures::StreamExt;
 use serde_json::{Map, Value as Json};
-use std::fs;
-use std::path::Path;
 use std::time::Duration;
-
-pub struct ConfigDir<'a> {
-    dir: &'a str,
-}
-
-impl<'a> ConfigDir<'a> {
-    pub fn new(dir: &'a str) -> Self {
-        Self { dir }
-    }
-
-    pub fn load(&self) -> anyhow::Result<(Vec<pb::Flag>, Vec<pb::Segment>)> {
-        let flags_dir = Path::new(self.dir).join("flags");
-        let mut flags = Vec::new();
-
-        if flags_dir.is_dir() {
-            let mut entries: Vec<_> = fs::read_dir(&flags_dir)
-                .with_context(|| format!("reading {}", flags_dir.display()))?
-                .collect::<Result<_, _>>()?;
-            entries.sort_by_key(|entry| entry.path());
-
-            for entry in entries {
-                let path = entry.path();
-                let is_yaml = matches!(
-                    path.extension().and_then(|ext| ext.to_str()),
-                    Some("yaml" | "yml")
-                );
-
-                if !is_yaml {
-                    continue;
-                }
-
-                let text = fs::read_to_string(&path)?;
-                let doc: FlagDoc = serde_yaml::from_str(&text)
-                    .with_context(|| format!("parsing {}", path.display()))?;
-
-                flags.push(
-                    Convert::flag_doc_to_pb(&doc)
-                        .with_context(|| format!("in {}", path.display()))?,
-                );
-            }
-        }
-
-        let mut segments = Vec::new();
-        let segments_path = Path::new(self.dir).join("segments.yaml");
-
-        if segments_path.is_file() {
-            let text = fs::read_to_string(&segments_path)?;
-            let file: SegmentsFile = serde_yaml::from_str(&text)
-                .with_context(|| format!("parsing {}", segments_path.display()))?;
-
-            for doc in &file.segments {
-                segments.push(Convert::segment_doc_to_pb(doc)?);
-            }
-        }
-
-        Ok((flags, segments))
-    }
-
-    pub fn export(&self, flags: &[pb::Flag], segments: &[pb::Segment]) -> anyhow::Result<()> {
-        let flags_dir = Path::new(self.dir).join("flags");
-        fs::create_dir_all(&flags_dir)?;
-
-        for flag in flags {
-            fs::write(
-                flags_dir.join(format!("{}.yaml", flag.key)),
-                Convert::flag_yaml(flag),
-            )?;
-        }
-
-        let file = SegmentsFile {
-            segments: segments.iter().map(Convert::segment_to_doc).collect(),
-        };
-
-        fs::write(
-            Path::new(self.dir).join("segments.yaml"),
-            serde_yaml::to_string(&file)?,
-        )?;
-
-        Ok(())
-    }
-
-    pub fn write_schema(&self) -> anyhow::Result<()> {
-        let dir = Path::new(self.dir).join("schema");
-        fs::create_dir_all(&dir)?;
-
-        let schemas = [
-            ("flag.json", schemars::schema_for!(FlagDoc)),
-            ("segments.json", schemars::schema_for!(SegmentsFile)),
-        ];
-
-        for (name, schema) in schemas {
-            let path = dir.join(name);
-            fs::write(
-                &path,
-                format!("{}\n", serde_json::to_string_pretty(&schema)?),
-            )?;
-            eprintln!("wrote {}", path.display());
-        }
-
-        Ok(())
-    }
-}
 
 pub struct Commands {
     api: Api,
@@ -134,7 +29,6 @@ impl Commands {
             Command::Variant { action } => self.variant(action).await,
             Command::Segment { action } => self.segment(action).await,
             Command::Rules { action } => self.rules(action).await,
-            Command::Config { action } => self.config(action).await,
             Command::Audit { kind, key, limit } => {
                 let changes = self.api.list_changes(&kind, &key, limit).await?;
                 self.output.changes(&changes)
@@ -335,91 +229,6 @@ impl Commands {
             .flag(&self.api.set_flag_rules(&flag_key, rules).await?)
     }
 
-    async fn config(&self, action: ConfigAction) -> anyhow::Result<()> {
-        match action {
-            ConfigAction::Plan { dir } => {
-                self.plan(&dir).await?;
-                Ok(())
-            }
-            ConfigAction::Apply { dir, auto_approve } => {
-                let (flags, segments, plan) = self.plan(&dir).await?;
-
-                if plan.changes.is_empty() {
-                    return Ok(());
-                }
-
-                if !auto_approve && !Self::confirm("Apply these changes?")? {
-                    println!("Aborted.");
-                    return Ok(());
-                }
-
-                let applied = self
-                    .api
-                    .apply_config(pb::ApplyConfigRequest {
-                        flags,
-                        segments,
-                        dry_run: false,
-                        expected_version: plan.from_version,
-                    })
-                    .await
-                    .context("apply failed (config may have drifted; re-run plan)")?;
-
-                println!(
-                    "Applied {} change(s); config version {} -> {}.",
-                    applied.changes.len(),
-                    applied.from_version,
-                    applied.to_version
-                );
-
-                Ok(())
-            }
-            ConfigAction::Export { dir } => {
-                let flags = self.api.list_flags(false).await?;
-                let segments = self.api.list_segments().await?;
-
-                ConfigDir::new(&dir).export(&flags, &segments)?;
-
-                println!(
-                    "Wrote {} flag(s) and {} segment(s) to {dir}/.",
-                    flags.len(),
-                    segments.len()
-                );
-
-                Ok(())
-            }
-            ConfigAction::Schema { dir } => ConfigDir::new(&dir).write_schema(),
-        }
-    }
-
-    async fn plan(
-        &self,
-        dir: &str,
-    ) -> anyhow::Result<(Vec<pb::Flag>, Vec<pb::Segment>, pb::ApplyConfigResponse)> {
-        let (flags, segments) = ConfigDir::new(dir).load()?;
-
-        let plan = self
-            .api
-            .apply_config(pb::ApplyConfigRequest {
-                flags: flags.clone(),
-                segments: segments.clone(),
-                dry_run: true,
-                expected_version: 0,
-            })
-            .await?;
-
-        let live = LiveState::fetch(&self.api).await?;
-
-        Plan {
-            changes: &plan.changes,
-            desired_flags: &flags,
-            desired_segments: &segments,
-            live: &live,
-        }
-        .render();
-
-        Ok((flags, segments, plan))
-    }
-
     pub fn eval_attributes(
         attrs: &[String],
         attributes: Option<&str>,
@@ -526,23 +335,11 @@ mod tests {
     }
 
     #[test]
-    fn repository_config_round_trips_through_the_wire_types() {
-        let dir = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../../platform-services/feature-flags/config"
-        );
-        let (flags, segments) = ConfigDir::new(dir).load().unwrap();
+    fn edited_yaml_round_trips_through_the_wire_types() {
+        let yaml = "key: beta\ntype: boolean\nenabled: true\ndefault: off\nvariants:\n  off: false\n  on: true\nrules:\n- segment: staff\n  variant: on\n";
+        let flag = Convert::flag_from_yaml(yaml).unwrap();
+        let reparsed = Convert::flag_from_yaml(&Convert::flag_yaml(&flag)).unwrap();
 
-        assert!(!flags.is_empty());
-
-        for flag in &flags {
-            let reparsed = Convert::flag_from_yaml(&Convert::flag_yaml(flag)).unwrap();
-            assert_eq!(&reparsed, flag);
-        }
-
-        for segment in &segments {
-            let reparsed = Convert::segment_from_yaml(&Convert::segment_yaml(segment)).unwrap();
-            assert_eq!(&reparsed, segment);
-        }
+        assert_eq!(reparsed, flag);
     }
 }

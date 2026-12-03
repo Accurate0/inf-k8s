@@ -53,12 +53,6 @@ pub enum Command {
         action: RulesAction,
     },
 
-    #[command(about = "Declarative, Terraform-style management from a config directory")]
-    Config {
-        #[command(subcommand)]
-        action: ConfigAction,
-    },
-
     #[command(about = "Show the audit log of admin changes, newest first")]
     Audit {
         #[arg(long, default_value = "", help = "Only this kind: flag or segment")]
@@ -91,43 +85,6 @@ pub enum Command {
 
     #[command(about = "Stream config changes as they happen")]
     Watch,
-}
-
-#[derive(Subcommand)]
-pub enum ConfigAction {
-    #[command(about = "Show the diff between the config directory and the live service")]
-    Plan {
-        #[arg(
-            long,
-            default_value = "config",
-            help = "Directory holding flags/*.yaml and segments.yaml"
-        )]
-        dir: String,
-    },
-
-    #[command(
-        about = "Reconcile the live service to the config directory",
-        long_about = "Reconcile the live service to the config directory. Flags and segments absent from the config are deleted. Prints the plan and asks to confirm."
-    )]
-    Apply {
-        #[arg(long, default_value = "config")]
-        dir: String,
-
-        #[arg(long, help = "Skip the interactive confirmation prompt")]
-        auto_approve: bool,
-    },
-
-    #[command(about = "Dump the live flags and segments into the config directory layout")]
-    Export {
-        #[arg(long, default_value = "config")]
-        dir: String,
-    },
-
-    #[command(about = "Write the JSON Schemas for the config files to <dir>/schema")]
-    Schema {
-        #[arg(long, default_value = "config")]
-        dir: String,
-    },
 }
 
 #[derive(Subcommand)]

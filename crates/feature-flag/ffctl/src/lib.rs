@@ -2,19 +2,19 @@ mod cli;
 mod client;
 mod commands;
 mod convert;
+mod diff;
+mod doc;
 mod editor;
-mod flag_config;
 mod graphql;
 mod output;
-mod plan;
 mod tui;
 mod watch;
 
 use clap::CommandFactory;
-use cli::{Command, ConfigAction};
+use cli::Command;
 use cli_auth::App;
 use client::Api;
-use commands::{Commands, ConfigDir};
+use commands::Commands;
 use graph_client::GraphClient;
 use output::Output;
 use std::io::IsTerminal;
@@ -48,9 +48,6 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
     };
 
     match command {
-        Command::Config {
-            action: ConfigAction::Schema { dir },
-        } => ConfigDir::new(&dir).write_schema(),
         Command::Tui => Tui::run(api().await?).await,
         command => Commands::new(api().await?, output).run(command).await,
     }
