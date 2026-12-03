@@ -790,6 +790,7 @@
         "waf_admins"
       ],
       "clients": [
+        "console",
         "graph"
       ],
       "fields": [
@@ -805,6 +806,7 @@
         "waf_admins"
       ],
       "clients": [
+        "console",
         "graph"
       ],
       "fields": [
@@ -825,6 +827,7 @@
         "waf_admins"
       ],
       "clients": [
+        "console",
         "graph"
       ],
       "fields": [

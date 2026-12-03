@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-11-24T09:24:49.324Z
+# generated at 2026-12-03T11:44:32.648Z
 name: app feature-flags
 on:
   push:
@@ -56,7 +56,7 @@ jobs:
     runs-on: docker
     services:
       db:
-        image: postgres:18@sha256:2ea8630df176ad090ec92136dee850397c5af8781e4bcf2e4162593691c61bbc
+        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

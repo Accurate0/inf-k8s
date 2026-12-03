@@ -50,7 +50,7 @@ resources:
     websocket: /v1/graphql/ws
     schema: subgraph.graphql
     auth:
-      clients: [graph]
+      clients: [graph, console]
       groups: [waf_admins]
       scopes:
         - name: waf:block:read
