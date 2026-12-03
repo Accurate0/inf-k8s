@@ -11,6 +11,7 @@ import {
   Package,
   Server,
   ServerCog,
+  Shield,
   Workflow,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -26,6 +27,8 @@ const INFRA = [
   { label: 'Proxmox', to: '/infra/proxmox', icon: ServerCog, scope: 'proxmox:cluster:read' },
   { label: 'Unraid', to: '/infra/unraid', icon: HardDrive, scope: 'home:api:access' },
 ];
+
+const SECURITY = [{ label: 'WAF', to: '/waf', icon: Shield, scope: 'waf:block:read' }];
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
@@ -44,6 +47,7 @@ const EXTERNAL = [
 export function Layout({ children }: { children: ReactNode }) {
   const me = useMe();
   const infra = INFRA.filter(({ scope }) => me.scopes.has(scope));
+  const security = SECURITY.filter(({ scope }) => me.scopes.has(scope));
   return (
     <div className="flex min-h-screen">
       <aside className="sticky top-0 flex h-screen w-56 shrink-0 flex-col border-r border-line bg-panel">
@@ -62,6 +66,19 @@ export function Layout({ children }: { children: ReactNode }) {
                 Infrastructure
               </p>
               {infra.map(({ label, to, icon: Icon }) => (
+                <NavLink key={to} to={to} className={linkClass}>
+                  <Icon className="size-4" />
+                  {label}
+                </NavLink>
+              ))}
+            </>
+          ) : null}
+          {security.length ? (
+            <>
+              <p className="px-2.5 pt-5 pb-1 text-xs font-medium tracking-wide text-muted uppercase">
+                Security
+              </p>
+              {security.map(({ label, to, icon: Icon }) => (
                 <NavLink key={to} to={to} className={linkClass}>
                   <Icon className="size-4" />
                   {label}

@@ -15,6 +15,8 @@ import { ProxmoxPage } from './pages/infra/ProxmoxPage';
 import { StoragePage } from './pages/infra/StoragePage';
 import { UnraidPage } from './pages/infra/UnraidPage';
 import { SignedOutPage } from './pages/SignedOutPage';
+import { IpPage } from './pages/waf/IpPage';
+import { WafPage } from './pages/waf/WafPage';
 import { environment } from './relay';
 import type { AppMeQuery } from './__generated__/AppMeQuery.graphql';
 
@@ -37,6 +39,12 @@ function Me({ children }: { children: React.ReactNode }) {
   return <MeContext value={value}>{children}</MeContext>;
 }
 
+// each address gets its own report rather than reusing the last one's state
+function WafIpRoute() {
+  const { pathname } = useLocation();
+  return <IpPage key={pathname} />;
+}
+
 // a page's error or loading state belongs to its section, so moving to another clears it; tabs within an app keep theirs
 function Pages() {
   const { pathname } = useLocation();
@@ -54,6 +62,8 @@ function Pages() {
           <Route path="/infra/storage" element={<StoragePage />} />
           <Route path="/infra/proxmox" element={<ProxmoxPage />} />
           <Route path="/infra/unraid" element={<UnraidPage />} />
+          <Route path="/waf/ip/:addr" element={<WafIpRoute />} />
+          <Route path="/waf/:tab?" element={<WafPage />} />
         </Routes>
       </Suspense>
     </ErrorBoundary>
