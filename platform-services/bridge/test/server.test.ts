@@ -625,6 +625,7 @@ test('app alerts list declared rules and platform alerts active in its namespace
       [
         ['router-panics', 'LOKI', true, 'FIRING'],
         ['KubePodCrashLooping', 'PROMETHEUS', false, 'FIRING'],
+        ['KubeJobFailed', 'PROMETHEUS', false, 'PENDING'],
         ['router-down', 'PROMETHEUS', true, 'INACTIVE'],
       ],
     );
@@ -634,15 +635,14 @@ test('app alerts list declared rules and platform alerts active in its namespace
     assert.equal(crash.severity, 'warning');
     assert.deepEqual(
       crash.instances.map((i: any) => i.labels.find((l: any) => l.name === 'pod').value),
-      ['router-1'],
+      ['router-1', 'router-2'],
     );
 
-    assert.ok(
-      !alerts.some((a: any) => a.name === 'KubeJobFailed'),
-      'a platform rule with only pending alerts stays hidden',
-    );
+    const failed = alerts.find((a: any) => a.name === 'KubeJobFailed');
+    assert.equal(failed.state, 'PENDING');
+    assert.equal(failed.description, 'Job graph/upload-1 failed.');
 
-    const down = alerts[2];
+    const down = alerts[3];
     assert.equal(down.forSeconds, 120);
     assert.equal(down.summary, 'graph router has no scrapeable replicas');
     assert.equal(down.lastEvaluatedAt, '2026-12-05T18:00:00.000Z');

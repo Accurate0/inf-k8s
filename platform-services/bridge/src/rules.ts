@@ -89,8 +89,7 @@ const instance = (alert: RawAlert): AlertInstance => ({
 const firstInstanceAnnotation = (alerts: RawAlert[], key: string) =>
   alerts.find((alert) => alert.annotations?.[key])?.annotations?.[key];
 
-// the app's own rules, plus any platform rule firing in one of its namespaces; pending platform
-// alerts are left out, since every rollout briefly trips the pod readiness rules
+// the app's own rules, plus any platform rule with an alert pending or firing in one of its namespaces
 export function appAlerts(
   rules: { source: AlertSource; rules: RawRule[] }[],
   app: string,
@@ -102,8 +101,7 @@ export function appAlerts(
     for (const rule of list) {
       const declared = rule.labels?.app === app && namespaces.has(rule.labels?.namespace ?? '');
       const alerts = (rule.alerts ?? []).filter(
-        (alert) =>
-          declared || (alert.state === 'firing' && namespaces.has(alert.labels?.namespace ?? '')),
+        (alert) => declared || namespaces.has(alert.labels?.namespace ?? ''),
       );
       if (!declared && alerts.length === 0) {
         continue;
