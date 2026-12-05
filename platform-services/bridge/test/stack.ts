@@ -623,12 +623,18 @@ export const FORGEJO_ROUTES = {
       {
         sha: 'c2c2c2c',
         html_url: 'https://git/commit/c2c2c2c',
-        commit: { message: 'graph: waf blocks', author: { name: 'Anurag', date: '2026-12-02T00:00:00Z' } },
+        commit: {
+          message: 'graph: waf blocks',
+          author: { name: 'Anurag', date: '2026-12-02T00:00:00Z' },
+        },
       },
       {
         sha: 'b1b1b1b',
         html_url: 'https://git/commit/b1b1b1b',
-        commit: { message: 'graph: first', author: { name: 'Anurag', date: '2026-12-01T00:00:00Z' } },
+        commit: {
+          message: 'graph: first',
+          author: { name: 'Anurag', date: '2026-12-01T00:00:00Z' },
+        },
       },
     ],
   '/raw/platform-services/graph/supergraph/supergraph.graphql?ref=c2c2c2c': SUPERGRAPH_V2,
@@ -713,6 +719,101 @@ const sample = (pod: string, container: string, value: string) => ({
   value: [1764077400, value],
 });
 
+const PROMETHEUS_RULES = [
+  {
+    name: 'graph',
+    rules: [
+      {
+        type: 'alerting',
+        name: 'router-down',
+        query: 'absent(up{namespace="graph", job="router"} == 1)',
+        duration: 120,
+        labels: { app: 'graph', namespace: 'graph', severity: 'critical' },
+        annotations: { summary: 'graph router has no scrapeable replicas' },
+        alerts: [],
+        health: 'ok',
+        lastError: '',
+        lastEvaluation: '2026-12-05T18:00:00Z',
+        state: 'inactive',
+      },
+    ],
+  },
+  {
+    name: 'kubernetes-apps',
+    rules: [
+      {
+        type: 'alerting',
+        name: 'KubePodCrashLooping',
+        query: 'kube_pod_container_status_waiting_reason > 0',
+        duration: 900,
+        labels: { severity: 'warning' },
+        annotations: {},
+        alerts: [
+          {
+            labels: { alertname: 'KubePodCrashLooping', namespace: 'graph', pod: 'router-1' },
+            annotations: { summary: 'Pod is crash looping.' },
+            state: 'firing',
+            activeAt: '2026-12-05T17:00:00Z',
+            value: '1e+00',
+          },
+          {
+            labels: { alertname: 'KubePodCrashLooping', namespace: 'spotify', pod: 'web-1' },
+            annotations: { summary: 'Pod is crash looping.' },
+            state: 'firing',
+            activeAt: '2026-12-05T17:00:00Z',
+            value: '1e+00',
+          },
+        ],
+        health: 'ok',
+        state: 'firing',
+      },
+      {
+        type: 'alerting',
+        name: 'KubeJobFailed',
+        query: 'kube_job_failed > 0',
+        duration: 900,
+        labels: { severity: 'warning' },
+        alerts: [],
+        health: 'ok',
+        state: 'inactive',
+      },
+    ],
+  },
+];
+
+const LOKI_RULES = [
+  {
+    name: 'graph-graph',
+    rules: [
+      {
+        name: 'router-panics',
+        query:
+          'sum(count_over_time({namespace="graph", container="router"} |= "panicked" [5m])) > 0',
+        duration: 0,
+        labels: { app: 'graph', namespace: 'graph', severity: 'warning' },
+        annotations: { summary: 'graph router panicked' },
+        alerts: [
+          {
+            labels: {
+              alertname: 'router-panics',
+              app: 'graph',
+              namespace: 'graph',
+              severity: 'warning',
+            },
+            annotations: { summary: 'graph router panicked' },
+            state: 'firing',
+            activeAt: '2026-12-05T18:11:31Z',
+            value: '1',
+          },
+        ],
+        health: 'ok',
+        lastEvaluation: '2026-12-05T18:12:00Z',
+        state: 'firing',
+      },
+    ],
+  },
+];
+
 // answers by what the query asks for, and records every query it was sent
 export function monitoring() {
   const queries: string[] = [];
@@ -723,6 +824,14 @@ export function monitoring() {
     const url = new URL(String(input));
     const query = url.searchParams.get('query') ?? '';
     queries.push(query);
+
+    if (url.pathname === '/api/v1/rules') {
+      return respond({ data: { groups: PROMETHEUS_RULES } });
+    }
+
+    if (url.pathname === '/prometheus/api/v1/rules') {
+      return respond({ data: { groups: LOKI_RULES } });
+    }
 
     if (url.pathname === '/loki/api/v1/query_range') {
       return respond({

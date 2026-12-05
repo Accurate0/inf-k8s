@@ -1,3 +1,4 @@
+import { alertRules, type RawRule, type RuleGroups } from './rules.ts';
 import { type TracedFetch, tracedFetch } from './tracing.ts';
 
 export interface LogSearch {
@@ -23,6 +24,7 @@ interface Stream {
 }
 
 const TIMEOUT_MS = 15_000;
+const RULES_TTL_MS = 15_000;
 const RETENTION_MINUTES = 14 * 24 * 60;
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
@@ -66,10 +68,36 @@ export function logQuery(search: LogSearch): string {
 export class Loki {
   readonly #url: string;
   readonly #fetch: TracedFetch;
+  #rules?: { at: number; value: Promise<RawRule[]> };
 
   constructor(url: string, fetcher: typeof fetch = fetch) {
     this.#url = url.replace(/\/+$/, '');
     this.#fetch = tracedFetch('loki', fetcher);
+  }
+
+  // the ruler's log alerting rules, in prometheus's rules format
+  alertRules(): Promise<RawRule[]> {
+    if (this.#rules && Date.now() - this.#rules.at < RULES_TTL_MS) {
+      return this.#rules.value;
+    }
+
+    const value = (async () => {
+      const response = await this.#fetch(`${this.#url}/prometheus/api/v1/rules`, {
+        template: '/prometheus/api/v1/rules',
+        headers: { accept: 'application/json' },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        throw new Error(`loki rules returned ${response.status}`);
+      }
+
+      return alertRules((await response.json()) as RuleGroups);
+    })();
+    this.#rules = { at: Date.now(), value };
+    value.catch(() => {
+      this.#rules = undefined;
+    });
+    return value;
   }
 
   async search(search: LogSearch): Promise<LogLine[]> {

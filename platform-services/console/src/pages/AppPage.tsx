@@ -21,6 +21,7 @@ import {
 import { appHealth } from '@/lib/status';
 import { DeploymentTab } from './app/DeploymentTab';
 import { HistoryTab } from './app/HistoryTab';
+import { AlertsTab } from './app/AlertsTab';
 import { LogsTab } from './app/LogsTab';
 import { PullsTab } from './app/PullsTab';
 import { SecretsTab } from './app/SecretsTab';
@@ -217,6 +218,7 @@ const TABS = [
   { id: 'deployment', label: 'Deployment' },
   { id: 'workloads', label: 'Workloads' },
   { id: 'logs', label: 'Logs' },
+  { id: 'alerts', label: 'Alerts' },
   { id: 'storage', label: 'Storage' },
   { id: 'secrets', label: 'Secrets' },
   { id: 'pulls', label: 'Pull requests' },
@@ -399,6 +401,7 @@ function AppView({ appRef, tab }: { appRef: AppPage_app$key; tab: string }) {
             {tab === 'deployment' && <DeploymentTab app={app} />}
             {tab === 'workloads' && <WorkloadsTab app={app} />}
             {tab === 'logs' && <LogsTab app={app} />}
+            {tab === 'alerts' && <AlertsTab app={app} />}
             {tab === 'storage' && <AppStorage name={app.name} />}
             {tab === 'secrets' && <SecretsTab app={app} />}
             {tab === 'pulls' && <PullsTab app={app} />}

@@ -604,3 +604,45 @@ test('workload logs search loki newest first, including pods that are gone', asy
     await s.close();
   }
 });
+
+test('app alerts list declared rules and platform alerts active in its namespace, firing first', async () => {
+  const s = await stack();
+  try {
+    const { body } = await s.post(
+      ALL,
+      `{ fluxApp(name: "graph") {
+        alerts {
+          name source declared state severity summary query forSeconds healthy lastEvaluatedAt
+          instances { state activeAt labels { name value } }
+        }
+      } }`,
+    );
+    assert.equal(body.errors, undefined);
+
+    const alerts = body.data.fluxApp.alerts;
+    assert.deepEqual(
+      alerts.map((a: any) => [a.name, a.source, a.declared, a.state]),
+      [
+        ['router-panics', 'LOKI', true, 'FIRING'],
+        ['KubePodCrashLooping', 'PROMETHEUS', false, 'FIRING'],
+        ['router-down', 'PROMETHEUS', true, 'INACTIVE'],
+      ],
+    );
+
+    const crash = alerts[1];
+    assert.equal(crash.summary, 'Pod is crash looping.');
+    assert.equal(crash.severity, 'warning');
+    assert.deepEqual(
+      crash.instances.map((i: any) => i.labels.find((l: any) => l.name === 'pod').value),
+      ['router-1'],
+    );
+
+    const down = alerts[2];
+    assert.equal(down.forSeconds, 120);
+    assert.equal(down.summary, 'graph router has no scrapeable replicas');
+    assert.equal(down.lastEvaluatedAt, '2026-12-05T18:00:00.000Z');
+    assert.deepEqual(down.instances, []);
+  } finally {
+    await s.close();
+  }
+});

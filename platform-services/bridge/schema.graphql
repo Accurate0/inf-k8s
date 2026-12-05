@@ -210,6 +210,64 @@ type FluxApp implements Node
 		@requiresScopes(scopes: [["forgejo:pull:read"]])
 		@cost(weight: 5)
 		@listSize(assumedSize: 5)
+	"""
+	Alert rules declared by the app's alerts resources, and platform rules with an alert active in its namespaces; firing first.
+	"""
+	alerts: [FluxAppAlert!] @cost(weight: 3) @listSize(assumedSize: 5)
+}
+
+"""
+Where an alert rule is evaluated: Prometheus for metric and trace alerts, the Loki ruler for log alerts.
+"""
+enum FluxAppAlertSource {
+	PROMETHEUS
+	LOKI
+}
+
+enum FluxAppAlertState {
+	INACTIVE
+	PENDING
+	FIRING
+}
+
+type FluxAppAlert {
+	name: String!
+	source: FluxAppAlertSource!
+	"""
+	Declared in the app's app.yaml, rather than a platform rule that has an alert in its namespaces.
+	"""
+	declared: Boolean!
+	state: FluxAppAlertState!
+	severity: String
+	summary: String
+	description: String
+	"""
+	PromQL for Prometheus rules, LogQL for Loki rules.
+	"""
+	query: String!
+	"""
+	How long the condition must hold before the alert fires.
+	"""
+	forSeconds: Int!
+	healthy: Boolean!
+	lastError: String
+	lastEvaluatedAt: DateTime
+	"""
+	Pending and firing alerts from the rule, scoped to the app's namespaces for platform rules.
+	"""
+	instances: [FluxAppAlertInstance!]! @listSize(assumedSize: 3)
+}
+
+type FluxAppAlertInstance {
+	state: FluxAppAlertState!
+	activeAt: DateTime
+	value: String
+	labels: [FluxAppAlertLabel!]! @listSize(assumedSize: 6)
+}
+
+type FluxAppAlertLabel {
+	name: String!
+	value: String!
 }
 
 """

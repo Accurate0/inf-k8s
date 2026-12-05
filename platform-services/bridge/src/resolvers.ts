@@ -50,6 +50,7 @@ import { type Kubernetes, paths } from './kubernetes.ts';
 import { type Loki, podPattern } from './loki.ts';
 import { parseQuantity, type Prometheus } from './prometheus.ts';
 import type { Proxmox, ProxmoxBackupServer } from './proxmox.ts';
+import { appAlerts } from './rules.ts';
 import type { Context, Resolvers } from './schema.ts';
 import { changed, updates } from './updates.ts';
 
@@ -72,6 +73,14 @@ interface AppModel {
   __typename: 'FluxApp';
   app: App;
 }
+
+// where the app's helm releases and kustomizations put their objects
+const appNamespaces = (app: App) =>
+  new Set(
+    [...app.releases, ...app.kustomizations]
+      .map((object) => object.spec.targetNamespace)
+      .filter((namespace): namespace is string => Boolean(namespace)),
+  );
 
 interface AppYaml {
   repository?: string;
@@ -1075,6 +1084,17 @@ export function resolvers(sources: Sources): Resolvers {
         appHistory(app, clamp(limit, 1, 100)),
       secrets: ({ app }: AppModel) => appSecrets(app),
       pullRequests: ({ app }: AppModel) => appPulls(app),
+      alerts: async ({ app }: AppModel) => {
+        const [metrics, logs] = await Promise.all([prometheus.alertRules(), loki.alertRules()]);
+        return appAlerts(
+          [
+            { source: 'PROMETHEUS', rules: metrics },
+            { source: 'LOKI', rules: logs },
+          ],
+          app.name,
+          appNamespaces(app),
+        );
+      },
     },
 
     FluxAppSource: {

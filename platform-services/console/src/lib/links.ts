@@ -2,6 +2,7 @@ export const FORGEJO = 'https://git.anurag.sh';
 export const K8S_REPOSITORY = 'anurag/k8s';
 export const FLUX_UI = 'https://flux.ortzi.cloud';
 export const GRAFANA = 'https://grafana.ortzi.cloud';
+export const PROMETHEUS = 'https://prometheus.ortzi.cloud';
 export const REGISTRY = 'https://registry.anurag.sh';
 export const KANIDM = 'https://idm.anurag.sh';
 export const VAULT = 'https://vault.ortzi.cloud';
@@ -54,6 +55,11 @@ const explore = (query: string, datasource: string) =>
 
 export const grafanaLogs = (namespace: string, pod?: string) =>
   explore(`{namespace="${namespace}"${pod ? `, pod=~"${pod}.*"` : ''}}`, 'loki');
+
+export const grafanaLogQuery = (expr: string) => explore(expr, 'loki');
+
+export const prometheusQuery = (expr: string) =>
+  `${PROMETHEUS}/query?g0.expr=${encodeURIComponent(expr)}&g0.tab=table`;
 
 export const grafanaMetrics = (namespace: string, pod?: string) =>
   explore(

@@ -1,3 +1,4 @@
+import { alertRules, type RawRule, type RuleGroups } from './rules.ts';
 import { type TracedFetch, tracedFetch } from './tracing.ts';
 
 export interface Usage {
@@ -365,6 +366,22 @@ export class Prometheus {
         ),
       ]);
       return merge({ requestsPerSecond: rate, errorsPerSecond: errors, p95Ms: p95 });
+    });
+  }
+
+  // every alerting rule prometheus evaluates, with the instances each has active
+  alertRules(): Promise<RawRule[]> {
+    return this.#cached('alert-rules', async () => {
+      const response = await this.#fetch(`${this.#url}/api/v1/rules?type=alert`, {
+        template: '/api/v1/rules',
+        headers: { accept: 'application/json' },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        throw new Error(`prometheus rules returned ${response.status}`);
+      }
+
+      return alertRules((await response.json()) as RuleGroups);
     });
   }
 
