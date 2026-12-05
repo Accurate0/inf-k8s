@@ -757,6 +757,13 @@ const PROMETHEUS_RULES = [
             value: '1e+00',
           },
           {
+            labels: { alertname: 'KubePodCrashLooping', namespace: 'graph', pod: 'router-2' },
+            annotations: { summary: 'Pod is crash looping.' },
+            state: 'pending',
+            activeAt: '2026-12-05T17:30:00Z',
+            value: '1e+00',
+          },
+          {
             labels: { alertname: 'KubePodCrashLooping', namespace: 'spotify', pod: 'web-1' },
             annotations: { summary: 'Pod is crash looping.' },
             state: 'firing',
@@ -773,7 +780,16 @@ const PROMETHEUS_RULES = [
         query: 'kube_job_failed > 0',
         duration: 900,
         labels: { severity: 'warning' },
-        alerts: [],
+        annotations: { description: 'Job {{ $labels.namespace }}/{{ $labels.job_name }} failed.' },
+        alerts: [
+          {
+            labels: { alertname: 'KubeJobFailed', namespace: 'graph', job_name: 'upload-1' },
+            annotations: { description: 'Job graph/upload-1 failed.' },
+            state: 'pending',
+            activeAt: '2026-12-05T17:50:00Z',
+            value: '1e+00',
+          },
+        ],
         health: 'ok',
         state: 'inactive',
       },

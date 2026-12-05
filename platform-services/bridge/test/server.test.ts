@@ -612,7 +612,7 @@ test('app alerts list declared rules and platform alerts active in its namespace
       ALL,
       `{ fluxApp(name: "graph") {
         alerts {
-          name source declared state severity summary query forSeconds healthy lastEvaluatedAt
+          name source declared state severity summary description query forSeconds healthy lastEvaluatedAt
           instances { state activeAt labels { name value } }
         }
       } }`,
@@ -635,6 +635,11 @@ test('app alerts list declared rules and platform alerts active in its namespace
     assert.deepEqual(
       crash.instances.map((i: any) => i.labels.find((l: any) => l.name === 'pod').value),
       ['router-1'],
+    );
+
+    assert.ok(
+      !alerts.some((a: any) => a.name === 'KubeJobFailed'),
+      'a platform rule with only pending alerts stays hidden',
     );
 
     const down = alerts[2];

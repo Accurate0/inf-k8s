@@ -89,7 +89,8 @@ const instance = (alert: RawAlert): AlertInstance => ({
 const firstInstanceAnnotation = (alerts: RawAlert[], key: string) =>
   alerts.find((alert) => alert.annotations?.[key])?.annotations?.[key];
 
-// the app's own rules, plus any platform rule with an instance active in one of its namespaces
+// the app's own rules, plus any platform rule firing in one of its namespaces; pending platform
+// alerts are left out, since every rollout briefly trips the pod readiness rules
 export function appAlerts(
   rules: { source: AlertSource; rules: RawRule[] }[],
   app: string,
@@ -101,7 +102,8 @@ export function appAlerts(
     for (const rule of list) {
       const declared = rule.labels?.app === app && namespaces.has(rule.labels?.namespace ?? '');
       const alerts = (rule.alerts ?? []).filter(
-        (alert) => declared || namespaces.has(alert.labels?.namespace ?? ''),
+        (alert) =>
+          declared || (alert.state === 'firing' && namespaces.has(alert.labels?.namespace ?? '')),
       );
       if (!declared && alerts.length === 0) {
         continue;
@@ -114,9 +116,10 @@ export function appAlerts(
         declared,
         state: declared ? state(rule.state) : (instances[0]?.state ?? 'INACTIVE'),
         severity: rule.labels?.severity ?? alerts[0]?.labels?.severity,
-        summary: rule.annotations?.summary ?? firstInstanceAnnotation(alerts, 'summary'),
+        // an alert's annotations are the rule's templates filled in with its labels
+        summary: firstInstanceAnnotation(alerts, 'summary') ?? rule.annotations?.summary,
         description:
-          rule.annotations?.description ?? firstInstanceAnnotation(alerts, 'description'),
+          firstInstanceAnnotation(alerts, 'description') ?? rule.annotations?.description,
         query: rule.query,
         forSeconds: rule.duration ?? 0,
         healthy: (rule.health ?? 'ok') !== 'err',
