@@ -907,7 +907,7 @@ export function resolvers(sources: Sources): Resolvers {
         withPods(await workloads(namespace)),
       forgejoCommit: (_, { repository, sha }: { repository: string; sha: string }) =>
         commit(repository, sha),
-      forgejoRuns: async (
+      forgejoWorkflowRuns: async (
         _,
         { repository, workflow, limit }: { repository: string; workflow?: string; limit: number },
       ) =>
@@ -985,14 +985,14 @@ export function resolvers(sources: Sources): Resolvers {
         );
         return found ? (await withPods([found]))[0] : null;
       },
-      forgejoRerun: async (_, args: { id: string }, context: Context) => {
-        audit(context, 'forgejoRerun', args);
+      forgejoWorkflowRerun: async (_, args: { id: string }, context: Context) => {
+        audit(context, 'forgejoWorkflowRerun', args);
         const { repository, run: id } = await runById(args.id);
         await forgejo.act(repository, id, 'rerun');
         return freshRun(repository, id);
       },
-      forgejoCancel: async (_, args: { id: string }, context: Context) => {
-        audit(context, 'forgejoCancel', args);
+      forgejoWorkflowCancel: async (_, args: { id: string }, context: Context) => {
+        audit(context, 'forgejoWorkflowCancel', args);
         const { repository, run: id } = await runById(args.id);
         await forgejo.act(repository, id, 'cancel');
         return freshRun(repository, id);

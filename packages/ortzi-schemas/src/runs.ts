@@ -28,13 +28,13 @@ const RUN_FIELDS = 'id number status title startedAt stoppedAt url';
 export const isActive = (run: Run) => ACTIVE.includes(run.status);
 
 export function listRuns(limit: number): Run[] {
-  const data = graphql<{ forgejoRuns: Run[] | null }>(
+  const data = graphql<{ forgejoWorkflowRuns: Run[] | null }>(
     `query ($repository: String!, $workflow: String!, $limit: Int!) {
-      forgejoRuns(repository: $repository, workflow: $workflow, limit: $limit) { ${RUN_FIELDS} }
+      forgejoWorkflowRuns(repository: $repository, workflow: $workflow, limit: $limit) { ${RUN_FIELDS} }
     }`,
     { repository: REPOSITORY, workflow: WORKFLOW, limit },
   );
-  return data.forgejoRuns ?? [];
+  return data.forgejoWorkflowRuns ?? [];
 }
 
 export function startRun(): Run {

@@ -107,7 +107,7 @@ test('restart stamps the pod template of rollable workloads only', async () => {
 test('runs rerun and cancel by their node id', async () => {
   const s = await stack();
   try {
-    for (const mutation of ['forgejoRerun', 'forgejoCancel']) {
+    for (const mutation of ['forgejoWorkflowRerun', 'forgejoWorkflowCancel']) {
       const { body } = await s.post(
         BOTH,
         `mutation { ${mutation}(id: "forgejo:run:anurag/k8s:3703") { number status } }`,
@@ -123,7 +123,7 @@ test('runs rerun and cancel by their node id', async () => {
       ],
     );
 
-    const bad = await s.post(BOTH, 'mutation { forgejoRerun(id: "flux:app:graph") { number } }');
+    const bad = await s.post(BOTH, 'mutation { forgejoWorkflowRerun(id: "flux:app:graph") { number } }');
     assert.equal(bad.body.errors[0].extensions.code, 'BAD_USER_INPUT');
   } finally {
     await s.close();
@@ -155,7 +155,7 @@ test('mutations need write scopes', async () => {
       'fluxReconcile(name: "graph") { name }',
       'fluxUpdateImages(name: "graph") { name }',
       'kubernetesRestart(namespace: "graph", kind: "Deployment", name: "router") { name }',
-      'forgejoCancel(id: "forgejo:run:anurag/k8s:3703") { number }',
+      'forgejoWorkflowCancel(id: "forgejo:run:anurag/k8s:3703") { number }',
       'forgejoWorkflowRun(repository: "anurag/k8s", workflow: "app-graph.yaml") { number }',
     ]) {
       const { body } = await s.post(READ, `mutation { ${mutation} }`);

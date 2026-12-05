@@ -23,7 +23,7 @@ type Query {
 	forgejoCommit(repository: String!, sha: String!): ForgejoCommit
 		@requiresScopes(scopes: [["forgejo:run:read"]])
 		@cost(weight: 5)
-	forgejoRuns(repository: String!, workflow: String, limit: Int! = 20): [ForgejoRun!]
+	forgejoWorkflowRuns(repository: String!, workflow: String, limit: Int! = 20): [ForgejoRun!]
 		@requiresScopes(scopes: [["forgejo:run:read"]])
 		@cost(weight: 5)
 		@listSize(slicingArguments: ["limit"], requireOneSlicingArgument: false)
@@ -134,10 +134,10 @@ type Mutation {
 	"""
 	Runs a finished run's jobs again; id is the ForgejoRun's.
 	"""
-	forgejoRerun(id: ID!): ForgejoRun
+	forgejoWorkflowRerun(id: ID!): ForgejoRun
 		@requiresScopes(scopes: [["forgejo:run:write"]])
 		@cost(weight: 10)
-	forgejoCancel(id: ID!): ForgejoRun
+	forgejoWorkflowCancel(id: ID!): ForgejoRun
 		@requiresScopes(scopes: [["forgejo:run:write"]])
 		@cost(weight: 10)
 	"""

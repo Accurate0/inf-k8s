@@ -303,7 +303,7 @@
         "ForgejoRun",
         "Query.forgejoCommit",
         "Query.forgejoRepository",
-        "Query.forgejoRuns"
+        "Query.forgejoWorkflowRuns"
       ]
     },
     {
@@ -318,8 +318,8 @@
         "graph"
       ],
       "fields": [
-        "Mutation.forgejoCancel",
-        "Mutation.forgejoRerun",
+        "Mutation.forgejoWorkflowCancel",
+        "Mutation.forgejoWorkflowRerun",
         "Mutation.forgejoWorkflowRun"
       ]
     },

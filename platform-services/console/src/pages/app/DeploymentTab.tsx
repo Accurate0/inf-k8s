@@ -46,7 +46,7 @@ const NUDGEABLE = ['SCAN_PENDING', 'SELECTED'];
 
 const rerun = graphql`
   mutation DeploymentTabRerunMutation($id: ID!) {
-    forgejoRerun(id: $id) {
+    forgejoWorkflowRerun(id: $id) {
       id
       status
     }
@@ -55,7 +55,7 @@ const rerun = graphql`
 
 const cancel = graphql`
   mutation DeploymentTabCancelMutation($id: ID!) {
-    forgejoCancel(id: $id) {
+    forgejoWorkflowCancel(id: $id) {
       id
       status
     }

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<27c07b79b065adf9c590ca32a41b31ba>>
+ * @generated SignedSource<<4ecc7f80f38672be08cbb8047dfc2130>>
  * @lightSyntaxTransform
  */
 
@@ -12,7 +12,7 @@ export type DeploymentTabCancelMutation$variables = {
   id: string;
 };
 export type DeploymentTabCancelMutation$data = {
-  readonly forgejoCancel: {
+  readonly forgejoWorkflowCancel: {
     readonly id: string;
     readonly status: string;
   } | null | undefined;
@@ -42,7 +42,7 @@ v1 = [
     ],
     "concreteType": "ForgejoRun",
     "kind": "LinkedField",
-    "name": "forgejoCancel",
+    "name": "forgejoWorkflowCancel",
     "plural": false,
     "selections": [
       {
@@ -81,16 +81,16 @@ return {
     "selections": (v1/*:: as any*/)
   },
   "params": {
-    "cacheID": "3d30b849db085c902c10f5353fc7d00f",
+    "cacheID": "7a2eae33b46d46b90ceaf09edaafd4b6",
     "id": null,
     "metadata": {},
     "name": "DeploymentTabCancelMutation",
     "operationKind": "mutation",
-    "text": "mutation DeploymentTabCancelMutation(\n  $id: ID!\n) {\n  forgejoCancel(id: $id) {\n    id\n    status\n  }\n}\n"
+    "text": "mutation DeploymentTabCancelMutation(\n  $id: ID!\n) {\n  forgejoWorkflowCancel(id: $id) {\n    id\n    status\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "d34912211da499e2dac5b87a8d4dc346";
+(node as any).hash = "a599deb3187956115962b21f29478e67";
 
 export default node;

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<362b5e7b55a9f81b18ed49f601e5e552>>
+ * @generated SignedSource<<3b413f55e918e5679f74f9ac4c2c8ae6>>
  * @lightSyntaxTransform
  */
 
@@ -12,7 +12,7 @@ export type DeploymentTabRerunMutation$variables = {
   id: string;
 };
 export type DeploymentTabRerunMutation$data = {
-  readonly forgejoRerun: {
+  readonly forgejoWorkflowRerun: {
     readonly id: string;
     readonly status: string;
   } | null | undefined;
@@ -42,7 +42,7 @@ v1 = [
     ],
     "concreteType": "ForgejoRun",
     "kind": "LinkedField",
-    "name": "forgejoRerun",
+    "name": "forgejoWorkflowRerun",
     "plural": false,
     "selections": [
       {
@@ -81,16 +81,16 @@ return {
     "selections": (v1/*:: as any*/)
   },
   "params": {
-    "cacheID": "010c7a3bf7a0c8878226d11be100cf1a",
+    "cacheID": "537dbd9383bfc16eb4077768e34f9f41",
     "id": null,
     "metadata": {},
     "name": "DeploymentTabRerunMutation",
     "operationKind": "mutation",
-    "text": "mutation DeploymentTabRerunMutation(\n  $id: ID!\n) {\n  forgejoRerun(id: $id) {\n    id\n    status\n  }\n}\n"
+    "text": "mutation DeploymentTabRerunMutation(\n  $id: ID!\n) {\n  forgejoWorkflowRerun(id: $id) {\n    id\n    status\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "2ce174b13b9d0b8b6dfd8392c7a10ac1";
+(node as any).hash = "339c232977ca7fea7df0aad342a37c2b";
 
 export default node;
