@@ -363,7 +363,244 @@ const lists = () => ({
       involvedObject: { kind: 'Pod', name: 'someone-else' },
     },
   ],
+  '/api/v1/namespaces/graph/configmaps': [
+    {
+      metadata: { name: 'graph-router', namespace: 'graph' },
+      data: {
+        'supergraph.graphql': SUPERGRAPH_V2,
+        'persisted-documents.json': PERSISTED,
+        'scopes.json': SCOPES_JSON,
+      },
+    },
+  ],
+  ...EDGE_LISTS,
 });
+
+export const SUPERGRAPH_V1 = `
+enum join__Graph {
+  BRIDGE @join__graph(name: "bridge", url: "http://router.graph.svc.cluster.local/v1/graphql")
+  WAF @join__graph(name: "waf", url: "http://api.waf-manager.svc.cluster.local/v1/graphql")
+}
+type Query @join__type(graph: BRIDGE) @join__type(graph: WAF) {
+  fluxApps: [FluxApp!] @join__field(graph: BRIDGE) @policy(policies: [["flux:app:read"]])
+  wafBlocks: [String!] @join__field(graph: WAF)
+}
+type FluxApp @join__type(graph: BRIDGE, key: "name") {
+  name: String!
+  ready: Boolean!
+}
+`;
+
+export const SUPERGRAPH_V2 = `
+enum join__Graph {
+  BRIDGE @join__graph(name: "bridge", url: "http://router.graph.svc.cluster.local/v1/graphql")
+  WAF @join__graph(name: "waf", url: "http://api.waf-manager.svc.cluster.local/v1/graphql")
+}
+type Query @join__type(graph: BRIDGE) @join__type(graph: WAF) {
+  """Every app."""
+  fluxApps(limit: Int = 5): [FluxApp!] @join__field(graph: BRIDGE) @policy(policies: [["flux:app:read"]])
+  wafBlocks: [String!] @join__field(graph: WAF) @deprecated(reason: "use wafIp")
+  secret: String @inaccessible
+}
+type Mutation @join__type(graph: WAF) {
+  wafCreateBlock(ip: String!): Boolean @join__field(graph: WAF) @policy(policies: [["waf:block:write"]])
+}
+type FluxApp @join__type(graph: BRIDGE, key: "name") @join__type(graph: WAF, key: "name") {
+  name: String!
+  ready: Boolean! @join__field(graph: BRIDGE)
+  blocked: Int @join__field(graph: WAF) @join__field(graph: BRIDGE, external: true)
+}
+enum WafDecision @join__type(graph: WAF) { BLOCK ALLOW }
+`;
+
+export const SCOPES_JSON = JSON.stringify({
+  scopes: [
+    {
+      name: 'flux:app:read',
+      description: 'read flux apps',
+      subgraph: 'bridge',
+      groups: ['platform_admins'],
+      clients: ['console', 'graph'],
+      fields: ['Query.fluxApps'],
+    },
+    {
+      name: 'waf:block:write',
+      subgraph: 'waf',
+      groups: ['waf_admins'],
+      clients: ['console'],
+      fields: ['Mutation.wafCreateBlock'],
+    },
+  ],
+});
+
+export const PERSISTED = JSON.stringify({
+  abc123: 'query AppsQuery {\n  fluxApps {\n    name\n  }\n}',
+});
+
+const CERT = (name: string, secretName: string, dnsNames: string[], notAfter: string) => ({
+  metadata: { name, namespace: 'envoy-gateway-system' },
+  spec: { secretName, dnsNames, issuerRef: { name: 'letsencrypt-prod', kind: 'ClusterIssuer' } },
+  status: {
+    notAfter,
+    renewalTime: '2026-12-20T00:00:00Z',
+    conditions: [{ type: 'Ready', status: 'True' }],
+  },
+});
+
+const ACCEPTED = (gateway: string) => ({
+  parentRef: { name: gateway, namespace: 'envoy-gateway-system' },
+  conditions: [{ type: 'Accepted', status: 'True' }],
+});
+
+export const EDGE_LISTS = {
+  '/apis/gateway.networking.k8s.io/v1/gateways': [
+    {
+      metadata: {
+        name: 'internal-gateway',
+        namespace: 'envoy-gateway-system',
+        annotations: { 'external-dns.kubernetes.io/target': 'ortzi.cloud' },
+      },
+      spec: {
+        listeners: [
+          {
+            name: 'wildcard-ortzi-https',
+            hostname: '*.ortzi.cloud',
+            port: 8443,
+            protocol: 'HTTPS',
+            tls: { certificateRefs: [{ name: 'wildcard-ortzi-tls' }] },
+          },
+          {
+            name: 'ortzi-https',
+            hostname: 'ortzi.cloud',
+            port: 8443,
+            protocol: 'HTTPS',
+            tls: { certificateRefs: [{ name: 'ortzi-tls' }] },
+          },
+        ],
+      },
+      status: { addresses: [{ value: '100.64.0.1' }] },
+    },
+    {
+      metadata: {
+        name: 'lan-gateway',
+        namespace: 'envoy-gateway-system',
+        annotations: { 'external-dns.kubernetes.io/target': '10.0.2.18,2402::d2' },
+      },
+      spec: { listeners: [{ name: 'http', hostname: '*.internal', port: 80, protocol: 'HTTP' }] },
+      status: { addresses: [{ value: '10.43.188.111' }] },
+    },
+  ],
+  '/apis/gateway.networking.k8s.io/v1/httproutes': [
+    {
+      metadata: {
+        name: 'graph',
+        namespace: 'graph',
+        labels: { 'helm.toolkit.fluxcd.io/name': 'graph-k8s-workload' },
+        annotations: {
+          'external-dns.kubernetes.io/managed': 'true',
+          'external-dns.kubernetes.io/cloudflare-proxied': 'false',
+        },
+      },
+      spec: {
+        parentRefs: [{ name: 'internal-gateway', namespace: 'envoy-gateway-system' }],
+        hostnames: ['graph.ortzi.cloud'],
+        rules: [
+          {
+            matches: [{ path: { type: 'PathPrefix', value: '/v1/graphql' } }],
+            backendRefs: [{ name: 'router', port: 80 }],
+          },
+        ],
+      },
+      status: { parents: [ACCEPTED('internal-gateway')] },
+    },
+    {
+      metadata: {
+        name: 'console',
+        namespace: 'console',
+        annotations: {
+          'external-dns.kubernetes.io/managed': 'true',
+          'external-dns.kubernetes.io/cloudflare-proxied': 'false',
+        },
+      },
+      spec: {
+        parentRefs: [{ name: 'internal-gateway', namespace: 'envoy-gateway-system' }],
+        hostnames: ['ortzi.cloud'],
+        rules: [{ backendRefs: [{ name: 'console', port: 80 }] }],
+      },
+      status: {
+        parents: [
+          {
+            parentRef: { name: 'internal-gateway', namespace: 'envoy-gateway-system' },
+            conditions: [
+              { type: 'Accepted', status: 'True' },
+              { type: 'ResolvedRefs', status: 'False', message: 'service console not found' },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      metadata: {
+        name: 'home',
+        namespace: 'home',
+        annotations: { 'external-dns.kubernetes.io/managed-unifi': 'true' },
+      },
+      spec: {
+        parentRefs: [{ name: 'lan-gateway', namespace: 'envoy-gateway-system' }],
+        hostnames: ['home.internal'],
+        rules: [
+          {
+            matches: [{ path: { type: 'Exact', value: '/login' } }],
+            backendRefs: [{ kind: 'Backend', name: 'assistant', port: 8123 }],
+          },
+        ],
+      },
+      status: { parents: [ACCEPTED('lan-gateway')] },
+    },
+    {
+      metadata: { name: 'grafana', namespace: 'monitoring' },
+      spec: {
+        parentRefs: [{ name: 'internal-gateway', namespace: 'envoy-gateway-system' }],
+        hostnames: ['grafana.ortzi.cloud'],
+        rules: [{ backendRefs: [{ name: 'grafana', port: 80 }] }],
+      },
+      status: {
+        parents: [
+          ACCEPTED('internal-gateway'),
+          {
+            parentRef: { name: 'shared-gateway', namespace: 'envoy-gateway-system' },
+            conditions: [{ type: 'Accepted', status: 'False', message: 'no listener' }],
+          },
+        ],
+      },
+    },
+  ],
+  '/apis/gateway.envoyproxy.io/v1alpha1/securitypolicies': [
+    {
+      metadata: { name: 'graph-oidc', namespace: 'graph' },
+      spec: { targetRefs: [{ kind: 'HTTPRoute', name: 'graph' }], oidc: {}, jwt: {} },
+    },
+    {
+      metadata: { name: 'tailscale-client-ip', namespace: 'envoy-gateway-system' },
+      spec: { targetRefs: [{ kind: 'Gateway', name: 'internal-gateway' }], authorization: {} },
+    },
+    {
+      metadata: { name: 'elsewhere', namespace: 'other' },
+      spec: { targetRefs: [{ kind: 'HTTPRoute', name: 'graph' }], oidc: {} },
+    },
+  ],
+  '/apis/cert-manager.io/v1/certificates': [
+    CERT('ortzi-tls', 'ortzi-tls', ['ortzi.cloud'], '2027-01-27T09:42:53Z'),
+    CERT('wildcard-ortzi-tls', 'wildcard-ortzi-tls', ['*.ortzi.cloud'], '2027-01-20T00:00:00Z'),
+  ],
+};
+
+export const DNS: Record<string, string[]> = {
+  'graph.ortzi.cloud': ['100.64.0.1'],
+  'grafana.ortzi.cloud': ['100.64.0.1'],
+  'ortzi.cloud': ['100.64.0.1'],
+  'home.internal': ['10.0.2.99'],
+};
 
 const texts = {
   '/api/v1/namespaces/graph/pods/router-1/log?container=router&tailLines=2&previous=false':
@@ -381,6 +618,21 @@ resources:
 `;
 
 export const FORGEJO_ROUTES = {
+  'path=platform-services%2Fgraph%2Fsupergraph%2Fsupergraph.graphql&limit=3&stat=false&verification=false&files=false':
+    [
+      {
+        sha: 'c2c2c2c',
+        html_url: 'https://git/commit/c2c2c2c',
+        commit: { message: 'graph: waf blocks', author: { name: 'Anurag', date: '2026-12-02T00:00:00Z' } },
+      },
+      {
+        sha: 'b1b1b1b',
+        html_url: 'https://git/commit/b1b1b1b',
+        commit: { message: 'graph: first', author: { name: 'Anurag', date: '2026-12-01T00:00:00Z' } },
+      },
+    ],
+  '/raw/platform-services/graph/supergraph/supergraph.graphql?ref=c2c2c2c': SUPERGRAPH_V2,
+  '/raw/platform-services/graph/supergraph/supergraph.graphql?ref=b1b1b1b': SUPERGRAPH_V1,
   '/raw/platform-services/graph/app.yaml?ref=dc81672': GRAPH_APP_YAML,
   '/raw/platform-services/graph/app.yaml?ref=main': `${GRAPH_APP_YAML}workloads: []\n`,
   '/raw/kubernetes/graph/app/image.values.yaml?ref=main':
@@ -565,6 +817,51 @@ export function monitoring() {
               ];
       return respond({ data: { resultType: 'vector', result } });
     }
+    const vector = (result: { metric: Record<string, string>; value: string }[]) =>
+      respond({
+        data: {
+          resultType: 'vector',
+          result: result.map(({ metric, value }) => ({ metric, value: [1764077400, value] })),
+        },
+      });
+    if (query.includes('http_server_request_duration_seconds')) {
+      const p95 = query.includes('histogram_quantile');
+      if (query.includes('graphql_operation_name')) {
+        return vector([
+          { metric: { graphql_operation_name: 'AppsQuery' }, value: p95 ? '0.05' : '0.5' },
+          { metric: { graphql_operation_name: 'LogsTabQuery' }, value: p95 ? '0.2' : '0.1' },
+        ]);
+      }
+      if (query.includes('429')) {
+        return vector([]);
+      }
+      return vector([{ metric: {}, value: p95 ? '0.12' : '3' }]);
+    }
+    if (query.includes('http_client_request_duration_seconds')) {
+      const value = query.includes('histogram_quantile')
+        ? '0.03'
+        : query.includes('error')
+          ? '0.01'
+          : '2';
+      return vector([{ metric: { subgraph_name: 'bridge' }, value }]);
+    }
+    if (query.includes('hive_router_supergraph_process')) {
+      return vector([{ metric: {}, value: '1' }]);
+    }
+    if (query.includes('hive_router_graphql_errors_total')) {
+      return vector([
+        { metric: { code: 'FORBIDDEN' }, value: '0.2' },
+        { metric: { code: 'NONE' }, value: '0' },
+      ]);
+    }
+    if (query.includes('envoy_cluster_upstream')) {
+      const value = query.includes('histogram_quantile')
+        ? 'NaN'
+        : query.includes('rq_xx')
+          ? '0.5'
+          : '4';
+      return vector([{ metric: { route: 'graph/graph' }, value }]);
+    }
     if (query.includes('cnpg_pg_replication_lag')) {
       return respond({
         data: {
@@ -745,6 +1042,7 @@ export async function stack() {
       }),
       buildRepository: 'anurag/k8s',
       debounceMs: 10,
+      lookup: async (hostname: string) => DNS[hostname] ?? [],
     }),
   );
   const auth = new Authenticator(

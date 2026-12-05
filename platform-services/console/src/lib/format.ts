@@ -65,3 +65,26 @@ export function shortRef(image: string): string {
   const name = (ref ?? image).split('/').pop() ?? image;
   return digest ? `${name}@${digest.replace('sha256:', '').slice(0, 12)}` : name;
 }
+
+export function perSecond(value: number | null | undefined): string {
+  if (value == null) {
+    return '—';
+  }
+  if (value === 0) {
+    return '0/s';
+  }
+  if (value < 0.01) {
+    return `${(value * 3600).toFixed(value * 3600 < 10 ? 1 : 0)}/h`;
+  }
+  return `${value < 10 ? value.toFixed(2) : value.toFixed(0)}/s`;
+}
+
+export function millis(value: number | null | undefined): string {
+  if (value == null) {
+    return '—';
+  }
+  return value < 1000 ? `${Math.round(value)} ms` : `${(value / 1000).toFixed(1)} s`;
+}
+
+export const daysUntil = (at: string | null | undefined) =>
+  at ? (new Date(at).getTime() - Date.now()) / 86_400_000 : null;

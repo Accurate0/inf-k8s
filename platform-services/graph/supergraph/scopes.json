@@ -323,6 +323,51 @@
       ]
     },
     {
+      "name": "gateway:certificate:read",
+      "description": "read certificates and when they expire",
+      "subgraph": "bridge",
+      "groups": [
+        "platform_admins"
+      ],
+      "clients": [
+        "console",
+        "graph"
+      ],
+      "fields": [
+        "Query.certManagerCertificates"
+      ]
+    },
+    {
+      "name": "gateway:route:read",
+      "description": "read the hostnames gateways serve, their routes, auth policies, dns and traffic",
+      "subgraph": "bridge",
+      "groups": [
+        "platform_admins"
+      ],
+      "clients": [
+        "console",
+        "graph"
+      ],
+      "fields": [
+        "Query.gatewayHosts"
+      ]
+    },
+    {
+      "name": "graph:schema:read",
+      "description": "read the supergraph's subgraphs, schema, scopes, operations, traffic and changes",
+      "subgraph": "bridge",
+      "groups": [
+        "platform_admins"
+      ],
+      "clients": [
+        "console",
+        "graph"
+      ],
+      "fields": [
+        "Query.graphSupergraph"
+      ]
+    },
+    {
       "name": "home:api:access",
       "description": "reach home-gateway, which then scopes each operation from your groups",
       "subgraph": "home",

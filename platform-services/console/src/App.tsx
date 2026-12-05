@@ -17,6 +17,8 @@ import { UnraidPage } from './pages/infra/UnraidPage';
 import { SignedOutPage } from './pages/SignedOutPage';
 import { AiPage } from './pages/ai/AiPage';
 import { FlagPage } from './pages/flags/FlagPage';
+import { EdgePage } from './pages/edge/EdgePage';
+import { GraphPage } from './pages/graph/GraphPage';
 import { JanitorPage } from './pages/janitor/JanitorPage';
 import { PackagePage } from './pages/registry/PackagePage';
 import { RegistryPage } from './pages/registry/RegistryPage';
@@ -88,6 +90,8 @@ function Pages() {
           <Route path="/flags/-/:tab" element={<FlagsPage />} />
           <Route path="/flags/:key" element={<FlagRoute />} />
           <Route path="/waf/:tab?" element={<WafPage />} />
+          <Route path="/graph/:tab?" element={<GraphPage />} />
+          <Route path="/edge/:tab?" element={<EdgePage />} />
         </Routes>
       </Suspense>
     </ErrorBoundary>

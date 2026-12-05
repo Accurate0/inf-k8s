@@ -8,6 +8,7 @@ configMapGenerator:
       - supergraph/router.yaml
       - supergraph/supergraph.graphql
       - supergraph/persisted-documents.json
+      - supergraph/scopes.json
   - name: graph-router-dashboard
     namespace: graph
     files:

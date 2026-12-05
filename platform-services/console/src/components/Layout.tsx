@@ -3,12 +3,14 @@ import {
   Boxes,
   Database,
   ExternalLink,
+  Globe,
   GitBranch,
   HardDrive,
   KeyRound,
   LayoutGrid,
   LineChart,
   LogOut,
+  Network,
   Package,
   Server,
   ServerCog,
@@ -29,6 +31,7 @@ const INFRA = [
   { label: 'Storage', to: '/infra/storage', icon: Database, scope: 'kubernetes:volume:read' },
   { label: 'Proxmox', to: '/infra/proxmox', icon: ServerCog, scope: 'proxmox:cluster:read' },
   { label: 'Unraid', to: '/infra/unraid', icon: HardDrive, scope: 'home:api:access' },
+  { label: 'Edge', to: '/edge', icon: Globe, scope: 'gateway:route:read' },
 ];
 
 const SECTIONS = [
@@ -41,6 +44,7 @@ const SECTIONS = [
       { label: 'AI Gateway', to: '/ai', icon: Sparkles, scope: 'ai-gateway:usage:read' },
       { label: 'Janitor', to: '/janitor', icon: Bot, scope: 'janitor:rule:read' },
       { label: 'Registry', to: '/registry', icon: Package, scope: 'registry:package:read' },
+      { label: 'Graph', to: '/graph', icon: Network, scope: 'graph:schema:read' },
     ],
   },
 ];

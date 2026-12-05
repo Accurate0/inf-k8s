@@ -43,6 +43,8 @@ import type {
   ForgejoRepositoryJson,
   ForgejoRunJson,
 } from './forgejo.ts';
+import { edgeResolvers, type Lookup } from './edge.ts';
+import { graphResolvers } from './graph.ts';
 import { infraResolvers } from './infra.ts';
 import { type Kubernetes, paths } from './kubernetes.ts';
 import { type Loki, podPattern } from './loki.ts';
@@ -63,6 +65,7 @@ export interface Sources {
   // images on this host are in the registry subgraph's ledger
   registryHost?: string;
   debounceMs?: number;
+  lookup?: Lookup;
 }
 
 interface AppModel {
@@ -351,6 +354,30 @@ export function resolvers(sources: Sources): Resolvers {
 
   const kustomizationApp = async (object: { metadata: Metadata }) =>
     appByKustomization(await allApps(), object);
+
+  // flux labels what each helm release and kustomization applies with its owner's name
+  const objectApp = async (object: { metadata: Metadata }) => {
+    const labels = object.metadata.labels ?? {};
+    const release = labels['helm.toolkit.fluxcd.io/name'];
+    const kustomization = labels['kustomize.toolkit.fluxcd.io/name'];
+    const found = (await allApps()).find(
+      (candidate) =>
+        (release !== undefined &&
+          candidate.releases.some((owned) => owned.metadata.name === release)) ||
+        (kustomization !== undefined &&
+          [candidate.kustomization, ...candidate.kustomizations].some(
+            (owned) => owned.metadata.name === kustomization,
+          )),
+    );
+    return found ? app(found) : null;
+  };
+
+  const workloadApp = async (workload: Workload) => {
+    const found = (await allApps()).find(
+      (candidate) => workloadsFor(candidate, [workload]).length > 0,
+    );
+    return found ? app(found) : null;
+  };
 
   // every pod's app, rebuilt at most once a second since one query asks for it per pod;
   // postgres pods belong to a cnpg cluster rather than a workload, so they take the cluster's app
@@ -1361,9 +1388,23 @@ export function resolvers(sources: Sources): Resolvers {
     debounceMs,
   });
 
+  const graph = graphResolvers({
+    kubernetes,
+    prometheus,
+    forgejo,
+    buildRepository: sources.buildRepository,
+    appNamed: findApp,
+    workloads: () => workloads(),
+    workloadApp,
+  });
+
+  const edge = edgeResolvers({ kubernetes, prometheus, objectApp, lookup: sources.lookup });
+
   const merged: Resolvers = { ...base };
-  for (const [type, fields] of Object.entries(infra)) {
-    merged[type] = { ...merged[type], ...fields };
+  for (const part of [infra, graph, edge]) {
+    for (const [type, fields] of Object.entries(part)) {
+      merged[type] = { ...merged[type], ...fields };
+    }
   }
   return merged;
 }

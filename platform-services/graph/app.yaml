@@ -8,7 +8,11 @@ resources:
   - name: config
     type: config
     configMap: graph-router
-    files: [supergraph/router.yaml, supergraph/supergraph.graphql, supergraph/persisted-documents.json]
+    files:
+      - supergraph/router.yaml
+      - supergraph/supergraph.graphql
+      - supergraph/persisted-documents.json
+      - supergraph/scopes.json
   - {name: passport, type: secret, secretName: graph-passport-secrets, generate: {SEED: {length: 64, symbols: 0}}}
   - {name: supergraph, type: bucket, provider: garage, bucket: graph-supergraph, secretName: supergraph-bucket-secrets}
   - {name: traces, type: platform, export: tracing}

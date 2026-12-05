@@ -43,7 +43,27 @@ export interface UsageHistory {
   memory: Point[];
 }
 
+export interface Traffic {
+  requestsPerSecond?: number;
+  errorsPerSecond?: number;
+  p95Ms?: number;
+}
+
+export interface GraphTraffic {
+  total: Traffic;
+  rateLimitedPerSecond?: number;
+  buildFailures?: number;
+  subgraphs: Map<string, Traffic>;
+  operations: Map<string, Traffic>;
+  errorsByCode: Map<string, number>;
+}
+
 const HISTORY_POINTS = 120;
+
+const ROUTER = 'namespace="graph",http_route="/v1/graphql"';
+const SUBGRAPH = 'namespace="graph"';
+const ENVOY_ROUTE = (series: string, extra = '') =>
+  `label_replace(rate(${series}{envoy_cluster_name=~"httproute/.*"${extra}}[5m]), "route", "$1/$2", "envoy_cluster_name", "httproute/([^/]+)/([^/]+)/.*")`;
 
 const TIMEOUT_MS = 8_000;
 const TTL_MS = 15_000;
@@ -74,6 +94,16 @@ const number = (value: [number, string]) => {
   const parsed = Number(value[1]);
   return Number.isFinite(parsed) ? parsed : undefined;
 };
+
+function merge(series: Partial<Record<keyof Traffic, Map<string, number>>>): Map<string, Traffic> {
+  const merged = new Map<string, Traffic>();
+  for (const [field, values] of Object.entries(series)) {
+    for (const [key, value] of values) {
+      merged.set(key, { ...merged.get(key), [field]: value });
+    }
+  }
+  return merged;
+}
 
 // usage is fetched per namespace, so every container in a response shares one round of queries
 export class Prometheus {
@@ -246,6 +276,101 @@ export class Prometheus {
       }
       return instances;
     });
+  }
+
+  // the router's own request metrics, as the graph-router dashboard reads them; latency in ms
+  graph(): Promise<GraphTraffic> {
+    return this.#cached('graph', async () => {
+      const seconds = (series: Map<string, number>) =>
+        new Map([...series].map(([key, value]) => [key, value * 1000]));
+      const [
+        total,
+        totalP95,
+        rateLimited,
+        buildFailures,
+        subgraphRate,
+        subgraphP95,
+        subgraphErrors,
+        operationRate,
+        operationP95,
+        errorsByCode,
+      ] = await Promise.all([
+        this.#scalar(`sum(rate(http_server_request_duration_seconds_count{${ROUTER}}[5m]))`),
+        this.#scalar(
+          `histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{${ROUTER}}[5m])))`,
+        ),
+        this.#scalar(
+          `sum(rate(http_server_request_duration_seconds_count{${ROUTER},http_response_status_code="429"}[5m]))`,
+        ),
+        this.#scalar(
+          `sum(increase(hive_router_supergraph_process_duration_seconds_count{${SUBGRAPH},status!="ok"}[1h]))`,
+        ),
+        this.#series(
+          `sum by (subgraph_name) (rate(http_client_request_duration_seconds_count{${SUBGRAPH}}[5m]))`,
+          (m) => m.subgraph_name,
+        ),
+        this.#series(
+          `histogram_quantile(0.95, sum by (le, subgraph_name) (rate(http_client_request_duration_seconds_bucket{${SUBGRAPH}}[5m])))`,
+          (m) => m.subgraph_name,
+        ).then(seconds),
+        this.#series(
+          `sum by (subgraph_name) (rate(http_client_request_duration_seconds_count{${SUBGRAPH},graphql_response_status="error"}[5m]))`,
+          (m) => m.subgraph_name,
+        ),
+        this.#series(
+          `sum by (graphql_operation_name) (rate(http_server_request_duration_seconds_count{${ROUTER}}[1h]))`,
+          (m) => m.graphql_operation_name,
+        ),
+        this.#series(
+          `histogram_quantile(0.95, sum by (le, graphql_operation_name) (rate(http_server_request_duration_seconds_bucket{${ROUTER}}[1h])))`,
+          (m) => m.graphql_operation_name,
+        ).then(seconds),
+        this.#series(
+          `sum by (code) (rate(hive_router_graphql_errors_total{${SUBGRAPH}}[1h]))`,
+          (m) => m.code,
+        ),
+      ]);
+
+      return {
+        total: {
+          requestsPerSecond: total,
+          p95Ms: totalP95 === undefined ? undefined : totalP95 * 1000,
+        },
+        rateLimitedPerSecond: rateLimited ?? 0,
+        buildFailures: buildFailures ?? 0,
+        subgraphs: merge({
+          requestsPerSecond: subgraphRate,
+          p95Ms: subgraphP95,
+          errorsPerSecond: subgraphErrors,
+        }),
+        operations: merge({ requestsPerSecond: operationRate, p95Ms: operationP95 }),
+        errorsByCode,
+      };
+    });
+  }
+
+  // envoy's per-route upstream stats, by `namespace/route`; latency in ms
+  routes(): Promise<Map<string, Traffic>> {
+    return this.#cached('routes', async () => {
+      const route = (m: Sample['metric']) => m.route;
+      const [rate, errors, p95] = await Promise.all([
+        this.#series(`sum by (route) (${ENVOY_ROUTE('envoy_cluster_upstream_rq_total')})`, route),
+        this.#series(
+          `sum by (route) (${ENVOY_ROUTE('envoy_cluster_upstream_rq_xx', ',envoy_response_code_class="5"')})`,
+          route,
+        ),
+        this.#series(
+          `histogram_quantile(0.95, sum by (le, route) (${ENVOY_ROUTE('envoy_cluster_upstream_rq_time_bucket')}))`,
+          route,
+        ),
+      ]);
+      return merge({ requestsPerSecond: rate, errorsPerSecond: errors, p95Ms: p95 });
+    });
+  }
+
+  async #scalar(query: string): Promise<number | undefined> {
+    const [first] = await this.#query(query);
+    return first ? number(first.value) : undefined;
   }
 
   async #series(
