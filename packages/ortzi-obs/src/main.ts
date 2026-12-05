@@ -44,6 +44,7 @@ traces:
 alerts:
   --ns NS, -n NS           namespace whose alerts count as the app's (default: APP)
   --all                    also list the app's own rules that aren't active
+  --wide, -w               add the source, every identifying label and the summary
                            exits 1 while any listed alert is firing
 
 \`ortzi logs\`, \`ortzi metrics\` and \`ortzi traces\` are shortcuts for the subcommands.
@@ -94,6 +95,7 @@ export const run = cli({
     step: { type: 'string', default: '1m' },
     attrs: { type: 'boolean' },
     all: { type: 'boolean' },
+    wide: { type: 'boolean', short: 'w' },
   },
   aliases: { logs: 'logs', metrics: 'metrics', traces: 'traces' },
   setup: (values) => {
@@ -247,7 +249,11 @@ export const run = cli({
         return 0;
       }
 
-      console.log(alerts.render(found, !app && !values.ns));
+      const { header, rows } = alerts.table(found, {
+        cluster: !app && !values.ns,
+        wide: values.wide ?? false,
+      });
+      console.log(columns(header, rows));
       return found.some((row) => row.state === 'firing') ? 1 : 0;
     },
     metrics: (ctx, values, [query]) => {

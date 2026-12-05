@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ago, formatDetails, render, rows, type Rule } from './alerts.ts';
+import { ago, formatDetails, rows, table, type Rule } from './alerts.ts';
 
 const metrics: Rule[] = [
   {
@@ -137,26 +137,39 @@ test('ago renders compact durations and skips the zero time', () => {
   assert.equal(ago(undefined, now), '-');
 });
 
-test('render groups instances under one heading per alert', () => {
+test('table has one row per instance with the label that names its target', () => {
   const now = Date.parse('2026-12-05T18:10:00Z');
   const found = rows(sources, { app: 'graph', namespace: 'graph', all: true });
-  assert.equal(
-    render(found, false, now),
-    [
-      'firing   KubeJobFailed  warning   Job failed to complete.',
-      '    1h10m  job_name=upload-1',
-      'pending  router-panics  warning   graph router panicked',
-      '    10m',
-      'ok       router-down    critical  graph router has no scrapeable replicas',
-    ].join('\n'),
-  );
+  assert.deepEqual(table(found, { cluster: false, wide: false }, now), {
+    header: ['ALERT', 'SEVERITY', 'STATE', 'AGE', 'TARGET'],
+    rows: [
+      ['KubeJobFailed', 'warning', 'firing', '1h10m', 'upload-1'],
+      ['router-panics', 'warning', 'pending', '10m', '-'],
+      ['router-down', 'critical', 'ok', '-', '-'],
+    ],
+  });
 
-  assert.equal(
-    render(rows(sources, {}), true, now).split('\n').slice(0, 3).join('\n'),
-    [
-      'firing   KubeJobFailed  warning  Job failed to complete.',
-      '    1h10m  graph    job_name=upload-1',
-      '    1h10m  spotify  job_name=enrich-1',
-    ].join('\n'),
-  );
+  const cluster = table(rows(sources, {}), { cluster: true, wide: true }, now);
+  assert.deepEqual(cluster.header, [
+    'NAMESPACE',
+    'ALERT',
+    'SEVERITY',
+    'STATE',
+    'AGE',
+    'TARGET',
+    'SOURCE',
+    'DETAILS',
+    'SUMMARY',
+  ]);
+  assert.deepEqual(cluster.rows[1], [
+    'spotify',
+    'KubeJobFailed',
+    'warning',
+    'firing',
+    '1h10m',
+    'enrich-1',
+    'metrics',
+    'job_name=enrich-1',
+    'Job failed to complete.',
+  ]);
 });

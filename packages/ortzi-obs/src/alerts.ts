@@ -140,7 +140,9 @@ export function rows(sources: { source: Source; rules: Rule[] }[], scope: Scope)
     (a, b) =>
       RANK[a.state] - RANK[b.state] ||
       (SEVERITY[a.severity] ?? 3) - (SEVERITY[b.severity] ?? 3) ||
-      a.name.localeCompare(b.name),
+      a.name.localeCompare(b.name) ||
+      a.namespace.localeCompare(b.namespace) ||
+      (b.activeAt ?? '').localeCompare(a.activeAt ?? ''),
   );
 }
 
@@ -169,55 +171,60 @@ export const formatDetails = (labels: Record<string, string>) =>
     .map((name) => `${name}=${labels[name]}`)
     .join(' ');
 
-const pad = (cells: string[][]) => {
-  const widths = (cells[0] ?? []).map((_, i) => Math.max(...cells.map((row) => row[i]!.length)));
-  return cells.map((row) =>
-    row
-      .map((cell, i) => cell.padEnd(widths[i]!))
-      .join('  ')
-      .trimEnd(),
-  );
+// the label that names the broken thing, most specific first
+const TARGETS = [
+  'job_name',
+  'pod',
+  'deployment',
+  'statefulset',
+  'daemonset',
+  'cronjob',
+  'horizontalpodautoscaler',
+  'persistentvolumeclaim',
+  'node',
+];
+
+export const target = (row: Row) => {
+  const name = TARGETS.find((label) => row.details[label]);
+  return name ? row.details[name]! : '-';
 };
 
-// one heading per alert, with its instances indented beneath by what tells them apart
-export function render(found: Row[], cluster: boolean, now = Date.now()): string {
-  const groups: Row[][] = [];
-  for (const row of found) {
-    const last = groups.at(-1);
-    if (
-      last &&
-      last[0]!.name === row.name &&
-      last[0]!.state === row.state &&
-      last[0]!.source === row.source
-    ) {
-      last.push(row);
-    } else {
-      groups.push([row]);
-    }
-  }
+export interface Table {
+  header: string[];
+  rows: string[][];
+}
 
-  const headings = pad(
-    groups.map(([first]) => [
-      first!.state === 'inactive' ? 'ok' : first!.state,
-      first!.name,
-      first!.severity || '-',
-      first!.error ? `rule failed: ${first!.error}` : first!.summary,
-    ]),
-  );
+// one row per alert instance, like kubectl get; wide adds the summary and every detail label
+export function table(
+  found: Row[],
+  options: { cluster: boolean; wide: boolean },
+  now = Date.now(),
+): Table {
+  const header = [
+    ...(options.cluster ? ['NAMESPACE'] : []),
+    'ALERT',
+    'SEVERITY',
+    'STATE',
+    'AGE',
+    'TARGET',
+    ...(options.wide ? ['SOURCE', 'DETAILS', 'SUMMARY'] : []),
+  ];
 
-  return groups
-    .map((group, i) => {
-      const instances =
-        group[0]!.state === 'inactive'
-          ? []
-          : pad(
-              group.map((row) => [
-                ago(row.activeAt, now),
-                ...(cluster ? [row.namespace || '-'] : []),
-                formatDetails(row.details),
-              ]),
-            ).map((line) => `    ${line}`);
-      return [headings[i]!, ...instances].join('\n');
-    })
-    .join('\n');
+  const rows = found.map((row) => [
+    ...(options.cluster ? [row.namespace || '-'] : []),
+    row.name,
+    row.severity || '-',
+    row.state === 'inactive' ? 'ok' : row.state,
+    ago(row.activeAt, now),
+    target(row),
+    ...(options.wide
+      ? [
+          row.source,
+          formatDetails(row.details) || '-',
+          row.error ? `rule failed: ${row.error}` : row.summary || '-',
+        ]
+      : []),
+  ]);
+
+  return { header, rows };
 }
