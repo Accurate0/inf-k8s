@@ -80,9 +80,14 @@ const exporter = (name: string, value: string) =>
   (name === 'container' && value === 'kube-state-metrics') ||
   (name === 'pod' && value.includes('kube-state-metrics'));
 
+// kube-state-metrics marks the condition an alert matched, which the alert's name already says
+const matched = (name: string, value: string) => name === 'condition' && value === 'true';
+
 const details = (labels: Record<string, string> = {}) =>
   Object.fromEntries(
-    Object.entries(labels).filter(([name, value]) => !ROUTINE.has(name) && !exporter(name, value)),
+    Object.entries(labels).filter(
+      ([name, value]) => !ROUTINE.has(name) && !exporter(name, value) && !matched(name, value),
+    ),
   );
 
 // active alerts in scope, one row each; with `all`, the app's declared rules that aren't active too
@@ -163,3 +168,56 @@ export const formatDetails = (labels: Record<string, string>) =>
     .sort()
     .map((name) => `${name}=${labels[name]}`)
     .join(' ');
+
+const pad = (cells: string[][]) => {
+  const widths = (cells[0] ?? []).map((_, i) => Math.max(...cells.map((row) => row[i]!.length)));
+  return cells.map((row) =>
+    row
+      .map((cell, i) => cell.padEnd(widths[i]!))
+      .join('  ')
+      .trimEnd(),
+  );
+};
+
+// one heading per alert, with its instances indented beneath by what tells them apart
+export function render(found: Row[], cluster: boolean, now = Date.now()): string {
+  const groups: Row[][] = [];
+  for (const row of found) {
+    const last = groups.at(-1);
+    if (
+      last &&
+      last[0]!.name === row.name &&
+      last[0]!.state === row.state &&
+      last[0]!.source === row.source
+    ) {
+      last.push(row);
+    } else {
+      groups.push([row]);
+    }
+  }
+
+  const headings = pad(
+    groups.map(([first]) => [
+      first!.state === 'inactive' ? 'ok' : first!.state,
+      first!.name,
+      first!.severity || '-',
+      first!.error ? `rule failed: ${first!.error}` : first!.summary,
+    ]),
+  );
+
+  return groups
+    .map((group, i) => {
+      const instances =
+        group[0]!.state === 'inactive'
+          ? []
+          : pad(
+              group.map((row) => [
+                ago(row.activeAt, now),
+                ...(cluster ? [row.namespace || '-'] : []),
+                formatDetails(row.details),
+              ]),
+            ).map((line) => `    ${line}`);
+      return [headings[i]!, ...instances].join('\n');
+    })
+    .join('\n');
+}

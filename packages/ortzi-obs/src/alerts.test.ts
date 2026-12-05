@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ago, formatDetails, rows, type Rule } from './alerts.ts';
+import { ago, formatDetails, render, rows, type Rule } from './alerts.ts';
 
 const metrics: Rule[] = [
   {
@@ -135,4 +135,28 @@ test('ago renders compact durations and skips the zero time', () => {
   assert.equal(ago('2026-12-03T12:00:00Z', now), '2d6h');
   assert.equal(ago('0001-01-01T00:00:00Z', now), '-');
   assert.equal(ago(undefined, now), '-');
+});
+
+test('render groups instances under one heading per alert', () => {
+  const now = Date.parse('2026-12-05T18:10:00Z');
+  const found = rows(sources, { app: 'graph', namespace: 'graph', all: true });
+  assert.equal(
+    render(found, false, now),
+    [
+      'firing   KubeJobFailed  warning   Job failed to complete.',
+      '    1h10m  job_name=upload-1',
+      'pending  router-panics  warning   graph router panicked',
+      '    10m',
+      'ok       router-down    critical  graph router has no scrapeable replicas',
+    ].join('\n'),
+  );
+
+  assert.equal(
+    render(rows(sources, {}), true, now).split('\n').slice(0, 3).join('\n'),
+    [
+      'firing   KubeJobFailed  warning  Job failed to complete.',
+      '    1h10m  graph    job_name=upload-1',
+      '    1h10m  spotify  job_name=enrich-1',
+    ].join('\n'),
+  );
 });

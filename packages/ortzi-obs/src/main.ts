@@ -247,31 +247,7 @@ export const run = cli({
         return 0;
       }
 
-      const cluster = !app && !values.ns;
-      console.log(
-        columns(
-          [
-            'STATE',
-            'SEVERITY',
-            ...(cluster ? ['NAMESPACE'] : []),
-            'ALERT',
-            'SOURCE',
-            'SINCE',
-            'DETAILS',
-            'SUMMARY',
-          ],
-          found.map((row) => [
-            row.state,
-            row.severity || '-',
-            ...(cluster ? [row.namespace || '-'] : []),
-            row.name,
-            row.source,
-            alerts.ago(row.activeAt),
-            alerts.formatDetails(row.details) || '-',
-            row.error ? `rule failed: ${row.error}` : row.summary || '-',
-          ]),
-        ),
-      );
+      console.log(alerts.render(found, !app && !values.ns));
       return found.some((row) => row.state === 'firing') ? 1 : 0;
     },
     metrics: (ctx, values, [query]) => {

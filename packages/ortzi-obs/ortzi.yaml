@@ -1,7 +1,7 @@
 package:
   name: obs
   description: query logs, metrics and traces through Grafana
-  version: 0.4.1
+  version: 0.4.2
   completions: cobra
   aliases: [logs, metrics, traces]
 auth:
