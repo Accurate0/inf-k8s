@@ -375,13 +375,13 @@ test('entities resolve by their compound keys', async () => {
       `{ _entities(representations: [
           {__typename: "FluxApp", name: "graph"},
           {__typename: "ForgejoCommit", repository: {fullName: "anurag/k8s"}, sha: "20740f6"},
-          {__typename: "ForgejoRun", repository: {fullName: "anurag/k8s"}, runId: 3703},
+          {__typename: "ForgejoWorkflowRun", repository: {fullName: "anurag/k8s"}, runId: 3703},
           {__typename: "ForgejoRepository", fullName: "anurag/k8s"},
           {__typename: "ForgejoPullRequest", repository: {fullName: "anurag/k8s"}, number: 7}
         ]) {
           ... on FluxApp { id }
           ... on ForgejoCommit { title repository { fullName } }
-          ... on ForgejoRun { runId number repository { defaultBranch } }
+          ... on ForgejoWorkflowRun { runId number repository { defaultBranch } }
           ... on ForgejoRepository { id url }
           ... on ForgejoPullRequest { id merged }
       } }`,
@@ -405,7 +405,7 @@ test('repositories list pull requests, and pull requests their head runs', async
     const { body } = await s.post(
       `${ALL} forgejo:pull:read`,
       `{ forgejoRepository(fullName: "anurag/k8s") { fullName description
-          pullRequests { number title author headRef runs { runId status } } } }`,
+          pullRequests { number title author headRef workflowRuns { runId status } } } }`,
     );
     assert.equal(body.errors, undefined, JSON.stringify(body.errors));
     assert.deepEqual(body.data.forgejoRepository, {
@@ -417,7 +417,7 @@ test('repositories list pull requests, and pull requests their head runs', async
           title: 'graph joins',
           author: 'anurag',
           headRef: 'joins',
-          runs: [{ runId: 3703, status: 'success' }],
+          workflowRuns: [{ runId: 3703, status: 'success' }],
         },
       ],
     });

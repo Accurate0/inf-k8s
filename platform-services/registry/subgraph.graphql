@@ -18,7 +18,7 @@ type ForgejoRepository @key(fields: "fullName") {
 	registryTrustedPublishers: [RegistryTrustedPublisher!]! @requiresScopes(scopes: [["registry:publisher:manage"]])
 }
 
-type ForgejoRun @key(fields: "repository { fullName } runId", resolvable: false) {
+type ForgejoWorkflowRun @key(fields: "repository { fullName } runId", resolvable: false) {
 	repository: ForgejoRepository!
 	runId: Int!
 }
@@ -335,7 +335,7 @@ type RegistrySource {
 	sha: String
 	runId: String
 	commit: ForgejoCommit
-	run: ForgejoRun
+	workflowRun: ForgejoWorkflowRun
 }
 
 enum RegistryTarget {

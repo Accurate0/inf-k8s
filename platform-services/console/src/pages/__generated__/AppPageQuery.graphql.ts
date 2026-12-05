@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<f909300a9f7eec731a4c25902d7e661d>>
+ * @generated SignedSource<<e4307fc8984b51651adf84b5b5c649dd>>
  * @lightSyntaxTransform
  */
 
@@ -425,9 +425,9 @@ return {
                       {
                         "alias": null,
                         "args": null,
-                        "concreteType": "ForgejoRun",
+                        "concreteType": "ForgejoWorkflowRun",
                         "kind": "LinkedField",
-                        "name": "run",
+                        "name": "workflowRun",
                         "plural": false,
                         "selections": [
                           (v13/*:: as any*/),
@@ -445,7 +445,7 @@ return {
               {
                 "alias": null,
                 "args": null,
-                "concreteType": "ForgejoRun",
+                "concreteType": "ForgejoWorkflowRun",
                 "kind": "LinkedField",
                 "name": "latestBuild",
                 "plural": false,
@@ -474,7 +474,7 @@ return {
                   {
                     "alias": null,
                     "args": null,
-                    "concreteType": "ForgejoJob",
+                    "concreteType": "ForgejoWorkflowJob",
                     "kind": "LinkedField",
                     "name": "jobs",
                     "plural": true,
@@ -788,12 +788,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "3453417e2ba4557397a799591db96a11",
+    "cacheID": "28f3181c35a27c1ccdb027c62c71b6a4",
     "id": null,
     "metadata": {},
     "name": "AppPageQuery",
     "operationKind": "query",
-    "text": "query AppPageQuery(\n  $name: String!\n) {\n  fluxApp(name: $name) {\n    ...AppPage_app\n    id\n  }\n}\n\nfragment AppPage_app on FluxApp {\n  id\n  name\n  ready\n  reconciling\n  message\n  suspended\n  revision\n  lastDeployedAt\n  helmReleases {\n    name\n    ready\n    reconciling\n    message\n    chartVersion\n    lastDeployedAt\n  }\n  images {\n    repository\n    desiredTag\n    selectedTag\n    lastScanAt\n    runningTags\n    stage\n    blocker\n    commit {\n      sha\n      title\n      author\n      committedAt\n      url\n      id\n    }\n    runningImages {\n      id\n      digest\n      signedBy\n      signedAt\n      attested\n      source {\n        sha\n        commit {\n          url\n          id\n        }\n        run {\n          number\n          url\n          id\n        }\n      }\n    }\n    latestBuild {\n      id\n      number\n      sha\n      status\n      title\n      workflow\n      startedAt\n      stoppedAt\n      url\n      jobs {\n        id\n        name\n        status\n        url\n      }\n    }\n  }\n  workloads {\n    kind\n    name\n    namespace\n    ready\n    desired\n    images\n    restarts\n    waitingReason\n    resources {\n      cpu\n      cpuRequest\n      cpuLimit\n      memory\n      memoryPeak\n      memoryRequest\n      memoryLimit\n    }\n    pods {\n      name\n      phase\n      node\n      ready\n      restarts\n      startedAt\n      containers {\n        name\n        image\n        imageDigest\n        ready\n        restarts\n        waitingReason\n        lastTermination {\n          reason\n          exitCode\n          finishedAt\n        }\n        resources {\n          cpu\n          cpuRequest\n          cpuLimit\n          memory\n          memoryRequest\n          memoryLimit\n        }\n      }\n    }\n    events(limit: 20) {\n      type\n      reason\n      message\n      count\n      object\n      lastSeenAt\n    }\n  }\n  source {\n    path\n    revision\n    url\n    yaml\n    changedOnMain\n    repository\n    resources {\n      name\n      type\n      spec\n    }\n    routes {\n      name\n      gateway\n      hosts\n    }\n  }\n}\n"
+    "text": "query AppPageQuery(\n  $name: String!\n) {\n  fluxApp(name: $name) {\n    ...AppPage_app\n    id\n  }\n}\n\nfragment AppPage_app on FluxApp {\n  id\n  name\n  ready\n  reconciling\n  message\n  suspended\n  revision\n  lastDeployedAt\n  helmReleases {\n    name\n    ready\n    reconciling\n    message\n    chartVersion\n    lastDeployedAt\n  }\n  images {\n    repository\n    desiredTag\n    selectedTag\n    lastScanAt\n    runningTags\n    stage\n    blocker\n    commit {\n      sha\n      title\n      author\n      committedAt\n      url\n      id\n    }\n    runningImages {\n      id\n      digest\n      signedBy\n      signedAt\n      attested\n      source {\n        sha\n        commit {\n          url\n          id\n        }\n        workflowRun {\n          number\n          url\n          id\n        }\n      }\n    }\n    latestBuild {\n      id\n      number\n      sha\n      status\n      title\n      workflow\n      startedAt\n      stoppedAt\n      url\n      jobs {\n        id\n        name\n        status\n        url\n      }\n    }\n  }\n  workloads {\n    kind\n    name\n    namespace\n    ready\n    desired\n    images\n    restarts\n    waitingReason\n    resources {\n      cpu\n      cpuRequest\n      cpuLimit\n      memory\n      memoryPeak\n      memoryRequest\n      memoryLimit\n    }\n    pods {\n      name\n      phase\n      node\n      ready\n      restarts\n      startedAt\n      containers {\n        name\n        image\n        imageDigest\n        ready\n        restarts\n        waitingReason\n        lastTermination {\n          reason\n          exitCode\n          finishedAt\n        }\n        resources {\n          cpu\n          cpuRequest\n          cpuLimit\n          memory\n          memoryRequest\n          memoryLimit\n        }\n      }\n    }\n    events(limit: 20) {\n      type\n      reason\n      message\n      count\n      object\n      lastSeenAt\n    }\n  }\n  source {\n    path\n    revision\n    url\n    yaml\n    changedOnMain\n    repository\n    resources {\n      name\n      type\n      spec\n    }\n    routes {\n      name\n      gateway\n      hosts\n    }\n  }\n}\n"
   }
 };
 })();

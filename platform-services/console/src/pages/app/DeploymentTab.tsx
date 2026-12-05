@@ -368,7 +368,7 @@ function JobLog({ runId, jobId }: { runId: string; jobId: string }) {
     graphql`
       query DeploymentTabJobLogQuery($id: ID!) {
         node(id: $id) {
-          ... on ForgejoRun {
+          ... on ForgejoWorkflowRun {
             jobs {
               id
               status
@@ -452,8 +452,8 @@ function Provenance({ image }: { image: Image }) {
           {shortSha(ri.source.sha)}
         </External>
       ) : null}
-      {ri.source?.run ? (
-        <External href={ri.source.run.url}>run #{ri.source.run.number}</External>
+      {ri.source?.workflowRun ? (
+        <External href={ri.source.workflowRun.url}>run #{ri.source.workflowRun.number}</External>
       ) : null}
     </div>
   ));

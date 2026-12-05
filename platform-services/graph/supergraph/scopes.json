@@ -260,7 +260,7 @@
         "graph"
       ],
       "fields": [
-        "ForgejoJob.logTail"
+        "ForgejoWorkflowJob.logTail"
       ]
     },
     {
@@ -297,10 +297,10 @@
         "FluxImage.latestBuild",
         "ForgejoCommit",
         "ForgejoPullRequest.head",
-        "ForgejoPullRequest.runs",
         "ForgejoPullRequest.statuses",
+        "ForgejoPullRequest.workflowRuns",
         "ForgejoRepository",
-        "ForgejoRun",
+        "ForgejoWorkflowRun",
         "Query.forgejoCommit",
         "Query.forgejoRepository",
         "Query.forgejoWorkflowRuns"

@@ -23,7 +23,7 @@ type Query {
 	forgejoCommit(repository: String!, sha: String!): ForgejoCommit
 		@requiresScopes(scopes: [["forgejo:run:read"]])
 		@cost(weight: 5)
-	forgejoWorkflowRuns(repository: String!, workflow: String, limit: Int! = 20): [ForgejoRun!]
+	forgejoWorkflowRuns(repository: String!, workflow: String, limit: Int! = 20): [ForgejoWorkflowRun!]
 		@requiresScopes(scopes: [["forgejo:run:read"]])
 		@cost(weight: 5)
 		@listSize(slicingArguments: ["limit"], requireOneSlicingArgument: false)
@@ -132,18 +132,18 @@ type Mutation {
 		@requiresScopes(scopes: [["kubernetes:workload:write"]])
 		@cost(weight: 10)
 	"""
-	Runs a finished run's jobs again; id is the ForgejoRun's.
+	Runs a finished run's jobs again; id is the ForgejoWorkflowRun's.
 	"""
-	forgejoWorkflowRerun(id: ID!): ForgejoRun
+	forgejoWorkflowRerun(id: ID!): ForgejoWorkflowRun
 		@requiresScopes(scopes: [["forgejo:run:write"]])
 		@cost(weight: 10)
-	forgejoWorkflowCancel(id: ID!): ForgejoRun
+	forgejoWorkflowCancel(id: ID!): ForgejoWorkflowRun
 		@requiresScopes(scopes: [["forgejo:run:write"]])
 		@cost(weight: 10)
 	"""
 	Starts a workflow_dispatch run of a workflow file, on the repository's default branch unless ref is given.
 	"""
-	forgejoWorkflowRun(repository: String!, workflow: String!, ref: String): ForgejoRun
+	forgejoWorkflowRun(repository: String!, workflow: String!, ref: String): ForgejoWorkflowRun
 		@requiresScopes(scopes: [["forgejo:run:write"]])
 		@cost(weight: 10)
 }
@@ -349,7 +349,7 @@ type FluxImage {
 	"""
 	The newest run of the app's build workflow on main.
 	"""
-	latestBuild: ForgejoRun @requiresScopes(scopes: [["forgejo:run:read"]]) @cost(weight: 5)
+	latestBuild: ForgejoWorkflowRun @requiresScopes(scopes: [["forgejo:run:read"]]) @cost(weight: 5)
 	"""
 	How far the newest build has got towards running.
 	"""
@@ -534,10 +534,10 @@ type ForgejoCommit implements Node
 	author: String
 	committedAt: DateTime
 	url: String!
-	runs: [ForgejoRun!] @cost(weight: 5) @listSize(assumedSize: 5)
+	workflowRuns: [ForgejoWorkflowRun!] @cost(weight: 5) @listSize(assumedSize: 5)
 }
 
-type ForgejoRun implements Node
+type ForgejoWorkflowRun implements Node
 	@key(fields: "id")
 	@key(fields: "repository { fullName } runId")
 	@requiresScopes(scopes: [["forgejo:run:read"]]) {
@@ -555,10 +555,10 @@ type ForgejoRun implements Node
 	startedAt: DateTime
 	stoppedAt: DateTime
 	url: String!
-	jobs: [ForgejoJob!] @cost(weight: 5) @listSize(assumedSize: 5)
+	jobs: [ForgejoWorkflowJob!] @cost(weight: 5) @listSize(assumedSize: 5)
 }
 
-type ForgejoJob {
+type ForgejoWorkflowJob {
 	id: ID!
 	name: String!
 	status: String!
@@ -584,7 +584,7 @@ type ForgejoRepository implements Node
 	defaultBranch: String!
 	description: String
 	commit(sha: String!): ForgejoCommit @cost(weight: 5)
-	runs(workflow: String, limit: Int! = 20): [ForgejoRun!]
+	workflowRuns(workflow: String, limit: Int! = 20): [ForgejoWorkflowRun!]
 		@cost(weight: 5)
 		@listSize(slicingArguments: ["limit"], requireOneSlicingArgument: false)
 	"""
@@ -632,7 +632,7 @@ type ForgejoPullRequest implements Node
 	"""
 	Runs of the head commit.
 	"""
-	runs: [ForgejoRun!]
+	workflowRuns: [ForgejoWorkflowRun!]
 		@requiresScopes(scopes: [["forgejo:run:read"]])
 		@cost(weight: 5)
 		@listSize(assumedSize: 5)

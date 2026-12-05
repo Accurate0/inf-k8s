@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<4ecc7f80f38672be08cbb8047dfc2130>>
+ * @generated SignedSource<<9e40194dbb52c43e0e7f2871398115f1>>
  * @lightSyntaxTransform
  */
 
@@ -40,7 +40,7 @@ v1 = [
         "variableName": "id"
       }
     ],
-    "concreteType": "ForgejoRun",
+    "concreteType": "ForgejoWorkflowRun",
     "kind": "LinkedField",
     "name": "forgejoWorkflowCancel",
     "plural": false,

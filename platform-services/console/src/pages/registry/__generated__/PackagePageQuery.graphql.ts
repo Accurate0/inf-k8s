@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<1d86bf341a2af3915f97647544ecbe52>>
+ * @generated SignedSource<<b264e6f62be162a840883572d6805448>>
  * @lightSyntaxTransform
  */
 
@@ -48,11 +48,11 @@ export type PackagePageQuery$data = {
         readonly repository: {
           readonly fullName: string;
         } | null | undefined;
-        readonly run: {
+        readonly sha: string | null | undefined;
+        readonly workflowRun: {
           readonly number: number;
           readonly url: string;
         } | null | undefined;
-        readonly sha: string | null | undefined;
       } | null | undefined;
       readonly status: string;
       readonly targets: ReadonlyArray<RegistryTarget>;
@@ -381,9 +381,9 @@ return {
                   {
                     "alias": null,
                     "args": null,
-                    "concreteType": "ForgejoRun",
+                    "concreteType": "ForgejoWorkflowRun",
                     "kind": "LinkedField",
-                    "name": "run",
+                    "name": "workflowRun",
                     "plural": false,
                     "selections": [
                       (v20/*:: as any*/),
@@ -474,9 +474,9 @@ return {
                   {
                     "alias": null,
                     "args": null,
-                    "concreteType": "ForgejoRun",
+                    "concreteType": "ForgejoWorkflowRun",
                     "kind": "LinkedField",
-                    "name": "run",
+                    "name": "workflowRun",
                     "plural": false,
                     "selections": [
                       (v20/*:: as any*/),
@@ -516,16 +516,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "c4c6842edf39036a6a1367851c701065",
+    "cacheID": "1b593d27210ac1e08282998963079699",
     "id": null,
     "metadata": {},
     "name": "PackagePageQuery",
     "operationKind": "query",
-    "text": "query PackagePageQuery(\n  $name: String!\n) {\n  registryPackage(name: $name) {\n    id\n    name\n    description\n    binaryName\n    aliases\n    archived\n    createdAt\n    versions {\n      id\n      version\n      status\n      signed\n      publishedAt\n      publishedBy\n      targets\n      artifacts {\n        id\n        target\n        size\n        sha256\n      }\n      source {\n        gitRef\n        sha\n        repository {\n          fullName\n          id\n        }\n        run {\n          number\n          url\n          id\n        }\n      }\n      yanked {\n        at\n        by\n        reason\n      }\n    }\n    trustedPublishers {\n      id\n      provider\n      refPattern\n      workflow\n      createdBy\n      createdAt\n      repository {\n        fullName\n        id\n      }\n    }\n  }\n}\n"
+    "text": "query PackagePageQuery(\n  $name: String!\n) {\n  registryPackage(name: $name) {\n    id\n    name\n    description\n    binaryName\n    aliases\n    archived\n    createdAt\n    versions {\n      id\n      version\n      status\n      signed\n      publishedAt\n      publishedBy\n      targets\n      artifacts {\n        id\n        target\n        size\n        sha256\n      }\n      source {\n        gitRef\n        sha\n        repository {\n          fullName\n          id\n        }\n        workflowRun {\n          number\n          url\n          id\n        }\n      }\n      yanked {\n        at\n        by\n        reason\n      }\n    }\n    trustedPublishers {\n      id\n      provider\n      refPattern\n      workflow\n      createdBy\n      createdAt\n      repository {\n        fullName\n        id\n      }\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "f6dcecb9c67c08b621d265424ececbe8";
+(node as any).hash = "c68ddabca16f20290314b9813ebfbf79";
 
 export default node;

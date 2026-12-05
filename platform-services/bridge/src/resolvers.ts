@@ -139,7 +139,7 @@ interface CommitModel {
 }
 
 interface RunModel {
-  __typename: 'ForgejoRun';
+  __typename: 'ForgejoWorkflowRun';
   repository: string;
   json: ForgejoRunJson;
 }
@@ -457,7 +457,7 @@ export function resolvers(sources: Sources): Resolvers {
     );
     return (
       json && {
-        __typename: 'ForgejoRun',
+        __typename: 'ForgejoWorkflowRun',
         repository: sources.buildRepository,
         json,
       }
@@ -506,7 +506,7 @@ export function resolvers(sources: Sources): Resolvers {
   const run =
     (repository: string) =>
     (json: ForgejoRunJson): RunModel => ({
-      __typename: 'ForgejoRun',
+      __typename: 'ForgejoWorkflowRun',
       repository,
       json,
     });
@@ -804,7 +804,7 @@ export function resolvers(sources: Sources): Resolvers {
   const runById = async (id: string) => {
     const parsed = forgejoKey(id);
     if (parsed?.node !== 'run' || !/^\d+$/.test(parsed.key)) {
-      throw userError(`${id} is not a ForgejoRun id`);
+      throw userError(`${id} is not a ForgejoWorkflowRun id`);
     }
     return { repository: parsed.repository, run: Number(parsed.key) };
   };
@@ -861,7 +861,7 @@ export function resolvers(sources: Sources): Resolvers {
         return parsed?.node === 'commit'
           ? ((await commit(parsed.repository, parsed.key)) ?? null)
           : null;
-      case 'ForgejoRun':
+      case 'ForgejoWorkflowRun':
         if (owner !== undefined && representation.runId !== undefined) {
           return freshRun(owner, representation.runId);
         }
@@ -1290,10 +1290,10 @@ export function resolvers(sources: Sources): Resolvers {
       committedAt: ({ json }: CommitModel) => json.commit.author?.date ?? null,
       url: ({ repository, json }: CommitModel) =>
         json.html_url ?? `${forgejo.publicUrl}/${repository}/commit/${json.sha}`,
-      runs: ({ repository, json }: CommitModel) => runsOf(repository, json.sha),
+      workflowRuns: ({ repository, json }: CommitModel) => runsOf(repository, json.sha),
     },
 
-    ForgejoRun: {
+    ForgejoWorkflowRun: {
       id: ({ repository, json }: RunModel) => `forgejo:run:${repository}:${json.id}`,
       repository: ({ repository }: RunModel) => repositoryRef(repository),
       runId: ({ json }: RunModel) => json.id,
@@ -1312,7 +1312,7 @@ export function resolvers(sources: Sources): Resolvers {
         })),
     },
 
-    ForgejoJob: {
+    ForgejoWorkflowJob: {
       id: ({ json }: JobModel) => String(json.id),
       name: ({ json }: JobModel) => json.name,
       status: ({ json }: JobModel) => json.status,
@@ -1331,7 +1331,7 @@ export function resolvers(sources: Sources): Resolvers {
         (await repositoryJson(fullName)).description || null,
       commit: async ({ fullName }: RepositoryModel, { sha }: { sha: string }) =>
         (await commit(fullName, sha)) ?? null,
-      runs: async (
+      workflowRuns: async (
         { fullName }: RepositoryModel,
         { workflow, limit }: { workflow?: string; limit: number },
       ) =>
@@ -1363,7 +1363,7 @@ export function resolvers(sources: Sources): Resolvers {
       labels: ({ json }: PullModel) => (json.labels ?? []).map((label) => label.name),
       head: async ({ repository, json }: PullModel) =>
         (await commit(repository, json.head.sha)) ?? null,
-      runs: ({ repository, json }: PullModel) => runsOf(repository, json.head.sha),
+      workflowRuns: ({ repository, json }: PullModel) => runsOf(repository, json.head.sha),
       statuses: async ({ repository, json }: PullModel) =>
         (await forgejo.statuses(repository, json.head.sha)).map((status) => ({
           context: status.context,

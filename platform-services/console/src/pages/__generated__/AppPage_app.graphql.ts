@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<cd425fd64a710519ef5e28e1cd3e767d>>
+ * @generated SignedSource<<7c91f63017827c46d4cc088f3d79d6fb>>
  * @lightSyntaxTransform
  */
 
@@ -59,11 +59,11 @@ export type AppPage_app$data = {
         readonly commit: {
           readonly url: string;
         } | null | undefined;
-        readonly run: {
+        readonly sha: string | null | undefined;
+        readonly workflowRun: {
           readonly number: number;
           readonly url: string;
         } | null | undefined;
-        readonly sha: string | null | undefined;
       } | null | undefined;
     }> | null | undefined;
     readonly runningTags: ReadonlyArray<string> | null | undefined;
@@ -510,9 +510,9 @@ return {
                 {
                   "alias": null,
                   "args": null,
-                  "concreteType": "ForgejoRun",
+                  "concreteType": "ForgejoWorkflowRun",
                   "kind": "LinkedField",
-                  "name": "run",
+                  "name": "workflowRun",
                   "plural": false,
                   "selections": [
                     (v11/*:: as any*/),
@@ -529,7 +529,7 @@ return {
         {
           "alias": null,
           "args": null,
-          "concreteType": "ForgejoRun",
+          "concreteType": "ForgejoWorkflowRun",
           "kind": "LinkedField",
           "name": "latestBuild",
           "plural": false,
@@ -558,7 +558,7 @@ return {
             {
               "alias": null,
               "args": null,
-              "concreteType": "ForgejoJob",
+              "concreteType": "ForgejoWorkflowJob",
               "kind": "LinkedField",
               "name": "jobs",
               "plural": true,
@@ -872,6 +872,6 @@ return {
 };
 })();
 
-(node as any).hash = "1a50dba32f72c5f5ae463cf4df35d0cf";
+(node as any).hash = "82e5ed72de8513e949e54ee01536cb08";
 
 export default node;

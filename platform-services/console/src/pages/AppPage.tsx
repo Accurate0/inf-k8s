@@ -82,7 +82,7 @@ const appFragment = graphql`
           commit {
             url
           }
-          run {
+          workflowRun {
             number
             url
           }

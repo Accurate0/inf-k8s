@@ -54,7 +54,7 @@ export function getRun(id: string, logLines?: number): Run | undefined {
   const jobs = logLines === undefined ? '' : 'jobs { name status logTail(lines: $lines) }';
   const data = graphql<{ node: Run | null }>(
     `query ($id: ID!, $lines: Int!) {
-      node(id: $id) { ... on ForgejoRun { ${RUN_FIELDS} ${jobs} } }
+      node(id: $id) { ... on ForgejoWorkflowRun { ${RUN_FIELDS} ${jobs} } }
     }`,
     { id, lines: logLines ?? 0 },
   );

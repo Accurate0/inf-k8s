@@ -247,7 +247,7 @@ pub struct Source {
     sha: Option<String>,
     run_id: Option<String>,
     commit: Option<ForgejoCommit>,
-    run: Option<ForgejoRun>,
+    workflow_run: Option<ForgejoWorkflowRun>,
 }
 
 impl From<registry_api::Source> for Source {
@@ -257,10 +257,10 @@ impl From<registry_api::Source> for Source {
             .clone()
             .zip(source.sha.clone())
             .map(|(repository, sha)| ForgejoCommit { repository, sha });
-        let run = repository
+        let workflow_run = repository
             .clone()
             .zip(source.run_id.as_deref().and_then(|id| id.parse().ok()))
-            .map(|(repository, run_id)| ForgejoRun { repository, run_id });
+            .map(|(repository, run_id)| ForgejoWorkflowRun { repository, run_id });
 
         Self {
             repository,
@@ -268,7 +268,7 @@ impl From<registry_api::Source> for Source {
             sha: source.sha,
             run_id: source.run_id,
             commit,
-            run,
+            workflow_run,
         }
     }
 }
@@ -309,8 +309,8 @@ pub struct ForgejoCommit {
 }
 
 #[derive(SimpleObject)]
-#[graphql(name = "ForgejoRun", unresolvable = "repository { fullName } runId")]
-pub struct ForgejoRun {
+#[graphql(name = "ForgejoWorkflowRun", unresolvable = "repository { fullName } runId")]
+pub struct ForgejoWorkflowRun {
     repository: ForgejoRepository,
     run_id: i32,
 }

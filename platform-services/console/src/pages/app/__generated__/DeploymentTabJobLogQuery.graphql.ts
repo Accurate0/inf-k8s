@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<a47e2158c14bb891e5a53a9b27804dc5>>
+ * @generated SignedSource<<7074d6818f6b1816f814421de3ad5541>>
  * @lightSyntaxTransform
  */
 
@@ -53,7 +53,7 @@ v3 = {
     {
       "alias": null,
       "args": null,
-      "concreteType": "ForgejoJob",
+      "concreteType": "ForgejoWorkflowJob",
       "kind": "LinkedField",
       "name": "jobs",
       "plural": true,
@@ -83,7 +83,7 @@ v3 = {
       "storageKey": null
     }
   ],
-  "type": "ForgejoRun",
+  "type": "ForgejoWorkflowRun",
   "abstractKey": null
 };
 return {
@@ -138,16 +138,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "ecfa6f418f32b051042baf87e68abc36",
+    "cacheID": "9c6aba0072467f0e71de5ce4198bd487",
     "id": null,
     "metadata": {},
     "name": "DeploymentTabJobLogQuery",
     "operationKind": "query",
-    "text": "query DeploymentTabJobLogQuery(\n  $id: ID!\n) {\n  node(id: $id) {\n    __typename\n    ... on ForgejoRun {\n      jobs {\n        id\n        status\n        logTail(lines: 200)\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query DeploymentTabJobLogQuery(\n  $id: ID!\n) {\n  node(id: $id) {\n    __typename\n    ... on ForgejoWorkflowRun {\n      jobs {\n        id\n        status\n        logTail(lines: 200)\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "45d942ef8b5d07739dbf60f24d10a86a";
+(node as any).hash = "d8b7b71576f46ab57d301a0d76f1cf23";
 
 export default node;

@@ -141,7 +141,7 @@ export function PackagePage() {
               repository {
                 fullName
               }
-              run {
+              workflowRun {
                 number
                 url
               }
@@ -335,11 +335,11 @@ export function PackagePage() {
                         {v.source.sha ? (
                           <span className="font-mono text-muted"> @ {shortSha(v.source.sha)}</span>
                         ) : null}
-                        {v.source.run ? (
+                        {v.source.workflowRun ? (
                           <>
                             {' '}
                             ·{' '}
-                            <External href={v.source.run.url}>run #{v.source.run.number}</External>
+                            <External href={v.source.workflowRun.url}>run #{v.source.workflowRun.number}</External>
                           </>
                         ) : null}
                       </>
