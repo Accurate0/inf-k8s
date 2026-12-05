@@ -12,9 +12,8 @@ export type AlertQuery =
       errorRate?: number;
     };
 
-export interface Alert {
+export interface AlertRule {
   name: string;
-  type: 'alert';
   severity: 'critical' | 'warning' | 'info';
   for: string;
   summary: string;
@@ -22,9 +21,15 @@ export interface Alert {
   query: AlertQuery;
 }
 
+export interface Alerts {
+  name: string;
+  type: 'alerts';
+  rules: AlertRule[];
+}
+
 declare module './provider.ts' {
   interface ResourceTypes {
-    alert: Alert;
+    alerts: Alerts;
   }
 }
 
@@ -62,16 +67,13 @@ const traces: Schema = {
   oneOf: [{ required: ['latency'] }, { required: ['errorRate'] }],
 };
 
-const schema: Schema = {
+const ruleSchema: Schema = {
   type: 'object',
   additionalProperties: false,
-  required: ['name', 'type', 'severity', 'for', 'summary', 'query'],
+  required: ['name', 'severity', 'for', 'summary', 'query'],
   properties: {
     name: {
       type: 'string',
-    },
-    type: {
-      enum: ['alert'],
     },
     severity: {
       enum: ['critical', 'warning', 'info'],
@@ -92,6 +94,25 @@ const schema: Schema = {
   },
 };
 
+const schema: Schema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name', 'type', 'rules'],
+  properties: {
+    name: {
+      type: 'string',
+    },
+    type: {
+      enum: ['alerts'],
+    },
+    rules: {
+      type: 'array',
+      minItems: 1,
+      items: ruleSchema,
+    },
+  },
+};
+
 const seconds = (threshold: string) =>
   threshold.endsWith('ms') ? Number(threshold.slice(0, -2)) / 1000 : Number(threshold.slice(0, -1));
 
@@ -106,7 +127,7 @@ export function tracesExpr(query: Extract<AlertQuery, { source: 'traces' }>): st
   return `sum(rate(traces_spanmetrics_calls_total{${selector},status_code="STATUS_CODE_ERROR"}[${window}])) / sum(rate(traces_spanmetrics_calls_total{${selector}}[${window}])) > ${errorRate}`;
 }
 
-const rule = (alert: Alert, expr: string) => ({
+const rule = (alert: AlertRule, expr: string) => ({
   alert: alert.name,
   expr,
   for: alert.for,
@@ -115,18 +136,28 @@ const rule = (alert: Alert, expr: string) => ({
   ...(alert.description ? { description: alert.description } : {}),
 });
 
-export const alert: ResourceProvider<'alert'> = {
-  type: 'alert',
+export const alerts: ResourceProvider<'alerts'> = {
+  type: 'alerts',
   schema,
 
-  plan({ app, namespace, chart }, alerts) {
-    if (!alerts.length) {
+  validate(_app, resources, fail) {
+    const names = resources.flatMap((resource) => resource.rules.map((rule) => rule.name));
+    for (const name of names) {
+      if (names.indexOf(name) !== names.lastIndexOf(name)) {
+        fail(`alerts: rule ${name} is defined twice`);
+      }
+    }
+  },
+
+  plan({ app, namespace, chart }, resources) {
+    const rules = resources.flatMap((resource) => resource.rules);
+    if (!rules.length) {
       return {};
     }
 
     const prometheus = [];
     const loki = [];
-    for (const alert of alerts) {
+    for (const alert of rules) {
       const { query } = alert;
       if (query.source === 'metrics') {
         prometheus.push(rule(alert, query.expr));

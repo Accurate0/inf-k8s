@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import { validate } from '../render.ts';
 import { render, base, release, releaseValues } from '../test-fixtures.ts';
 
-const alerts = (resources: Record<string, unknown>[]) =>
-  validate({ ...base, resources: resources.map((r) => ({ type: 'alert', ...r })) }, 'test');
+const alerts = (rules: Record<string, unknown>[]) =>
+  validate({ ...base, resources: [{ name: 'api', type: 'alerts', rules }] }, 'test');
 
 test('routes metrics and traces to prometheus, logs to loki', () => {
   const app = alerts([
@@ -105,4 +105,36 @@ test('rejects malformed alerts', () => {
     alerts([{ ...ok, severity: 'page', query: { source: 'metrics', expr: 'up' } }]),
   );
   assert.throws(() => alerts([{ ...ok, for: 'soon', query: { source: 'metrics', expr: 'up' } }]));
+});
+
+test('merges rules from several alerts resources and rejects duplicate names', () => {
+  const rule = (name: string) => ({
+    name,
+    severity: 'warning',
+    for: '5m',
+    summary: 's',
+    query: { source: 'metrics', expr: 'up == 0' },
+  });
+  const app = (second: string) =>
+    validate(
+      {
+        ...base,
+        resources: [
+          { name: 'api', type: 'alerts', rules: [rule('a')] },
+          { name: 'web', type: 'alerts', rules: [rule(second)] },
+        ],
+      },
+      'test',
+    );
+
+  const values = releaseValues(render(app('b')), 'k8s-alerts');
+  assert.deepEqual(
+    values.prometheus.map((r: { alert: string }) => r.alert),
+    ['a', 'b'],
+  );
+  assert.throws(() => app('a'), /rule a is defined twice/);
+});
+
+test('rejects an alerts resource without rules', () => {
+  assert.throws(() => alerts([]));
 });
