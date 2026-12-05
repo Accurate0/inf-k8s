@@ -11,6 +11,7 @@ export const versions = {
   'k8s-oidc': '0.4.0',
   'k8s-postgres': '1.0.1',
   'k8s-secrets': '0.6.0',
+  'k8s-alerts': '0.1.0',
 };
 
 export const target = { location: 'projects', hasManifests: false };

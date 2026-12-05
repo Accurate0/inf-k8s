@@ -14,6 +14,7 @@ import { route } from './route.ts';
 import { oidc } from './oidc.ts';
 import { metrics } from './metrics.ts';
 import { dashboard } from './dashboard.ts';
+import { alert } from './alert.ts';
 import { helm } from './sources/helm.ts';
 import { git } from './sources/git.ts';
 import { artifact } from './sources/artifact.ts';
@@ -36,6 +37,7 @@ export const RESOURCES = [
   oidc,
   metrics,
   dashboard,
+  alert,
 ] as ResourceProvider[];
 
 export const SOURCES = [helm, git, artifact, manifests] as SourceProvider[];

@@ -1,0 +1,29 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "k8s-alerts values",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "namespace", "prometheus", "loki"],
+  "definitions": {
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alert", "expr", "for", "severity", "summary"],
+      "properties": {
+        "alert": { "type": "string" },
+        "expr": { "type": "string", "description": "PromQL for prometheus, LogQL for loki." },
+        "for": { "type": "string" },
+        "severity": { "enum": ["critical", "warning", "info"] },
+        "summary": { "type": "string" },
+        "description": { "type": "string" }
+      }
+    }
+  },
+  "properties": {
+    "global": { "type": "object" },
+    "name": { "type": "string" },
+    "namespace": { "type": "string" },
+    "prometheus": { "type": "array", "items": { "$ref": "#/definitions/rule" } },
+    "loki": { "type": "array", "items": { "$ref": "#/definitions/rule" } }
+  }
+}

@@ -28,6 +28,7 @@ const CHART_ORDER = [
   'k8s-secrets',
   'k8s-storage',
   'k8s-observability',
+  'k8s-alerts',
 ];
 
 const rank = (chart: string) => {

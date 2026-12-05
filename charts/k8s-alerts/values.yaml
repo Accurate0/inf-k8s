@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=https://k8s-schemas.anurag.sh/charts/k8s-alerts.json
+name: example
+namespace: example
+prometheus: []
+loki: []

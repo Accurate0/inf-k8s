@@ -1,0 +1,15 @@
+{{- if .Values.loki }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.name }}-loki-rules
+  namespace: {{ .Values.namespace }}
+  labels:
+    loki_rule: ""
+data:
+  {{ .Values.namespace }}-{{ .Values.name }}.yaml: |
+    groups:
+      - name: {{ .Values.namespace }}-{{ .Values.name }}
+        rules:
+          {{- include "k8s-alerts.rules" (dict "name" .Values.name "namespace" .Values.namespace "rules" .Values.loki) | trim | nindent 10 }}
+{{- end }}

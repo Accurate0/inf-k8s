@@ -15,6 +15,7 @@ export type { Bucket } from './providers/bucket.ts';
 export type { Config } from './providers/config.ts';
 export type { DatabaseSpec } from './providers/database.ts';
 export type { Metrics } from './providers/metrics.ts';
+export type { Alert, AlertQuery } from './providers/alert.ts';
 export type { OidcClient } from './providers/oidc.ts';
 export type {
   Route,

@@ -51,6 +51,22 @@ spec:
             - openid
             - email
             - profile
+      - name: alertmanager
+        displayName: Alertmanager
+        host: alertmanager.ortzi.cloud
+        preferShortUsername: true
+        allowInsecureClientDisablePkce: true
+        secretKeys:
+          clientId: client-id
+          clientSecret: client-secret
+        secretName: kanidm-alertmanager-oidc
+        secretNamespace: monitoring
+        securityPolicy:
+          httpRoute: alertmanager
+          scopes:
+            - openid
+            - email
+            - profile
       - name: grafana
         displayName: Grafana
         host: grafana.ortzi.cloud
@@ -130,6 +146,23 @@ spec:
               - path:
                   type: PathPrefix
                   value: "/"
+      - name: alertmanager
+        gateway:
+          name: internal-gateway
+          namespace: envoy-gateway-system
+        hostnames:
+          - alertmanager.ortzi.cloud
+        rules:
+          - backendRefs:
+              - group: ''
+                kind: Service
+                name: monitoring-kube-prometheus-alertmanager
+                port: 9093
+                weight: 1
+            matches:
+              - path:
+                  type: PathPrefix
+                  value: "/"
       - name: grafana
         gateway:
           name: internal-gateway
@@ -201,6 +234,11 @@ spec:
                 S3_ACCESS_KEY_ID: "{{ .S3_ACCESS_KEY_ID }}"
                 S3_SECRET_ACCESS_KEY: "{{ .S3_SECRET_ACCESS_KEY }}"
                 S3_HOST: '{{ .S3_ENDPOINT | trimPrefix "https://" }}'
+          - secretName: alertmanager-discord
+            template:
+              includeAllSecrets: false
+              data:
+                DISCORD_WEBHOOK_URL: "{{ .DISCORD_WEBHOOK_URL }}"
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -353,11 +391,21 @@ spec:
       compactor:
         retention_enabled: true
         delete_request_store: s3
+      rulerConfig:
+        alertmanager_url: http://monitoring-kube-prometheus-alertmanager.monitoring.svc.cluster.local:9093
+        enable_alertmanager_v2: true
+        enable_api: true
+        rule_path: /var/loki/ruler-scratch
+        wal:
+          dir: /var/loki/ruler-wal
+        storage:
+          type: local
+          local:
+            directory: /rules
       storage:
         type: s3
         bucketNames:
           chunks: loki-data
-          ruler: loki-data
         s3:
           endpoint: "${S3_ENDPOINT}"
           region: auto
@@ -377,6 +425,13 @@ spec:
         enabled: true
         storageClass: local-path
         size: 10Gi
+    sidecar:
+      rules:
+        label: loki_rule
+        labelValue: ""
+        folder: /rules/fake
+        searchNamespace: ALL
+        resource: configmap
     chunksCache:
       enabled: false
     resultsCache:
@@ -636,25 +691,60 @@ spec:
         port: 2381
         targetPort: 2381
     alertmanager:
-      enabled: false
-      ingress:
-        enabled: true
-        ingressClassName: nginx
-        annotations:
-          cert-manager.io/cluster-issuer: letsencrypt-prod
-        hosts:
-          - alertmanager.ortzi.cloud
-        tls:
-          - secretName: alertmanager-inf-k8s-tls
-            hosts:
-              - alertmanager.ortzi.cloud
-    alertmanagerSpec:
-      alertmanagerConfigSelector:
-        matchExpressions:
-          - key: alertconfig
-            operator: In
-            values:
-              - discord-config
+      enabled: true
+      alertmanagerSpec:
+        externalUrl: https://alertmanager.ortzi.cloud
+        secrets:
+          - alertmanager-discord
+        nodeSelector:
+          kubernetes.io/hostname: k8s-pve-1
+        tolerations:
+          - key: inf-k8s.net/architecture
+            operator: Equal
+            value: arm64
+            effect: NoSchedule
+        storage:
+          volumeClaimTemplate:
+            spec:
+              storageClassName: local-path
+              accessModes:
+                - ReadWriteOnce
+              resources:
+                requests:
+                  storage: 1Gi
+      config:
+        route:
+          receiver: discord
+          group_by:
+            - alertname
+            - namespace
+          group_wait: 1m
+          group_interval: 5m
+          repeat_interval: 12h
+          routes:
+            - receiver: blackhole
+              matchers:
+                - alertname = "Watchdog"
+            - receiver: blackhole
+              matchers:
+                - alertname = "InfoInhibitor"
+            - receiver: blackhole
+              matchers:
+                - severity = "info"
+        receivers:
+          - name: blackhole
+          - name: discord
+            discord_configs:
+              - webhook_url_file: /etc/alertmanager/secrets/alertmanager-discord/DISCORD_WEBHOOK_URL
+                send_resolved: true
+        inhibit_rules:
+          - source_matchers:
+              - severity = "critical"
+            target_matchers:
+              - severity = "warning"
+            equal:
+              - alertname
+              - namespace
     grafana:
       envFromSecret: monitoring-managed-secrets
       sidecar:
