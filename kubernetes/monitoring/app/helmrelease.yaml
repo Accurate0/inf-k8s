@@ -718,7 +718,32 @@ spec:
               resources:
                 requests:
                   storage: 1Gi
+      templateFiles:
+        ortzi.tmpl: |
+          {{ define "ortzi.discord.title" -}}
+          {{ if eq .Status "firing" }}🔥{{ else }}✅{{ end }} {{ .CommonLabels.alertname }}{{ with (or .CommonLabels.app .CommonLabels.namespace) }} · {{ . }}{{ end }}
+          {{- if eq .Status "firing" }} ({{ or .CommonLabels.severity "unknown" }}){{ else }} resolved{{ end }}
+          {{- if gt (len .Alerts) 1 }} ×{{ len .Alerts }}{{ end }}
+          {{- end }}
+
+          {{ define "ortzi.discord.message" -}}
+          {{ range .Alerts -}}
+          {{ if eq .Status "firing" }}**{{ or .Annotations.summary .Labels.alertname }}**{{ else }}~~{{ or .Annotations.summary .Labels.alertname }}~~{{ end }}
+          {{ with .Annotations.description }}{{ . }}
+          {{ end }}{{ with .Annotations.message }}{{ . }}
+          {{ end -}}
+          {{ $exporter := eq .Labels.job "kube-state-metrics" -}}
+          {{ range .Labels.SortedPairs }}{{ if not (match "^(alertname|severity|app|namespace|prometheus|endpoint|service|job|uid|instance)$" .Name) }}{{ if not (and $exporter (eq .Name "container")) }}`{{ .Name }}={{ .Value }}` · {{ end }}{{ end }}{{ end -}}
+          {{ if eq .Status "firing" }}since {{ .StartsAt | tz "Australia/Perth" | date "Mon 15:04" }}{{ else }}resolved {{ .EndsAt | tz "Australia/Perth" | date "Mon 15:04" }}{{ end }}
+          {{- with (or .Labels.app .Labels.namespace) }} · [Console](https://ortzi.cloud/apps/{{ . }}) · [Logs](https://ortzi.cloud/apps/{{ . }}/logs){{ end }}
+          {{- with .GeneratorURL }} · [Query]({{ . }}){{ end }}
+          {{- with .Annotations.runbook_url }} · [Runbook]({{ . }}){{ end }}
+
+          {{ end -}}
+          {{- end }}
       config:
+        templates:
+          - /etc/alertmanager/config/*.tmpl
         route:
           receiver: discord
           group_by:
@@ -743,6 +768,8 @@ spec:
             discord_configs:
               - webhook_url_file: /etc/alertmanager/secrets/alertmanager-discord/DISCORD_WEBHOOK_URL
                 send_resolved: true
+                title: '{{ template "ortzi.discord.title" . }}'
+                message: '{{ template "ortzi.discord.message" . }}'
         inhibit_rules:
           - source_matchers:
               - severity = "critical"
