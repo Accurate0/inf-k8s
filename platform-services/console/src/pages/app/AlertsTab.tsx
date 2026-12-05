@@ -38,7 +38,7 @@ const ROUTINE = new Set([
 
 const duration = (seconds: number) =>
   seconds === 0
-    ? 'at once'
+    ? 'immediately'
     : seconds % 3600 === 0
       ? `${seconds / 3600}h`
       : seconds % 60 === 0
@@ -108,8 +108,8 @@ export function AlertsTab({ app }: { app: AppData }) {
             <Th>State</Th>
             <Th>Alert</Th>
             <Th>Source</Th>
-            <Th>For</Th>
-            <Th>Since</Th>
+            <Th>Fires after</Th>
+            <Th>Active since</Th>
             <Th />
           </>
         }
@@ -125,7 +125,15 @@ export function AlertsTab({ app }: { app: AppData }) {
           return (
             <tr key={`${alert.source}/${alert.name}`} className="align-top">
               <Td>
-                <Pill health={state.health}>{state.label}</Pill>
+                <span
+                  title={
+                    alert.lastEvaluatedAt
+                      ? `evaluated ${ago(alert.lastEvaluatedAt)}`
+                      : 'not evaluated yet'
+                  }
+                >
+                  <Pill health={state.health}>{state.label}</Pill>
+                </span>
               </Td>
               <Td className="w-full">
                 <div className="flex flex-wrap items-center gap-2">
@@ -176,13 +184,9 @@ export function AlertsTab({ app }: { app: AppData }) {
               <Td className="whitespace-nowrap text-muted">{duration(alert.forSeconds)}</Td>
               <Td
                 className="whitespace-nowrap text-muted"
-                title={absolute(since ?? alert.lastEvaluatedAt)}
+                title={since ? absolute(since) : undefined}
               >
-                {since
-                  ? ago(since)
-                  : alert.lastEvaluatedAt
-                    ? `checked ${ago(alert.lastEvaluatedAt)}`
-                    : '—'}
+                {since ? ago(since) : '—'}
               </Td>
               <Td className="whitespace-nowrap">
                 <External href={href} className="text-xs">
