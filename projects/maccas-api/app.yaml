@@ -43,6 +43,26 @@ resources:
     backend: {name: maccas-web, port: 3000}
     paths: [/]
     ratelimit: {requests: 5, per: Second, header: x-real-ip}
+  - name: refresh
+    type: alerts
+    rules:
+      - name: refresh-stalled
+        severity: critical
+        for: 5m
+        summary: no maccas account token refresh has succeeded in 30 minutes
+        description: the refresh job renews an account about every 2 minutes; check the McDonald's client credentials in maccas-api/common and the refresh job's customer_login_refresh status codes
+        query:
+          source: logs
+          expr: 'absent_over_time({namespace="maccas-api", container="maccas-api"} |= "new tokens fetched" [30m])'
+      - name: refresh-failing
+        severity: warning
+        for: 15m
+        summary: over a quarter of maccas account token refreshes failed in the last hour
+        description: normally under 10% fail; a jump usually means McDonald's is rejecting the client credentials or user agent, or the database is unreachable
+        query:
+          source: logs
+          expr: >-
+            (sum(count_over_time({namespace="maccas-api", container="maccas-api"} |= "increasing error count" [1h])) / (sum(count_over_time({namespace="maccas-api", container="maccas-api"} |= "increasing error count" [1h])) + (sum(count_over_time({namespace="maccas-api", container="maccas-api"} |= "new tokens fetched" [1h])) or vector(0)))) > 0.25 and sum(count_over_time({namespace="maccas-api", container="maccas-api"} |= "increasing error count" [1h])) > 5
 workloads:
   - name: maccas-migration
     image: registry.anurag.sh/containers/maccas-migration
