@@ -1,6 +1,10 @@
 [files]
 extend-exclude = ["packages/ortzi-host/wit/deps/"]
 
+[default]
+# image tags end in the short commit they were built from, which typos reads as words
+extend-ignore-re = ["v\\d+\\.\\d+\\.\\d+-[0-9a-f]{7,}"]
+
 [default.extend-words]
 exportfs = "exportfs"
 Cruzer = "Cruzer"
