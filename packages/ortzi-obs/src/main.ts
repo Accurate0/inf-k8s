@@ -1,5 +1,6 @@
 import { env, run as exec } from '@ortzi/host';
 import { UsageError, cli, columns } from '@ortzi/kit';
+import * as alerts from './alerts';
 import { parseDuration } from './duration';
 import { Grafana } from './grafana';
 import * as loki from './loki';
@@ -14,12 +15,13 @@ commands:
   logs [LOGQL]             query Loki; built from --ns/--app/--pod/--grep when LOGQL is omitted
   metrics PROMQL           query Prometheus
   traces TRACEID|TRACEQL   show a trace's spans, or search Tempo with TraceQL
+  alerts [APP]             pending and firing alerts, for one app or the whole cluster
   whoami                   show the Grafana user the token maps to
 
 flags:
   --grafana URL            Grafana address (default: $OBS_GRAFANA_URL or ${DEFAULT_GRAFANA})
   --token TOKEN            use this token instead of the stored login (default: $OBS_TOKEN)
-  --json                   logs, metrics, traces: print JSON
+  --json                   logs, metrics, traces, alerts: print JSON
 
 logs:
   --ns NS, -n NS           namespace
@@ -38,6 +40,11 @@ traces:
   --since DURATION         search: how far back to look (default 1h)
   --limit N                search: most traces to list (default 200)
   --attrs                  trace: print each span's attributes
+
+alerts:
+  --ns NS, -n NS           namespace whose alerts count as the app's (default: APP)
+  --all                    also list the app's own rules that aren't active
+                           exits 1 while any listed alert is firing
 
 \`ortzi logs\`, \`ortzi metrics\` and \`ortzi traces\` are shortcuts for the subcommands.
 log in with \`ortzi login obs\``;
@@ -86,6 +93,7 @@ export const run = cli({
     range: { type: 'string' },
     step: { type: 'string', default: '1m' },
     attrs: { type: 'boolean' },
+    all: { type: 'boolean' },
   },
   aliases: { logs: 'logs', metrics: 'metrics', traces: 'traces' },
   setup: (values) => {
@@ -202,6 +210,69 @@ export const run = cli({
         rows.length ? columns(['TRACE', 'START', 'DURATION', 'ROOT'], rows) : 'no traces',
       );
       return 0;
+    },
+    alerts: (ctx, values, [app]) => {
+      const scope = { app, namespace: values.ns ?? app, all: values.all };
+      if (scope.all && !app) {
+        throw new UsageError(`--all needs an APP\n\n${USAGE}`);
+      }
+
+      const grafana = ctx.grafana();
+      const found = alerts.rows(
+        [
+          {
+            source: 'metrics',
+            rules: alerts.alertingRules(
+              grafana.datasource<alerts.RulesResponse>('prometheus', '/api/v1/rules', [
+                ['type', 'alert'],
+              ]),
+            ),
+          },
+          {
+            source: 'logs',
+            rules: alerts.alertingRules(
+              grafana.datasource<alerts.RulesResponse>('loki', '/prometheus/api/v1/rules', []),
+            ),
+          },
+        ],
+        scope,
+      );
+
+      if (values.json) {
+        console.log(JSON.stringify(found, null, 2));
+        return 0;
+      }
+      if (!found.length) {
+        console.log(app ? `no alerts pending or firing for ${app}` : 'no alerts pending or firing');
+        return 0;
+      }
+
+      const cluster = !app && !values.ns;
+      console.log(
+        columns(
+          [
+            'STATE',
+            'SEVERITY',
+            ...(cluster ? ['NAMESPACE'] : []),
+            'ALERT',
+            'SOURCE',
+            'SINCE',
+            'DETAILS',
+            'SUMMARY',
+          ],
+          found.map((row) => [
+            row.state,
+            row.severity || '-',
+            ...(cluster ? [row.namespace || '-'] : []),
+            row.name,
+            row.source,
+            alerts.ago(row.activeAt),
+            alerts.formatDetails(row.details) || '-',
+            row.error ? `rule failed: ${row.error}` : row.summary || '-',
+          ]),
+        ),
+      );
+      return found.some((row) => row.state === 'firing') ? 1 : 0;
     },
     metrics: (ctx, values, [query]) => {
       if (!query) {
