@@ -233,19 +233,29 @@ export const lastDeployed = (app: App) =>
     .sort()
     .at(-1);
 
-// helm stamps its release on what it installs; flux labels what its kustomizations apply
+// helm stamps its release on what it installs except hooks; flux labels what it applies
 export function workloadsFor(app: App, workloads: Workload[]): Workload[] {
   const releases = new Set(
     app.releases.map((r) => `${r.spec.targetNamespace}/${r.spec.releaseName ?? r.metadata.name}`),
   );
+  const helmReleases = new Set(
+    app.releases.map((r) => `${r.metadata.namespace}/${r.metadata.name}`),
+  );
   const kustomizations = new Set(
     [app.kustomization, ...app.kustomizations].map((ks) => ks.metadata.name),
   );
+
   return workloads.filter(({ metadata }) => {
     const release = metadata.annotations?.['meta.helm.sh/release-name'];
     const namespace = metadata.annotations?.['meta.helm.sh/release-namespace'];
+    const hr = metadata.labels?.['helm.toolkit.fluxcd.io/name'];
+    const hrNamespace = metadata.labels?.['helm.toolkit.fluxcd.io/namespace'];
     const ks = metadata.labels?.['kustomize.toolkit.fluxcd.io/name'];
-    return (release && releases.has(`${namespace}/${release}`)) || (ks && kustomizations.has(ks));
+    return (
+      (release && releases.has(`${namespace}/${release}`)) ||
+      (hr && helmReleases.has(`${hrNamespace}/${hr}`)) ||
+      (ks && kustomizations.has(ks))
+    );
   });
 }
 
