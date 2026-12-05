@@ -127,7 +127,7 @@ spec:
       - "timescaledb.so"
       - "vchord.so"
     parameters:
-      max_connections: "150"
+      max_connections: "200"
       pg_stat_statements.max: "10000"
       pg_stat_statements.track: all
   primaryUpdateMethod: switchover

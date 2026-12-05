@@ -38,5 +38,6 @@ spec:
       default_pool_size: "25"
       max_client_conn: "1000"
       max_prepared_statements: "500"
+      server_idle_timeout: "60"
     poolMode: session
   type: rw
