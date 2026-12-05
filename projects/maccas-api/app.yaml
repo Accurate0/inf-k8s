@@ -56,7 +56,7 @@ workloads:
     image: registry.anurag.sh/containers/maccas-api
     release: latest
     autoscale: {min: 2, max: 3, cpu: 70}
-    resources: {cpu: 50m, memory: 144Mi, memoryLimit: 1Gi}
+    resources: {cpu: 100m, memory: 144Mi, memoryLimit: 1Gi}
     ports:
       - {name: api, container: 8000, service: 8000}
     probes:

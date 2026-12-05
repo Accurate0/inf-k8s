@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-11-28T04:25:13.873Z
+# generated at 2026-12-05T18:13:49.436Z
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/helm.toolkit.fluxcd.io/helmrelease_v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -60,7 +60,7 @@ spec:
           cpu: 70
         resources:
           requests:
-            cpu: 50m
+            cpu: 100m
             memory: 144Mi
           limits:
             memory: 1Gi
