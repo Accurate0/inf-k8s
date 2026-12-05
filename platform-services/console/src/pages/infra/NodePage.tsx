@@ -8,6 +8,7 @@ import { cn } from '@/lib/cn';
 import { absolute, ago, bytes, cores } from '@/lib/format';
 import { duration, NODE_HEALTH_LABEL, nodeHealth, percent, ratio } from '@/lib/infra';
 import { useCan } from '@/lib/me';
+import { podHealth } from '@/lib/status';
 import type { NodePage_node$key } from './__generated__/NodePage_node.graphql';
 import type { NodePageQuery } from './__generated__/NodePageQuery.graphql';
 import type { NodePageSubscription } from './__generated__/NodePageSubscription.graphql';
@@ -308,13 +309,7 @@ function NodeView({ node: key, guest }: { node: NodePage_node$key; guest: Guest 
               <Td className="font-mono text-xs">{pod.name}</Td>
               <Td className="text-xs text-muted">{pod.namespace}</Td>
               <Td>
-                <Pill
-                  health={
-                    pod.ready ? 'ready' : pod.phase === 'Pending' ? 'progressing' : 'degraded'
-                  }
-                >
-                  {pod.phase ?? 'Unknown'}
-                </Pill>
+                <Pill health={podHealth(pod)}>{pod.phase ?? 'Unknown'}</Pill>
               </Td>
               <Td className={cn('tabular-nums', pod.restarts > 0 && 'text-warn')}>
                 {pod.restarts}

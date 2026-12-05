@@ -29,6 +29,13 @@ export const stageHealth = (stage: string | null | undefined): Health =>
         ? 'progressing'
         : 'unknown';
 
+export const podHealth = (pod: { ready: boolean; phase?: string | null }): Health =>
+  pod.ready || pod.phase === 'Succeeded'
+    ? 'ready'
+    : pod.phase === 'Pending'
+      ? 'progressing'
+      : 'degraded';
+
 export function appHealth(app: {
   ready: boolean;
   reconciling: boolean;

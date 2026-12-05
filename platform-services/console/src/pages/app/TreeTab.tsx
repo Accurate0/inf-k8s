@@ -21,7 +21,7 @@ import { useMemo, useState } from 'react';
 import { Dot } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { ago } from '@/lib/format';
-import { appHealth, type Health, releaseHealth, workloadHealth } from '@/lib/status';
+import { appHealth, type Health, podHealth, releaseHealth, workloadHealth } from '@/lib/status';
 import type { AppData } from '../AppPage';
 import { NodeDrawer, type Selected } from './NodeDrawer';
 
@@ -123,7 +123,7 @@ function build(app: AppData): Node[] {
         kind: 'Pod',
         label: pod.name,
         detail: `${pod.phase ?? ''} · ${ago(pod.startedAt)}${pod.restarts ? ` · ${pod.restarts} restarts` : ''}`,
-        health: pod.ready ? 'ready' : pod.phase === 'Pending' ? 'progressing' : 'degraded',
+        health: podHealth(pod),
         icon: Box,
         parent: key,
         selected: {

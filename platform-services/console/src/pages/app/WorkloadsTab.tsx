@@ -5,7 +5,7 @@ import { Sparkline } from '@/components/Sparkline';
 import { Card, Dot, Empty, External, Meter, Pill, Tag } from '@/components/ui';
 import { ago, bytes, cores, shortRef } from '@/lib/format';
 import { grafanaLogs, grafanaMetrics, registryImage } from '@/lib/links';
-import { WAITING_TEXT, waitingHealth, workloadHealth } from '@/lib/status';
+import { podHealth, WAITING_TEXT, waitingHealth, workloadHealth } from '@/lib/status';
 import type { AppData } from '../AppPage';
 import type { WorkloadsTabHistoryQuery } from './__generated__/WorkloadsTabHistoryQuery.graphql';
 import { ContainerRow, Events, RestartButton, type Workload } from './parts';
@@ -172,11 +172,7 @@ function WorkloadCard({ appName, workload }: { appName: string; workload: Worklo
                       className="flex items-center gap-2 font-mono text-xs"
                       title={pod.phase ?? undefined}
                     >
-                      <Dot
-                        health={
-                          pod.ready ? 'ready' : pod.phase === 'Pending' ? 'progressing' : 'degraded'
-                        }
-                      />
+                      <Dot health={podHealth(pod)} />
                       {pod.name}
                     </span>
                     {pod.ready && pod.phase === 'Running' ? null : (
