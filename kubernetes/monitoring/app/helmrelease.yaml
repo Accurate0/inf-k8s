@@ -395,6 +395,8 @@ spec:
         alertmanager_url: http://monitoring-kube-prometheus-alertmanager.monitoring.svc.cluster.local:9093
         enable_alertmanager_v2: true
         enable_api: true
+        external_url: https://grafana.ortzi.cloud
+        datasource_uid: loki
         rule_path: /var/loki/ruler-scratch
         wal:
           dir: /var/loki/ruler-wal
