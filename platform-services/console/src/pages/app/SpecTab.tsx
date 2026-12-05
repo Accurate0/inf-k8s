@@ -97,11 +97,13 @@ export function SpecTab({ app }: { app: AppData }) {
       {source.changedOnMain ? (
         <h3 className="pt-2 text-xs font-medium text-muted">Applied</h3>
       ) : null}
-      <pre className="overflow-auto rounded-lg border border-line bg-panel py-3 font-mono text-xs leading-relaxed">
+      <pre className="overflow-y-auto rounded-lg border border-line bg-panel py-3 font-mono text-xs leading-relaxed">
         {lines.map((line, i) => (
           <div key={i} className="flex hover:bg-subtle/60">
             <span className="w-12 shrink-0 pr-4 text-right text-muted/60 select-none">{i + 1}</span>
-            <span className="whitespace-pre">{highlight(line)}</span>
+            <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
+              {highlight(line)}
+            </span>
           </div>
         ))}
       </pre>
@@ -152,7 +154,7 @@ function MainDiff({ app, applied }: { app: string; applied: string }) {
         <span className="text-ok">+{added}</span>
         <span className="text-bad">−{removed}</span>
       </div>
-      <pre className="overflow-auto py-1 font-mono text-xs leading-relaxed">
+      <pre className="overflow-y-auto py-1 font-mono text-xs leading-relaxed">
         {diff.map((hunk, h) =>
           'skipped' in hunk ? (
             <div key={h} className="bg-subtle/60 px-3 py-0.5 text-muted select-none">
@@ -176,7 +178,9 @@ function MainDiff({ app, applied }: { app: string; applied: string }) {
                 >
                   {SIGN[line.kind]}
                 </span>
-                <span className="whitespace-pre">{highlight(line.text)}</span>
+                <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  {highlight(line.text)}
+                </span>
               </div>
             ))
           ),
