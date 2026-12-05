@@ -130,6 +130,24 @@ test('runs rerun and cancel by their node id', async () => {
   }
 });
 
+test('dispatch starts a workflow on the default branch and returns its run', async () => {
+  const s = await stack();
+  try {
+    const { body } = await s.post(
+      BOTH,
+      'mutation { forgejoWorkflowRun(repository: "anurag/k8s", workflow: "app-graph.yaml") { runId number } }',
+    );
+    assert.equal(body.errors, undefined, JSON.stringify(body.errors));
+    assert.deepEqual(body.data.forgejoWorkflowRun, { runId: 3703, number: 2682 });
+    assert.deepEqual(
+      s.forgejoCalls.filter((call) => call.method === 'POST').map((call) => call.url),
+      ['https://git/api/v1/repos/anurag/k8s/actions/workflows/app-graph.yaml/dispatches'],
+    );
+  } finally {
+    await s.close();
+  }
+});
+
 test('mutations need write scopes', async () => {
   const s = await stack();
   try {
@@ -138,6 +156,7 @@ test('mutations need write scopes', async () => {
       'fluxUpdateImages(name: "graph") { name }',
       'kubernetesRestart(namespace: "graph", kind: "Deployment", name: "router") { name }',
       'forgejoCancel(id: "forgejo:run:anurag/k8s:3703") { number }',
+      'forgejoWorkflowRun(repository: "anurag/k8s", workflow: "app-graph.yaml") { number }',
     ]) {
       const { body } = await s.post(READ, `mutation { ${mutation} }`);
       assert.equal(body.errors[0].extensions.code, 'FORBIDDEN', mutation);

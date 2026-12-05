@@ -1,43 +1,38 @@
-import { cli, Kube } from '@ortzi/kit';
+import { cli } from '@ortzi/kit';
 import { logs, status, sync } from './commands';
-
-const NAMESPACE = 'k8s-schemas';
 
 const USAGE = `usage: ortzi schemas <command> [flags]
 
 commands:
-  sync     run the k8s-schemas job now and follow it
-  status   show the schedule, recent runs and the published version
-  logs     follow the latest run (or --job NAME)
+  sync     run the k8s-schemas publish workflow now and follow it
+  status   show recent runs and the published version
+  logs     print the latest run's job logs (or --run NUMBER)
 
 flags:
-  --context CTX        kube context (default: current)
-  --detach             sync: start the job and return
+  --detach             sync: start the run and return
   --force              sync: start even if a run is already active
   --timeout MINUTES    sync: give up following after this long (default 20)
-  --k8s-version V      sync: override K8S_VERSION for this run, e.g. v1.36.0
-  --job NAME           logs: the job to follow`;
+  --run NUMBER         logs: the run to print
+  --lines N            logs: lines per job (default 200)`;
 
 export const run = cli({
   usage: USAGE,
   flags: {
-    context: { type: 'string' },
     detach: { type: 'boolean' },
     force: { type: 'boolean' },
     timeout: { type: 'string' },
-    'k8s-version': { type: 'string' },
-    job: { type: 'string' },
+    run: { type: 'string' },
+    lines: { type: 'string' },
   },
-  setup: (values) => Kube.connect(values.context).namespace(NAMESPACE),
+  setup: () => undefined,
   commands: {
-    sync: (kube, values) =>
-      sync(kube, NAMESPACE, {
+    sync: (_, values) =>
+      sync({
         detach: values.detach,
         force: values.force,
         timeoutMinutes: Number(values.timeout ?? '20'),
-        k8sVersion: values['k8s-version'],
       }),
-    status: (kube) => status(kube),
-    logs: (kube, values) => logs(kube, values.job),
+    status: () => status(),
+    logs: (_, values) => logs(values.run, Number(values.lines ?? '200')),
   },
 });

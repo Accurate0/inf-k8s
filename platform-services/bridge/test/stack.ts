@@ -663,6 +663,7 @@ export const FORGEJO_ROUTES = {
   },
   '/actions/runs/3703/rerun': {},
   '/actions/runs/3703/cancel': {},
+  '/actions/workflows/app-graph.yaml/dispatches': { id: 3703, run_number: 2682, jobs: ['run'] },
   '/actions/runs/3703/jobs': [
     {
       id: 6108,

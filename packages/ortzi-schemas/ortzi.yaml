@@ -1,11 +1,15 @@
 package:
   name: schemas
-  description: trigger and inspect the k8s-schemas sync job
-  version: 0.2.0
+  description: trigger and inspect the k8s-schemas publish workflow
+  version: 0.3.0
   completions: cobra
+auth:
+  client_id: graph
+  token_env: GRAPH_TOKEN
+  lazy: true
 permissions:
-  exec: [kubectl, curl]
-  kube: [get, create]
+  exec: [curl, sleep]
+  http: [graph.ortzi.cloud]
 build:
   kind: wasm
   wasm:

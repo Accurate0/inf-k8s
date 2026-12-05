@@ -140,6 +140,12 @@ type Mutation {
 	forgejoCancel(id: ID!): ForgejoRun
 		@requiresScopes(scopes: [["forgejo:run:write"]])
 		@cost(weight: 10)
+	"""
+	Starts a workflow_dispatch run of a workflow file, on the repository's default branch unless ref is given.
+	"""
+	forgejoWorkflowRun(repository: String!, workflow: String!, ref: String): ForgejoRun
+		@requiresScopes(scopes: [["forgejo:run:write"]])
+		@cost(weight: 10)
 }
 
 type Subscription {

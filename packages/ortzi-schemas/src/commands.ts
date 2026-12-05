@@ -1,38 +1,45 @@
-import type { Kube } from '@ortzi/kit';
-import { createJob, followJob, getCronJob, jobResult, listJobs, publishedVersion } from './jobs';
+import {
+  WORKFLOW,
+  followRun,
+  getRun,
+  isActive,
+  listRuns,
+  publishedVersion,
+  startRun,
+} from './runs';
 
 export interface SyncOptions {
   detach: boolean;
   force: boolean;
   timeoutMinutes: number;
-  k8sVersion?: string;
 }
 
-export function sync(kube: Kube, namespace: string, options: SyncOptions): number {
-  const active = listJobs(kube).filter((j) => (j.status?.active ?? 0) > 0);
+export function sync(options: SyncOptions): number {
+  const active = listRuns(20).filter(isActive);
   if (active.length > 0 && !options.force) {
     console.error(
-      `${active.map((j) => j.metadata.name).join(', ')} is already running; pass --force to start another`,
+      `${active.map((r) => `#${r.number}`).join(', ')} is already running; pass --force to start another`,
     );
     return 1;
   }
 
   const before = publishedVersion();
-  const name = createJob(kube, namespace, options.k8sVersion);
-  console.log(`started ${name}`);
+  const run = startRun();
+  console.log(`started #${run.number} ${run.url}`);
   if (options.detach) {
     return 0;
   }
 
-  const state = followJob(kube, name, Date.now() + options.timeoutMinutes * 60_000);
-  if (state === 'failed') {
-    console.error(`${name} failed; see kubectl -n ${namespace} describe job ${name}`);
+  const done = followRun(run, Date.now() + options.timeoutMinutes * 60_000);
+  if (isActive(done)) {
+    console.error(
+      `#${done.number} is still ${done.status} after ${options.timeoutMinutes}m; check with \`ortzi schemas status\``,
+    );
     return 1;
   }
-  if (state === 'running') {
-    console.error(
-      `${name} is still running after ${options.timeoutMinutes}m; check with \`ortzi schemas status\``,
-    );
+  if (done.status !== 'success') {
+    printLogs(done.id, 60);
+    console.error(`#${done.number} ${done.status}; see ${done.url}`);
     return 1;
   }
 
@@ -45,25 +52,20 @@ export function sync(kube: Kube, namespace: string, options: SyncOptions): numbe
   return 0;
 }
 
-export function status(kube: Kube): number {
-  const cron = getCronJob(kube);
-  console.log(`schedule         ${cron.spec.schedule}`);
-  console.log(`last scheduled   ${cron.status?.lastScheduleTime ?? '-'}`);
-  console.log(`last successful  ${cron.status?.lastSuccessfulTime ?? '-'}`);
-  console.log(`published        ${publishedVersion()}`);
+export function status(): number {
+  console.log(`workflow   ${WORKFLOW}`);
+  console.log(`published  ${publishedVersion()}`);
 
-  const recent = listJobs(kube).slice(0, 6);
+  const recent = listRuns(6);
   if (recent.length > 0) {
     console.log('');
-    for (const job of recent) {
-      const manual = job.metadata.annotations?.['cronjob.kubernetes.io/instantiate'] === 'manual';
+    for (const run of recent) {
       console.log(
         [
-          job.metadata.name.padEnd(36),
-          (manual ? 'manual' : 'scheduled').padEnd(10),
-          jobResult(job).padEnd(9),
-          job.status?.startTime ?? '-',
-          job.status?.completionTime ? `-> ${job.status.completionTime}` : '',
+          `#${run.number}`.padEnd(8),
+          run.status.padEnd(10),
+          run.startedAt ?? '-',
+          run.stoppedAt ? `-> ${run.stoppedAt}` : '',
         ].join(' '),
       );
     }
@@ -71,11 +73,26 @@ export function status(kube: Kube): number {
   return 0;
 }
 
-export function logs(kube: Kube, job: string | undefined): number {
-  const name = job ?? listJobs(kube)[0]?.metadata.name;
-  if (!name) {
-    console.error('no k8s-schemas jobs found');
+export function logs(number: string | undefined, lines: number): number {
+  const runs = listRuns(20);
+  const run = number ? runs.find((r) => String(r.number) === number.replace(/^#/, '')) : runs[0];
+  if (!run) {
+    console.error(number ? `run #${number} not found in the last 20` : `no ${WORKFLOW} runs found`);
     return 1;
   }
-  return kube.run(['logs', '-f', `job/${name}`], { check: false }).code ?? 1;
+  return printLogs(run.id, lines) ? 0 : 1;
+}
+
+function printLogs(id: string, lines: number): boolean {
+  const run = getRun(id, lines);
+  if (!run) {
+    return false;
+  }
+
+  console.log(`#${run.number} ${run.status} ${run.url}`);
+  for (const job of run.jobs ?? []) {
+    console.log(`\n== ${job.name} (${job.status})`);
+    console.log(job.logTail?.trimEnd() ?? '(no log)');
+  }
+  return true;
 }

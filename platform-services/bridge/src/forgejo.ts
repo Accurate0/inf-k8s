@@ -82,14 +82,21 @@ export class Forgejo {
     return this.#publicUrl;
   }
 
-  async #request(path: string, template: string, method = 'GET'): Promise<Response> {
+  async #request(
+    path: string,
+    template: string,
+    method = 'GET',
+    body?: unknown,
+  ): Promise<Response> {
     const response = await this.#fetch(`${this.#url}/api/v1${path}`, {
       method,
       template: `/api/v1${template}`,
       headers: {
         authorization: `token ${this.#token}`,
         accept: 'application/json',
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
       },
+      body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!response.ok && response.status !== 404) {
@@ -247,6 +254,25 @@ export class Forgejo {
       throw new Error(`forgejo ${action} of run ${run} returned ${response.status}`);
     }
 
+    this.#forgetActions(repository);
+  }
+
+  async dispatch(repository: string, workflow: string, ref: string): Promise<number> {
+    const response = await this.#request(
+      `/repos/${repository}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`,
+      '/repos/{owner}/{repo}/actions/workflows/{workflowfilename}/dispatches',
+      'POST',
+      { ref, return_run_info: true },
+    );
+    if (!response.ok) {
+      throw new Error(`forgejo dispatch of ${workflow} returned ${response.status}`);
+    }
+
+    this.#forgetActions(repository);
+    return ((await response.json()) as { id: number }).id;
+  }
+
+  #forgetActions(repository: string) {
     for (const key of this.#cache.keys()) {
       if (key.startsWith(`/repos/${repository}/actions/`)) {
         this.#cache.delete(key);

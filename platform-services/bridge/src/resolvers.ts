@@ -997,6 +997,19 @@ export function resolvers(sources: Sources): Resolvers {
         await forgejo.act(repository, id, 'cancel');
         return freshRun(repository, id);
       },
+      forgejoWorkflowRun: async (
+        _,
+        args: { repository: string; workflow: string; ref?: string | null },
+        context: Context,
+      ) => {
+        audit(context, 'forgejoWorkflowRun', args);
+        const ref = args.ref ?? (await forgejo.repository(args.repository))?.default_branch;
+        if (!ref) {
+          throw userError(`${args.repository} not found`);
+        }
+        const id = await forgejo.dispatch(args.repository, args.workflow, ref);
+        return freshRun(args.repository, id);
+      },
     },
 
     Subscription: {
