@@ -57,6 +57,24 @@ resources:
       bom_users: [openid, email, profile, groups]
   - {name: router, type: metrics, workload: router, path: /metrics, port: metrics, interval: 30s}
   - {name: dashboard, type: dashboard, configMap: graph-router-dashboard, file: dashboards/graph-router.json}
+  - name: router-down
+    type: alert
+    severity: critical
+    for: 2m
+    summary: graph router has no scrapeable replicas
+    query: {source: metrics, expr: 'absent(up{namespace="graph", job="router"} == 1)'}
+  - name: router-errors
+    type: alert
+    severity: warning
+    for: 10m
+    summary: graph router span error rate above 5%
+    query: {source: traces, service: graph-router, window: 5m, errorRate: 0.05}
+  - name: router-panics
+    type: alert
+    severity: warning
+    for: 0m
+    summary: graph router panicked
+    query: {source: logs, expr: 'sum(count_over_time({namespace="graph", container="router"} |= "panicked" [5m])) > 0'}
 workloads:
   - name: router
     image: registry.anurag.sh/containers/graph-router
