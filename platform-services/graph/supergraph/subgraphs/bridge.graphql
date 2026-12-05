@@ -1263,7 +1263,7 @@ type GatewayHostGateway {
 
 enum GatewayDnsStatus {
 	"""
-	Resolves to the gateway's DNS target.
+	Resolves to the gateway's DNS target, whether external-dns manages the record or a wildcard covers it.
 	"""
 	MATCH
 	"""
@@ -1279,7 +1279,7 @@ enum GatewayDnsStatus {
 	"""
 	UNRESOLVED
 	"""
-	Resolves, but no route asks external-dns to manage it.
+	Resolves somewhere other than its gateway's target, and no route asks external-dns to manage it.
 	"""
 	UNMANAGED
 }
@@ -1291,7 +1291,7 @@ type GatewayDns {
 	provider: String
 	proxied: Boolean
 	"""
-	The gateway's external-dns target the record should point at.
+	The gateway's external-dns target the hostname should point at.
 	"""
 	target: String
 	"""
