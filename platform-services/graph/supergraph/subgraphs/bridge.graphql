@@ -1161,7 +1161,7 @@ type GraphField {
 	name: String!
 	type: String!
 	description: String
-	arguments: [GraphArgument!]!
+	arguments: [GraphArgument!]! @listSize(assumedSize: 2)
 	"""
 	The subgraphs that resolve it.
 	"""
@@ -1246,8 +1246,8 @@ type GatewayHost {
 	"""
 	Each gateway serving it, with the listener and certificate that terminate it there.
 	"""
-	gateways: [GatewayHostGateway!]!
-	routes: [GatewayRoute!]!
+	gateways: [GatewayHostGateway!]! @listSize(assumedSize: 2)
+	routes: [GatewayRoute!]! @listSize(assumedSize: 2)
 	dns: GatewayDns! @cost(weight: 5)
 }
 
@@ -1326,7 +1326,7 @@ type GatewayRoute {
 	"""
 	Envoy security policies on the route or its gateways.
 	"""
-	policies: [GatewayPolicy!]!
+	policies: [GatewayPolicy!]! @listSize(assumedSize: 3)
 	"""
 	Envoy's upstream requests over the last 5 minutes.
 	"""
