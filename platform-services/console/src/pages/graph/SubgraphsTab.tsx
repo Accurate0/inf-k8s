@@ -2,7 +2,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Fragment } from 'react';
 import { graphql, useLazyLoadQuery } from 'react-relay';
 import { Link, useSearchParams } from 'react-router';
-import { Card, Pill, Tag } from '@/components/ui';
+import { Card, Dot, Pill, Tag } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { millis, perSecond } from '@/lib/format';
 import { usePoll } from '@/lib/infra';
@@ -13,6 +13,15 @@ import type {
   SubgraphsTabQuery$data,
 } from './__generated__/SubgraphsTabQuery.graphql';
 import { NoGraph, ScopeTags } from './GraphPage';
+
+// the router's own plugins answer at a placeholder host
+const plugin = (url: string) => {
+  try {
+    return new URL(url).hostname.endsWith('.invalid');
+  } catch {
+    return false;
+  }
+};
 
 type Subgraph = NonNullable<SubgraphsTabQuery$data['graphSupergraph']>['subgraphs'][number];
 
@@ -81,7 +90,6 @@ export function SubgraphsTab() {
           <>
             <Th className="w-6" />
             <Th>Subgraph</Th>
-            <Th>App</Th>
             <Th className="text-right">Calls</Th>
             <Th className="text-right">Errors</Th>
             <Th className="text-right">p95</Th>
@@ -107,18 +115,14 @@ export function SubgraphsTab() {
                     <ChevronRight className="size-4" />
                   )}
                 </Td>
-                <Td className="font-medium">{subgraph.name}</Td>
                 <Td>
-                  {subgraph.fluxApp ? (
-                    <Link
-                      to={`/apps/${subgraph.fluxApp.name}`}
-                      onClick={(event) => event.stopPropagation()}
-                    >
-                      <Pill health={appHealth(subgraph.fluxApp)}>{subgraph.fluxApp.name}</Pill>
-                    </Link>
-                  ) : (
-                    <span className="text-xs text-muted">—</span>
-                  )}
+                  <span className="flex items-center gap-2 font-medium">
+                    <Dot
+                      health={subgraph.fluxApp ? appHealth(subgraph.fluxApp) : 'unknown'}
+                      className={subgraph.fluxApp ? undefined : 'invisible'}
+                    />
+                    {subgraph.name}
+                  </span>
                 </Td>
                 <Td className="text-right font-mono text-xs">
                   {perSecond(subgraph.traffic?.requestsPerSecond)}
@@ -130,12 +134,16 @@ export function SubgraphsTab() {
                 <Td className="text-right font-mono text-xs">{subgraph.rootFields.length}</Td>
                 <Td className="text-right font-mono text-xs">{subgraph.types.length}</Td>
                 <Td className="max-w-80 truncate font-mono text-xs text-muted" title={subgraph.url}>
-                  {subgraph.url.replace(/^https?:\/\//, '')}
+                  {plugin(subgraph.url) ? (
+                    <span className="font-sans">built into the router</span>
+                  ) : (
+                    subgraph.url.replace(/^https?:\/\//, '')
+                  )}
                 </Td>
               </tr>
               {expanded ? (
                 <tr>
-                  <td colSpan={9} className="bg-subtle/40 px-4 py-4">
+                  <td colSpan={8} className="bg-subtle/40 px-4 py-4">
                     <SubgraphDetail subgraph={subgraph} />
                   </td>
                 </tr>
@@ -190,6 +198,14 @@ function SubgraphDetail({ subgraph }: { subgraph: Subgraph }) {
           ))}
       </div>
       <div className="space-y-4">
+        {subgraph.fluxApp ? (
+          <div>
+            <p className="mb-1.5 text-xs font-medium tracking-wide text-muted uppercase">App</p>
+            <Link to={`/apps/${subgraph.fluxApp.name}`}>
+              <Pill health={appHealth(subgraph.fluxApp)}>{subgraph.fluxApp.name}</Pill>
+            </Link>
+          </div>
+        ) : null}
         <div>
           <p className="mb-1.5 text-xs font-medium tracking-wide text-muted uppercase">Scopes</p>
           {subgraph.scopes.length ? (
