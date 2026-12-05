@@ -683,13 +683,17 @@ spec:
     kubeEtcd:
       enabled: true
       endpoints:
-        - 100.65.87.102
-        - 100.70.180.118
-        - 100.66.108.81
+        - 10.0.2.188
       service:
         enabled: true
         port: 2381
         targetPort: 2381
+    kubeScheduler:
+      enabled: false
+    kubeControllerManager:
+      enabled: false
+    kubeProxy:
+      enabled: false
     alertmanager:
       enabled: true
       alertmanagerSpec:
