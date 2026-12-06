@@ -575,6 +575,34 @@ spec:
   driftDetection:
     mode: warn
   values:
+    defaultRules:
+      disabled:
+        KubeJobFailed: true
+    additionalPrometheusRulesMap:
+      jobs:
+        groups:
+          - name: jobs
+            rules:
+              # a failed cronjob run stays in failedJobsHistory; only alert until a later run succeeds
+              - alert: KubeJobFailed
+                expr: |
+                  kube_job_failed{job="kube-state-metrics", condition="true"} > 0
+                  unless on (namespace, job_name) (
+                    (
+                      kube_job_status_start_time{job="kube-state-metrics"}
+                        * on (namespace, job_name) group_left (cronjob)
+                      label_replace(kube_job_owner{job="kube-state-metrics", owner_kind="CronJob"}, "cronjob", "$1", "owner_name", "(.+)")
+                    )
+                      < on (namespace, cronjob) group_left ()
+                    kube_cronjob_status_last_successful_time{job="kube-state-metrics"}
+                  )
+                for: 15m
+                labels:
+                  severity: warning
+                annotations:
+                  summary: Job failed to complete.
+                  description: Job {{ $labels.namespace }}/{{ $labels.job_name }} failed to complete and no later run of its CronJob has succeeded.
+                  runbook_url: https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubejobfailed
     prometheus:
       ingress:
         enabled: false
