@@ -15,5 +15,5 @@ images:
     tag: v1.0.1763-611abc9 # {"$imagepolicy": "flux-system:maccas-api-maccas-migration:tag"}
     digest: sha256:ef7fbfdd1e9b8be59a15aa4d89606bbd6881dfd95c9df7adab545904c97dbdaa # {"$imagepolicy": "flux-system:maccas-api-maccas-migration:digest"}
   registry.anurag.sh/containers/maccas-clustering:
-    tag: v1.0.6-2283ddc # {"$imagepolicy": "flux-system:maccas-api-maccas-clustering:tag"}
-    digest: sha256:3c5f4e395763fac81bf0eb564fd3d2e38c1f2163a2431678efc6adf7bad30580 # {"$imagepolicy": "flux-system:maccas-api-maccas-clustering:digest"}
+    tag: v1.0.7-fc41779 # {"$imagepolicy": "flux-system:maccas-api-maccas-clustering:tag"}
+    digest: sha256:ff88b657a28be5052658f45837c5661da4f8e5270a55bd88487babac12465449 # {"$imagepolicy": "flux-system:maccas-api-maccas-clustering:digest"}
