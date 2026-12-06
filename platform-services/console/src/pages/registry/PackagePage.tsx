@@ -6,6 +6,7 @@ import { Action } from '@/components/Action';
 import { Button, Card, Empty, External, Pill, Tag } from '@/components/ui';
 import { useAction } from '@/lib/action';
 import { cn } from '@/lib/cn';
+import { promptDialog } from '@/lib/dialog';
 import { absolute, ago, bytes, shortSha } from '@/lib/format';
 import { Table, Td, Th } from '../infra/parts';
 import type { PackagePageAddPublisherMutation } from './__generated__/PackagePageAddPublisherMutation.graphql';
@@ -388,8 +389,12 @@ function YankButton({ id, label }: { id: string; label: string }) {
       busy={yank.busy}
       disabled={!yank.allowed}
       title={yank.denied ?? 'Stop new installs resolving to this version'}
-      onClick={() => {
-        const reason = window.prompt(`Yank ${label}? Give a reason, or leave empty.`);
+      onClick={async () => {
+        const reason = await promptDialog(`Yank ${label}? Give a reason, or leave empty.`, {
+          action: 'Yank',
+          danger: true,
+          placeholder: 'reason (optional)',
+        });
         if (reason === null) {
           return;
         }

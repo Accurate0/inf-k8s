@@ -4,6 +4,7 @@ import { BrowserRouter, Route, Routes, useLocation } from 'react-router';
 import { currentUserName, SIGNED_OUT_PATH } from './auth';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
+import { Dialogs } from './components/Dialogs';
 import { Toaster } from './components/Toaster';
 import { Spinner } from './components/ui';
 import { MeContext } from './lib/me';
@@ -118,6 +119,7 @@ export function App() {
                   </Me>
                 </Suspense>
               </ErrorBoundary>
+              <Dialogs />
               <Toaster />
             </RelayEnvironmentProvider>
           }

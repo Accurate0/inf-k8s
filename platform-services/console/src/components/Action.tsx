@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { GraphQLTaggedNode, MutationParameters } from 'relay-runtime';
 import { useAction } from '@/lib/action';
+import { confirmDialog } from '@/lib/dialog';
 import { Button } from './ui';
 
 // a mutation button, disabled with the missing scope as its tooltip
@@ -25,8 +26,8 @@ export function Action<T extends MutationParameters>({
 }) {
   const { run, busy, allowed, denied } = useAction<T>(mutation, scope);
 
-  const click = () => {
-    if (confirm && !window.confirm(confirm)) {
+  const click = async () => {
+    if (confirm && !(await confirmDialog(confirm, { danger: variant === 'danger' }))) {
       return;
     }
 
@@ -34,7 +35,13 @@ export function Action<T extends MutationParameters>({
   };
 
   return (
-    <Button variant={variant} busy={busy} disabled={!allowed} title={denied} onClick={click}>
+    <Button
+      variant={variant}
+      busy={busy}
+      disabled={!allowed}
+      title={denied}
+      onClick={() => void click()}
+    >
       {children}
     </Button>
   );

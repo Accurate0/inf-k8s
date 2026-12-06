@@ -4,6 +4,7 @@ import { graphql, useLazyLoadQuery } from 'react-relay';
 import { Button, Card, Empty, Pill, Tag } from '@/components/ui';
 import { useAction } from '@/lib/action';
 import { cn } from '@/lib/cn';
+import { confirmDialog } from '@/lib/dialog';
 import { absolute, ago } from '@/lib/format';
 import { Table, Td, Th } from '../infra/parts';
 import type { KeysTabCreateMutation } from './__generated__/KeysTabCreateMutation.graphql';
@@ -244,9 +245,12 @@ function KeyRow({
                 busy={regenerate.busy}
                 disabled={!regenerate.allowed}
                 title={regenerate.denied ?? 'Issue a new secret; the old one stops working'}
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    !window.confirm(`Regenerate ${apiKey.name}? Its current secret stops working.`)
+                    !(await confirmDialog(
+                      `Regenerate ${apiKey.name}? Its current secret stops working.`,
+                      { action: 'Regenerate', danger: true },
+                    ))
                   ) {
                     return;
                   }
@@ -262,8 +266,13 @@ function KeyRow({
                 busy={update.busy}
                 disabled={!update.allowed}
                 title={update.denied}
-                onClick={() => {
-                  if (!window.confirm(`Revoke ${apiKey.name}? Requests with it are refused.`)) {
+                onClick={async () => {
+                  if (
+                    !(await confirmDialog(`Revoke ${apiKey.name}? Requests with it are refused.`, {
+                      action: 'Revoke',
+                      danger: true,
+                    }))
+                  ) {
                     return;
                   }
                   update.run({ id: apiKey.id, input: { revoked: true } }, `Revoked ${apiKey.name}`);

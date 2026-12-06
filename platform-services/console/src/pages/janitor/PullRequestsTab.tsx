@@ -3,6 +3,7 @@ import { Fragment, Suspense, useState } from 'react';
 import { graphql, useLazyLoadQuery } from 'react-relay';
 import { Button, Card, Empty, External, Pill, Spinner, Tag } from '@/components/ui';
 import { useAction } from '@/lib/action';
+import { confirmDialog } from '@/lib/dialog';
 import { absolute, ago } from '@/lib/format';
 import type { Health } from '@/lib/status';
 import { Table, Td, Th } from '../infra/parts';
@@ -177,8 +178,10 @@ export function EvaluateButton({ pr }: { pr: Pr }) {
       busy={evaluate.busy}
       disabled={!evaluate.allowed}
       title={evaluate.denied ?? 'Run the matching rules for real'}
-      onClick={() => {
-        if (!window.confirm(`Run janitor's rules for real on ${name}?`)) {
+      onClick={async () => {
+        if (
+          !(await confirmDialog(`Run janitor's rules for real on ${name}?`, { action: 'Evaluate' }))
+        ) {
           return;
         }
         evaluate.run(pr, `Evaluating ${name}; watch Activity`);
