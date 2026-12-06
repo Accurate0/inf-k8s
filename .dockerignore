@@ -1,4 +1,5 @@
 **/target
+**/.patched
 .git
 .ansible
 ansible

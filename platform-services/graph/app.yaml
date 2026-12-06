@@ -128,7 +128,7 @@ build:
     BINARY_NAME: graph-router
   paths: [crates/subgraph/**]
   test:
-    run: cargo test
+    run: ./patches/apply.sh && cargo test
     packages: [build-essential, pkg-config]
     toolchain: {rust: 1.99.1}
 sources:

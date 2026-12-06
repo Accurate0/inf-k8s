@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-11-24T09:24:49.479Z
+# generated at 2026-12-06T04:36:46.080Z
 name: app graph
 on:
   push:
@@ -65,7 +65,7 @@ jobs:
             platform-services/graph/target
             ~/.cargo/registry
           key: ${{ runner.os }}-app-target-${{ hashFiles('platform-services/graph/Cargo.lock') }}-graph
-      - run: cargo test
+      - run: ./patches/apply.sh && cargo test
         working-directory: ${{ github.workspace }}/platform-services/graph
   release:
     needs:
