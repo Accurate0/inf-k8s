@@ -1,77 +1,17 @@
-import {
-  Bot,
-  Boxes,
-  Database,
-  ExternalLink,
-  Globe,
-  GitBranch,
-  HardDrive,
-  KeyRound,
-  LayoutGrid,
-  LineChart,
-  LogOut,
-  Network,
-  Package,
-  Server,
-  ServerCog,
-  Siren,
-  Shield,
-  Sparkles,
-  ToggleRight,
-  Workflow,
-} from 'lucide-react';
+import { Boxes, ExternalLink, LayoutGrid, LogOut, Siren } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
 import { signOut } from '@/auth';
 import { cn } from '@/lib/cn';
-import {
-  ALERTMANAGER,
-  FLUX_UI,
-  FORGEJO,
-  GRAFANA,
-  K8S_REPOSITORY,
-  KANIDM,
-  REGISTRY,
-} from '@/lib/links';
+import { CommandPalette } from './CommandPalette';
 import { useMe } from '@/lib/me';
-
-const INFRA = [
-  { label: 'Nodes', to: '/infra/nodes', icon: Server, scope: 'kubernetes:node:read' },
-  { label: 'Storage', to: '/infra/storage', icon: Database, scope: 'kubernetes:volume:read' },
-  { label: 'Proxmox', to: '/infra/proxmox', icon: ServerCog, scope: 'proxmox:cluster:read' },
-  { label: 'Unraid', to: '/infra/unraid', icon: HardDrive, scope: 'home:api:access' },
-  { label: 'Edge', to: '/edge', icon: Globe, scope: 'gateway:route:read' },
-];
-
-const SECTIONS = [
-  { title: 'Infrastructure', items: INFRA },
-  {
-    title: 'Services',
-    items: [
-      { label: 'WAF', to: '/waf', icon: Shield, scope: 'waf:block:read' },
-      { label: 'Feature flags', to: '/flags', icon: ToggleRight, scope: 'feature-flags:flag:read' },
-      { label: 'AI Gateway', to: '/ai', icon: Sparkles, scope: 'ai-gateway:usage:read' },
-      { label: 'Janitor', to: '/janitor', icon: Bot, scope: 'janitor:rule:read' },
-      { label: 'Registry', to: '/registry', icon: Package, scope: 'registry:package:read' },
-      { label: 'Graph', to: '/graph', icon: Network, scope: 'graph:schema:read' },
-    ],
-  },
-];
+import { EXTERNAL, SECTIONS } from '@/lib/navigation';
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
     'flex items-center gap-2 rounded-md px-2.5 py-1.5 text-muted hover:bg-subtle hover:text-fg',
     isActive && 'bg-subtle font-medium text-fg',
   );
-
-const EXTERNAL = [
-  { label: 'Flux', href: FLUX_UI, icon: Workflow },
-  { label: 'Forgejo', href: `${FORGEJO}/${K8S_REPOSITORY}`, icon: GitBranch },
-  { label: 'Grafana', href: GRAFANA, icon: LineChart },
-  { label: 'Alertmanager', href: ALERTMANAGER, icon: Siren },
-  { label: 'Harbor', href: REGISTRY, icon: Package },
-  { label: 'Kanidm', href: KANIDM, icon: KeyRound },
-];
 
 export function Layout({ children }: { children: ReactNode }) {
   const me = useMe();
@@ -139,6 +79,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <main className="min-w-0 flex-1">{children}</main>
+      <CommandPalette />
     </div>
   );
 }

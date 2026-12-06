@@ -7,6 +7,7 @@ import { Action } from '@/components/Action';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { Empty, External, Pill, Spinner, Tag } from '@/components/ui';
 import { cn } from '@/lib/cn';
+import { APP_TABS } from '@/lib/navigation';
 import { absolute, ago, shortSha } from '@/lib/format';
 import {
   fluxKustomization,
@@ -227,22 +228,9 @@ const resume = graphql`
   }
 `;
 
-const TABS = [
-  { id: 'tree', label: 'Tree' },
-  { id: 'deployment', label: 'Deployment' },
-  { id: 'workloads', label: 'Workloads' },
-  { id: 'logs', label: 'Logs' },
-  { id: 'alerts', label: 'Alerts' },
-  { id: 'storage', label: 'Storage' },
-  { id: 'secrets', label: 'Secrets' },
-  { id: 'pulls', label: 'Pull requests' },
-  { id: 'spec', label: 'app.yaml' },
-  { id: 'history', label: 'History' },
-] as const;
-
 export function AppPage() {
   const { name = '', tab = 'tree' } = useParams();
-  const known = TABS.some((t) => t.id === tab);
+  const known = APP_TABS.some((t) => t.id === tab);
   const data = useLazyLoadQuery<AppPageQuery>(
     graphql`
       query AppPageQuery($name: String!) {
@@ -301,7 +289,7 @@ function AppView({
   const app = useFragment(appFragment, appRef);
   const health = appHealth(app);
   const sha = app.source?.revision ?? app.revision?.split(':').pop();
-  const tabs = TABS.filter((t) => t.id !== 'spec' || app.source);
+  const tabs = APP_TABS.filter((t) => t.id !== 'spec' || app.source);
 
   if (!tabs.some((t) => t.id === tab)) {
     return <Navigate to={`/apps/${app.name}`} replace />;
