@@ -58,7 +58,7 @@ spec:
             - name: LowNodeUtilization
               args:
                 thresholds:
-                  memory: 50
+                  memory: 60
                 targetThresholds:
                   memory: 75
                 evictableNamespaces:
