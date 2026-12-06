@@ -82,7 +82,7 @@ workloads:
     image: registry.anurag.sh/containers/graph-router
     release: latest
     autoscale: {min: 2, max: 4, cpu: 70}
-    resources: {cpu: 20m, memory: 64Mi, memoryLimit: 256Mi}
+    resources: {cpu: 50m, memory: 64Mi, memoryLimit: 256Mi}
     ports:
       - {name: http, container: 4000, service: 80}
       - {name: metrics, container: 9090, service: 9090}
