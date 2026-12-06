@@ -3,3 +3,14 @@ kind: Kustomization
 resources:
   - https://github.com/cloudnative-pg/plugin-barman-cloud/releases/download/v0.15.1/manifest.yaml
   - objectstore.yaml
+patches:
+  - target:
+      kind: Deployment
+      name: barman-cloud
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests:
+            cpu: 10m
+            memory: 40Mi

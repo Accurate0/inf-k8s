@@ -98,6 +98,10 @@ spec:
     extraArgs:
       - "--txt-encrypt-enabled"
       - "--cloudflare-record-comment=Provisioned by external-dns"
+    resources:
+      requests:
+        cpu: 10m
+        memory: 48Mi
     policy: sync
     interval: 15m
     triggerLoopOnEvent: true
@@ -159,6 +163,10 @@ spec:
         image:
           repository: ghcr.io/home-operations/external-dns-unifi-webhook
           tag: 0.10.14
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
         env:
           - name: UNIFI_HOST
             value: https://unifi.internal
@@ -185,6 +193,10 @@ spec:
           timeoutSeconds: 5
     nodeSelector:
       inf-k8s.net/location: perth
+    resources:
+      requests:
+        cpu: 10m
+        memory: 48Mi
     policy: sync
     interval: 15m
     triggerLoopOnEvent: true

@@ -201,6 +201,11 @@ spec:
       backupTargetCredentialSecret: longhorn-backup-credentials
     persistence:
       defaultClassReplicaCount: 2
+    longhornGlobalManager:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 40Mi
     longhornManager:
       resources:
         requests:

@@ -45,5 +45,9 @@ spec:
           enabled: true
       sync:
         imageRepository: ghcr.io/1password/connect-sync
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
     operator:
       create: false

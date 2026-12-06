@@ -436,6 +436,10 @@ spec:
         storageClass: local-path
         size: 10Gi
     sidecar:
+      resources:
+        requests:
+          cpu: 15m
+          memory: 96Mi
       rules:
         label: loki_rule
         labelValue: ""
@@ -726,6 +730,16 @@ spec:
               resources:
                 requests:
                   storage: 10Gi
+    prometheusOperator:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 80Mi
+      prometheusConfigReloader:
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
     kube-state-metrics:
       resources:
         requests:

@@ -12,7 +12,12 @@ spec:
     enablePodMonitor: false
   template:
     spec:
-      containers: []
+      containers:
+        - name: pgbouncer
+          resources:
+            requests:
+              cpu: 40m
+              memory: 80Mi
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:

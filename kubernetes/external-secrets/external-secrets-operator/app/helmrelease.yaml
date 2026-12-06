@@ -33,3 +33,17 @@ spec:
     mode: warn
   values:
     installCRDs: true
+    resources:
+      requests:
+        cpu: 15m
+        memory: 104Mi
+    certController:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 80Mi
+    webhook:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 48Mi
