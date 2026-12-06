@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseAllDocuments } from 'yaml';
 import { renderFlux } from './flux.ts';
-import { planApp } from '../plan.ts';
-import type { App } from '../render.ts';
-import { platform, target, versions } from '../test-fixtures.ts';
+import { planApp } from '../render/plan.ts';
+import type { App } from '../render/render.ts';
+import { platform, target, versions } from '../render/test-fixtures.ts';
 
 const artifact = { repo: 'oci://registry.anurag.sh/manifests/foo', tag: 'main' };
 

@@ -1,5 +1,5 @@
-import type { Plan } from '../plan.ts';
-import { CLUSTER_ROOT } from '../flux-objects.ts';
+import type { Plan } from '../render/plan.ts';
+import { CLUSTER_ROOT } from '../render/flux-objects.ts';
 import { kustomizationDocument, namespaceDocument } from './flux.ts';
 
 export interface ClusterTree {

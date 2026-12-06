@@ -1,3 +1,3 @@
 selfhosted/forgejo/forgejo.values.yaml:generic-api-key:46
 terraform/openbao-database.tf:hashicorp-tf-password:23
-packages/ortzi-app/src/providers/metrics.test.ts:generic-api-key:37
+packages/ortzi-app/src/components/metrics/metrics.test.ts:generic-api-key:37

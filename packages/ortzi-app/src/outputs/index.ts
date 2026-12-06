@@ -1,5 +1,5 @@
-import type { Plan } from '../plan.ts';
-import type { App } from '../types.ts';
+import type { Plan } from '../render/plan.ts';
+import type { App } from '../core/types.ts';
 import { renderFlux } from './flux.ts';
 
 export interface Output {

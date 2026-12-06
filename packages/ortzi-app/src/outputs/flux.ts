@@ -1,8 +1,8 @@
 import { stringify } from 'yaml';
-import { chartValues, type Plan, type PlanSource, type PlatformChart } from '../plan.ts';
-import type { FluxOverrides } from '../types.ts';
-import { HEADER } from '../generated.ts';
-import { sourceProvider } from '../providers/index.ts';
+import { chartValues, type Plan, type PlanSource, type PlatformChart } from '../render/plan.ts';
+import type { FluxOverrides } from '../core/types.ts';
+import { HEADER } from '../core/generated.ts';
+import { sourceProvider } from '../components/registry.ts';
 import {
   APP_ANNOTATION,
   APP_PATH_ANNOTATION,
@@ -17,7 +17,7 @@ import {
   imageRepository,
   imageUpdateAutomation,
   trackedImagePolicy,
-} from '../flux-objects.ts';
+} from '../render/flux-objects.ts';
 
 const SCHEMAS = 'https://k8s-schemas.anurag.sh';
 const KUSTOMIZE_SCHEMA = 'https://json.schemastore.org/kustomization';

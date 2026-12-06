@@ -8,7 +8,7 @@ import {
   stamped,
   supergraphApp,
   type Target,
-} from '../render.ts';
+} from '../render/render.ts';
 import {
   compose,
   ME_SUBGRAPH,
@@ -16,7 +16,7 @@ import {
   PERSISTED_DOCUMENTS,
   SCOPES,
   SUPERGRAPH_HEADER_TEXT,
-} from '../supergraph.ts';
+} from '../components/graph/compose.ts';
 
 function fetchText(url: string): string {
   const response = httpSend({ url, timeoutMs: 30_000 });

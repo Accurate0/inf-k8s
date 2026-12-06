@@ -1,5 +1,5 @@
 import { capture } from '@ortzi/host';
-import { pathspecs, releaseTag } from '../release-tag';
+import { pathspecs, releaseTag } from '../repo/release-tag';
 
 export function version(paths: string[]): number {
   if (capture('git', ['rev-parse', '--is-shallow-repository']).trim() === 'true') {

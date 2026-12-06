@@ -1,5 +1,5 @@
 import type { Kube } from '@ortzi/kit';
-import { getApp, objectsOf, ready, readyMessage, suspended } from '../flux';
+import { getApp, objectsOf, ready, readyMessage, suspended } from '../cluster/flux';
 import {
   type App,
   appNamespace,
@@ -7,10 +7,10 @@ import {
   containerEnv,
   declared,
   type World,
-} from '../render';
-import { type Check, fail, type KubeObject, type Level, ok, unmet, warn } from '../checks';
-import type { ResourceType } from '../providers/provider';
-import { RESOURCES } from '../providers/index';
+} from '../render/render';
+import { type Check, fail, type KubeObject, type Level, ok, unmet, warn } from '../core/checks';
+import type { ResourceType } from '../core/provider';
+import { RESOURCES } from '../components/registry';
 import { secretChecker } from './env';
 
 const MARKS: Record<Level, string> = { ok: '✓', warn: '!', fail: '✗' };

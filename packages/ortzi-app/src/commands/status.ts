@@ -8,9 +8,9 @@ import {
   listApps,
   revision,
   suspended,
-} from '../flux';
-import { type Report, buildReport, displayImage, symbol } from '../report';
-import { listWorkloads } from '../workloads';
+} from '../cluster/flux';
+import { type Report, buildReport, displayImage, symbol } from '../cluster/report';
+import { listWorkloads } from '../cluster/workloads';
 
 function lastDeployed(app: App): string {
   const at = deployedAt(app);

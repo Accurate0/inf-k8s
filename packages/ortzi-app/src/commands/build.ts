@@ -1,6 +1,6 @@
 import { capture, dockerLogin, fs, run, signImage } from '@ortzi/host';
-import type { App, Target } from '../types';
-import { buildArgs, localTag, METADATA } from '../docker';
+import type { App, Target } from '../core/types';
+import { buildArgs, localTag, METADATA } from '../ci/docker';
 
 export interface BuildOptions {
   platform: string;

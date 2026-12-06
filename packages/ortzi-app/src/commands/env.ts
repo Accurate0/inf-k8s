@@ -1,6 +1,6 @@
 import { columns, type Kube } from '@ortzi/kit';
-import { type App, appNamespace, containerEnv, type World } from '../render';
-import type { SecretKey } from '../workload';
+import { type App, appNamespace, containerEnv, type World } from '../render/render';
+import type { SecretKey } from '../components/workload/expand';
 
 interface Secret {
   data?: Record<string, string>;

@@ -1,9 +1,9 @@
 import { capture, fs, run as exec } from '@ortzi/host';
 import { cli, columns, Kube, parseMinutes, UsageError } from '@ortzi/kit';
-import { listApps } from './flux';
-import { changedScope, parseStatus } from './changed';
-import { planCommits } from './commits';
-import { buildGraph, toDot, toMermaid } from './graph';
+import { listApps } from './cluster/flux';
+import { changedScope, parseStatus } from './repo/changed';
+import { planCommits } from './repo/commits';
+import { buildGraph, toDot, toMermaid } from './commands/graph';
 import { doctor } from './commands/doctor';
 import { env } from './commands/env';
 import { fmt } from './commands/fmt';
@@ -47,15 +47,15 @@ import {
   appWorkflowPaths,
   workflowPath,
   type World,
-} from './render';
-import { publishArtifact, publishCluster } from './hydrate';
+} from './render/render';
+import { publishArtifact, publishCluster } from './render/hydrate';
 import { renderOutputs } from './outputs';
 import { type ClusterTree, renderFluxIndex } from './outputs/flux-index';
-import { appPath, CLUSTER_ROOT } from './flux-objects';
-import { planApp } from './plan';
-import { generatedFiles } from './files';
-import { appTerraformPath, renderAppTerraform, TERRAFORM_APPS } from './terraform';
-import { type RenderedOutput, validateManifests } from './validate';
+import { appPath, CLUSTER_ROOT } from './render/flux-objects';
+import { planApp } from './render/plan';
+import { generatedFiles } from './render/files';
+import { appTerraformPath, renderAppTerraform, TERRAFORM_APPS } from './ci/terraform';
+import { type RenderedOutput, validateManifests } from './render/validate';
 
 const LOCATIONS = ['projects', 'platform-services', 'selfhosted'];
 const VERSIONS = 'platform/versions.yaml';

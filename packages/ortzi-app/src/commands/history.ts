@@ -1,5 +1,5 @@
 import { columns, type Kube, minuteTimestamp, short } from '@ortzi/kit';
-import { getApp } from '../flux';
+import { getApp } from '../cluster/flux';
 
 export function history(kube: Kube, name: string): number {
   const app = getApp(kube, name);

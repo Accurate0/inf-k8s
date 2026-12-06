@@ -10,7 +10,7 @@ import {
   setSuspended,
   suspended,
   waitForReady,
-} from '../flux';
+} from '../cluster/flux';
 import {
   type Workload,
   containersOf,
@@ -18,7 +18,7 @@ import {
   runningTags,
   waitForRollouts,
   workloadsFor,
-} from '../workloads';
+} from '../cluster/workloads';
 
 export interface WaitOptions {
   wait: boolean;

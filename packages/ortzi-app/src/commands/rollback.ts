@@ -1,5 +1,5 @@
 import { applying, ghcrDigest, type Kube, parseImage, short } from '@ortzi/kit';
-import { type App, assertChangeable, desiredTags, getApp, setSuspended } from '../flux';
+import { type App, assertChangeable, desiredTags, getApp, setSuspended } from '../cluster/flux';
 import {
   type Workload,
   containersOf,
@@ -8,7 +8,7 @@ import {
   waitForRollouts,
   workloadRef,
   workloadsFor,
-} from '../workloads';
+} from '../cluster/workloads';
 
 interface Edit {
   workload: Workload;

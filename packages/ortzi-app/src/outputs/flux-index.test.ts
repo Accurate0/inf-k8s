@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parse } from 'yaml';
 import { renderFluxIndex } from './flux-index.ts';
-import type { Plan } from '../plan.ts';
+import type { Plan } from '../render/plan.ts';
 
 const plan = (name: string, namespace: string, labels?: Record<string, string>) =>
   ({ name, namespace, ...(labels ? { namespaceLabels: labels } : {}) }) as Plan;
