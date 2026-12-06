@@ -38,10 +38,14 @@
   livenessProbe:
     {{- toYaml . | nindent 4 }}
   {{- end }}
-  {{- with $c.env }}
   env:
+    - name: CONTAINER_IMAGE
+      value: {{ $c.image | quote }}
+    - name: CONTAINER_IMAGE_VERSION
+      value: {{ (split "@" $tag)._0 | quote }}
+    {{- with $c.env }}
     {{- toYaml . | nindent 4 }}
-  {{- end }}
+    {{- end }}
   {{- with $c.envFrom }}
   envFrom:
     {{- toYaml . | nindent 4 }}
