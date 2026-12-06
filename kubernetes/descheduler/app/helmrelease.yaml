@@ -1,0 +1,74 @@
+# yaml-language-server: $schema=https://k8s-schemas.anurag.sh/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: descheduler-descheduler
+  namespace: flux-system
+  annotations:
+    event.toolkit.fluxcd.io/app: descheduler
+spec:
+  interval: 1h
+  releaseName: descheduler
+  targetNamespace: descheduler
+  storageNamespace: descheduler
+  chart:
+    spec:
+      chart: descheduler
+      version: 0.37.0
+      sourceRef:
+        kind: HelmRepository
+        name: descheduler-descheduler
+        namespace: flux-system
+  maxHistory: 3
+  install:
+    strategy:
+      name: RetryOnFailure
+  upgrade:
+    cleanupOnFail: true
+    strategy:
+      name: RemediateOnFailure
+    remediation:
+      retries: 2
+  rollback:
+    cleanupOnFail: true
+  driftDetection:
+    mode: warn
+  values:
+    kind: CronJob
+    schedule: "0 3 * * *"
+    timeZone: Australia/Perth
+    successfulJobsHistoryLimit: 3
+    failedJobsHistoryLimit: 1
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+    deschedulerPolicy:
+      maxNoOfPodsToEvictPerNode: 2
+      profiles:
+        - name: default
+          pluginConfig:
+            # pve-1 advertises the longhorn csi driver but can't attach volumes, so pods with pvcs stay put
+            - name: DefaultEvictor
+              args:
+                nodeFit: true
+                podProtections:
+                  extraEnabled:
+                    - PodsWithPVC
+            - name: LowNodeUtilization
+              args:
+                thresholds:
+                  memory: 50
+                targetThresholds:
+                  memory: 75
+                evictableNamespaces:
+                  exclude: [kube-system, cnpg-system, openbao, kanidm, longhorn-system, flux-system]
+            - name: RemovePodsViolatingTopologySpreadConstraint
+              args:
+                namespaces:
+                  exclude: [kube-system, cnpg-system, openbao, kanidm, longhorn-system, flux-system]
+          plugins:
+            balance:
+              enabled:
+                - LowNodeUtilization
+                - RemovePodsViolatingTopologySpreadConstraint
