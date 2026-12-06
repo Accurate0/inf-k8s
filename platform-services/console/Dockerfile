@@ -11,6 +11,8 @@ COPY console ./
 RUN pnpm build
 
 FROM nginxinc/nginx-unprivileged:1.31-alpine
-COPY console/nginx.conf /etc/nginx/conf.d/default.conf
+ENV NGINX_ENVSUBST_OUTPUT_DIR=/tmp CONTAINER_IMAGE_VERSION=dev
+COPY console/nginx.conf.template /etc/nginx/templates/default.conf.template
+RUN echo 'include /tmp/default.conf;' > /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/console/dist /usr/share/nginx/html
 EXPOSE 8080

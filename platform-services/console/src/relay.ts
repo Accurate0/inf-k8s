@@ -19,7 +19,8 @@ const WS = import.meta.env.DEV
 
 const CLIENT_HEADERS = {
   'x-graph-client-name': 'console',
-  'x-graph-client-version': import.meta.env.VITE_VERSION ?? 'dev',
+  'x-graph-client-version':
+    document.querySelector<HTMLMetaElement>('meta[name=version]')?.content ?? 'dev',
 };
 
 interface GraphQLError {
