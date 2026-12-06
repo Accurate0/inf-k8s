@@ -121,7 +121,7 @@ export function PullRequestsTab() {
                       </Td>
                       <Td>
                         {last ? (
-                          <div className="space-y-1">
+                          <div className="flex flex-col items-start gap-1">
                             <span className="text-xs text-muted" title={absolute(last.timestamp)}>
                               {ago(last.timestamp)}
                             </span>
