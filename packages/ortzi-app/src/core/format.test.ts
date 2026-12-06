@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatApp } from '../fmt.ts';
+import { formatApp } from './format.ts';
 
 test('puts top-level blocks in canonical order and drops blank lines between them', () => {
   const text = `artifact:

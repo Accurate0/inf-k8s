@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildGraph } from '../../commands/graph.ts';
+import { buildGraph } from '../../core/app-graph.ts';
 import { validate, validateResources } from '../../render/render.ts';
 import { platform, render, base, releaseValues, readValues } from '../../render/test-fixtures.ts';
 

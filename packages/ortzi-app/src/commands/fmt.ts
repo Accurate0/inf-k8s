@@ -1,5 +1,5 @@
 import { fs } from '@ortzi/host';
-import { formatApp } from '../fmt.ts';
+import { formatApp } from '../core/format.ts';
 
 export function fmt(paths: string[], check: boolean): number {
   const unformatted = paths.filter((path) => {

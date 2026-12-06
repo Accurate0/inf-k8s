@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildGraph, toDot, toMermaid } from './graph.ts';
+import { buildGraph, toDot, toMermaid } from './app-graph.ts';
 import { validate } from '../render/render.ts';
 
 const graphApps = [

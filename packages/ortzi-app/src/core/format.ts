@@ -9,7 +9,7 @@ import {
   type YAMLMap,
   type YAMLSeq,
 } from 'yaml';
-import { RESOURCES } from './components/registry.ts';
+import { RESOURCES } from '../components/registry.ts';
 
 const WIDTH = 120;
 
