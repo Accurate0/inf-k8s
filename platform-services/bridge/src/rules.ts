@@ -6,6 +6,7 @@ export interface AlertInstance {
   state: AlertState;
   activeAt?: string;
   value?: string;
+  namespace?: string;
   labels: { name: string; value: string }[];
 }
 
@@ -13,6 +14,7 @@ export interface AlertRule {
   name: string;
   source: AlertSource;
   declared: boolean;
+  app?: string;
   state: AlertState;
   severity?: string;
   summary?: string;
@@ -81,6 +83,7 @@ const instance = (alert: RawAlert): AlertInstance => ({
   state: state(alert.state),
   activeAt: timestamp(alert.activeAt),
   value: alert.value,
+  namespace: alert.labels?.namespace,
   labels: Object.entries(alert.labels ?? {})
     .map(([name, value]) => ({ name, value }))
     .sort((a, b) => a.name.localeCompare(b.name)),
@@ -88,6 +91,39 @@ const instance = (alert: RawAlert): AlertInstance => ({
 
 const firstInstanceAnnotation = (alerts: RawAlert[], key: string) =>
   alerts.find((alert) => alert.annotations?.[key])?.annotations?.[key];
+
+const byUrgency = (a: AlertRule, b: AlertRule) =>
+  RANK[a.state] - RANK[b.state] ||
+  Number(b.declared) - Number(a.declared) ||
+  (SEVERITY[a.severity ?? ''] ?? 3) - (SEVERITY[b.severity ?? ''] ?? 3) ||
+  a.name.localeCompare(b.name);
+
+const toAlert = (
+  source: AlertSource,
+  rule: RawRule,
+  alerts: RawAlert[],
+  declared: boolean,
+): AlertRule => {
+  const instances = alerts.map(instance).sort((a, b) => RANK[a.state] - RANK[b.state]);
+
+  return {
+    name: rule.name,
+    source,
+    declared,
+    app: declared ? rule.labels?.app : undefined,
+    state: declared ? state(rule.state) : (instances[0]?.state ?? 'INACTIVE'),
+    severity: rule.labels?.severity ?? alerts[0]?.labels?.severity,
+    // an alert's annotations are the rule's templates filled in with its labels
+    summary: firstInstanceAnnotation(alerts, 'summary') ?? rule.annotations?.summary,
+    description: firstInstanceAnnotation(alerts, 'description') ?? rule.annotations?.description,
+    query: rule.query,
+    forSeconds: rule.duration ?? 0,
+    healthy: (rule.health ?? 'ok') !== 'err',
+    lastError: rule.lastError || undefined,
+    lastEvaluatedAt: timestamp(rule.lastEvaluation),
+    instances,
+  };
+};
 
 // the app's own rules, plus any platform rule with an alert pending or firing in one of its namespaces
 export function appAlerts(
@@ -107,32 +143,22 @@ export function appAlerts(
         continue;
       }
 
-      const instances = alerts.map(instance).sort((a, b) => RANK[a.state] - RANK[b.state]);
-      found.push({
-        name: rule.name,
-        source,
-        declared,
-        state: declared ? state(rule.state) : (instances[0]?.state ?? 'INACTIVE'),
-        severity: rule.labels?.severity ?? alerts[0]?.labels?.severity,
-        // an alert's annotations are the rule's templates filled in with its labels
-        summary: firstInstanceAnnotation(alerts, 'summary') ?? rule.annotations?.summary,
-        description:
-          firstInstanceAnnotation(alerts, 'description') ?? rule.annotations?.description,
-        query: rule.query,
-        forSeconds: rule.duration ?? 0,
-        healthy: (rule.health ?? 'ok') !== 'err',
-        lastError: rule.lastError || undefined,
-        lastEvaluatedAt: timestamp(rule.lastEvaluation),
-        instances,
-      });
+      found.push(toAlert(source, rule, alerts, declared));
     }
   }
 
-  return found.sort(
-    (a, b) =>
-      RANK[a.state] - RANK[b.state] ||
-      Number(b.declared) - Number(a.declared) ||
-      (SEVERITY[a.severity ?? ''] ?? 3) - (SEVERITY[b.severity ?? ''] ?? 3) ||
-      a.name.localeCompare(b.name),
-  );
+  return found.sort(byUrgency);
+}
+
+// every rule across the cluster, or only those with an alert pending or firing
+export function allAlerts(
+  rules: { source: AlertSource; rules: RawRule[] }[],
+  active: boolean,
+): AlertRule[] {
+  return rules
+    .flatMap(({ source, rules: list }) =>
+      list.map((rule) => toAlert(source, rule, rule.alerts ?? [], Boolean(rule.labels?.app))),
+    )
+    .filter((rule) => !active || rule.instances.some((i) => i.state !== 'INACTIVE'))
+    .sort(byUrgency);
 }

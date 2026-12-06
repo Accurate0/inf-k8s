@@ -14,6 +14,7 @@ import {
   Package,
   Server,
   ServerCog,
+  Siren,
   Shield,
   Sparkles,
   ToggleRight,
@@ -23,7 +24,15 @@ import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
 import { signOut } from '@/auth';
 import { cn } from '@/lib/cn';
-import { FLUX_UI, FORGEJO, GRAFANA, K8S_REPOSITORY, KANIDM, REGISTRY } from '@/lib/links';
+import {
+  ALERTMANAGER,
+  FLUX_UI,
+  FORGEJO,
+  GRAFANA,
+  K8S_REPOSITORY,
+  KANIDM,
+  REGISTRY,
+} from '@/lib/links';
 import { useMe } from '@/lib/me';
 
 const INFRA = [
@@ -59,6 +68,7 @@ const EXTERNAL = [
   { label: 'Flux', href: FLUX_UI, icon: Workflow },
   { label: 'Forgejo', href: `${FORGEJO}/${K8S_REPOSITORY}`, icon: GitBranch },
   { label: 'Grafana', href: GRAFANA, icon: LineChart },
+  { label: 'Alertmanager', href: ALERTMANAGER, icon: Siren },
   { label: 'Harbor', href: REGISTRY, icon: Package },
   { label: 'Kanidm', href: KANIDM, icon: KeyRound },
 ];
@@ -81,6 +91,12 @@ export function Layout({ children }: { children: ReactNode }) {
             <LayoutGrid className="size-4" />
             Applications
           </NavLink>
+          {me.scopes.has('flux:app:read') ? (
+            <NavLink to="/alerts" className={linkClass}>
+              <Siren className="size-4" />
+              Alerts
+            </NavLink>
+          ) : null}
           {sections.map(({ title, items }) => (
             <div key={title}>
               <p className="px-2.5 pt-5 pb-1 text-xs font-medium tracking-wide text-muted uppercase">

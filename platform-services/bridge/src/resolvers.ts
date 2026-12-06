@@ -50,7 +50,7 @@ import { type Kubernetes, paths } from './kubernetes.ts';
 import { type Loki, podPattern } from './loki.ts';
 import { parseQuantity, type Prometheus } from './prometheus.ts';
 import type { Proxmox, ProxmoxBackupServer } from './proxmox.ts';
-import { appAlerts } from './rules.ts';
+import { type AlertRule, allAlerts, appAlerts, type AlertSource, type RawRule } from './rules.ts';
 import type { Context, Resolvers } from './schema.ts';
 import { changed, updates } from './updates.ts';
 
@@ -346,6 +346,38 @@ export function resolvers(sources: Sources): Resolvers {
       const found = assemble(name, state);
       return found ? [found] : [];
     });
+  };
+
+  const alertRules = async (): Promise<{ source: AlertSource; rules: RawRule[] }[]> => {
+    const [metrics, logs] = await Promise.all([prometheus.alertRules(), loki.alertRules()]);
+    return [
+      { source: 'PROMETHEUS', rules: metrics },
+      { source: 'LOKI', rules: logs },
+    ];
+  };
+
+  // the declaring app by the rule's app label, and each alert's app by the namespace it fired in
+  const attribute = (rules: AlertRule[], apps: App[]) => {
+    const byName = new Map(apps.map((found) => [found.name, found]));
+    const byNamespace = new Map<string, App>();
+    for (const found of apps) {
+      for (const namespace of appNamespaces(found)) {
+        if (!byNamespace.has(namespace)) {
+          byNamespace.set(namespace, found);
+        }
+      }
+    }
+
+    const model = (found?: App) => (found ? app(found) : null);
+
+    return rules.map((rule) => ({
+      ...rule,
+      fluxApp: model(rule.app ? byName.get(rule.app) : undefined),
+      instances: rule.instances.map((instance) => ({
+        ...instance,
+        fluxApp: model(instance.namespace ? byNamespace.get(instance.namespace) : undefined),
+      })),
+    }));
   };
 
   // the app whose kustomizations applied an object, by the label flux stamps on it
@@ -912,6 +944,10 @@ export function resolvers(sources: Sources): Resolvers {
         });
       },
       fluxApp: (_, { name }: { name: string }) => findApp(name),
+      fluxAppAlerts: async (_, { active }: { active: boolean }) => {
+        const [rules, apps] = await Promise.all([alertRules(), allApps()]);
+        return attribute(allAlerts(rules, active), apps);
+      },
       kubernetesWorkloads: async (_, { namespace }: { namespace: string }) =>
         withPods(await workloads(namespace)),
       forgejoCommit: (_, { repository, sha }: { repository: string; sha: string }) =>
@@ -1084,17 +1120,8 @@ export function resolvers(sources: Sources): Resolvers {
         appHistory(app, clamp(limit, 1, 100)),
       secrets: ({ app }: AppModel) => appSecrets(app),
       pullRequests: ({ app }: AppModel) => appPulls(app),
-      alerts: async ({ app }: AppModel) => {
-        const [metrics, logs] = await Promise.all([prometheus.alertRules(), loki.alertRules()]);
-        return appAlerts(
-          [
-            { source: 'PROMETHEUS', rules: metrics },
-            { source: 'LOKI', rules: logs },
-          ],
-          app.name,
-          appNamespaces(app),
-        );
-      },
+      alerts: async ({ app }: AppModel) =>
+        attribute(appAlerts(await alertRules(), app.name, appNamespaces(app)), [app]),
     },
 
     FluxAppSource: {

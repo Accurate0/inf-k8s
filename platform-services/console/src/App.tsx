@@ -9,6 +9,7 @@ import { Spinner } from './components/ui';
 import { MeContext } from './lib/me';
 import { AppPage } from './pages/AppPage';
 import { AppsPage } from './pages/AppsPage';
+import { AlertsPage } from './pages/alerts/AlertsPage';
 import { NodePage } from './pages/infra/NodePage';
 import { NodesPage } from './pages/infra/NodesPage';
 import { ProxmoxPage } from './pages/infra/ProxmoxPage';
@@ -75,6 +76,7 @@ function Pages() {
         <Routes>
           <Route path="/" element={<AppsPage />} />
           <Route path="/apps/:name/:tab?" element={<AppPage />} />
+          <Route path="/alerts" element={<AlertsPage />} />
           <Route path="/infra/nodes" element={<NodesPage />} />
           <Route path="/infra/nodes/:name" element={<NodePage />} />
           <Route path="/infra/storage" element={<StoragePage />} />

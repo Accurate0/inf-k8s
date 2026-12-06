@@ -651,3 +651,48 @@ test('app alerts list declared rules and platform alerts active in its namespace
     await s.close();
   }
 });
+
+test('cluster alerts list active rules everywhere, attributed to the apps they concern', async () => {
+  const s = await stack();
+  try {
+    const query = `query ($active: Boolean!) {
+      fluxAppAlerts(active: $active) {
+        name source declared state
+        fluxApp { name }
+        instances { state namespace fluxApp { name } }
+      }
+    }`;
+
+    const { body } = await s.post(ALL, query, {}, { active: true });
+    assert.equal(body.errors, undefined);
+
+    const alerts = body.data.fluxAppAlerts;
+    assert.deepEqual(
+      alerts.map((a: any) => [a.name, a.declared, a.state, a.fluxApp?.name ?? null]),
+      [
+        ['router-panics', true, 'FIRING', 'graph'],
+        ['KubePodCrashLooping', false, 'FIRING', null],
+        ['KubeJobFailed', false, 'PENDING', null],
+      ],
+    );
+    assert.deepEqual(
+      alerts[1].instances.map((i: any) => [i.namespace, i.fluxApp?.name ?? null]),
+      [
+        ['graph', 'graph'],
+        ['spotify', null],
+        ['graph', 'graph'],
+      ],
+    );
+
+    const all = await s.post(ALL, query, {}, { active: false });
+    assert.deepEqual(
+      all.body.data.fluxAppAlerts.map((a: any) => a.name),
+      ['router-panics', 'KubePodCrashLooping', 'KubeJobFailed', 'router-down'],
+    );
+
+    const denied = await s.post('kubernetes:workload:read', query, {}, { active: true });
+    assert.ok(denied.body.errors?.length);
+  } finally {
+    await s.close();
+  }
+});

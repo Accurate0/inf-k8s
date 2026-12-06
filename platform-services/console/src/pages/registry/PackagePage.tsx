@@ -339,7 +339,9 @@ export function PackagePage() {
                           <>
                             {' '}
                             ·{' '}
-                            <External href={v.source.workflowRun.url}>run #{v.source.workflowRun.number}</External>
+                            <External href={v.source.workflowRun.url}>
+                              run #{v.source.workflowRun.number}
+                            </External>
                           </>
                         ) : null}
                       </>

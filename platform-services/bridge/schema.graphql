@@ -17,6 +17,13 @@ type Query {
 	"""
 	fluxApps: [FluxApp!] @requiresScopes(scopes: [["flux:app:read"]]) @listSize(assumedSize: 40)
 	fluxApp(name: String!): FluxApp @requiresScopes(scopes: [["flux:app:read"]])
+	"""
+	Alert rules across the cluster, firing first; only those with an alert pending or firing unless active is false.
+	"""
+	fluxAppAlerts(active: Boolean! = true): [FluxAppAlert!]
+		@requiresScopes(scopes: [["flux:app:read"]])
+		@cost(weight: 3)
+		@listSize(assumedSize: 20)
 	kubernetesWorkloads(namespace: String!): [KubernetesWorkload!]
 		@requiresScopes(scopes: [["kubernetes:workload:read"]])
 		@listSize(assumedSize: 10)
@@ -237,6 +244,10 @@ type FluxAppAlert {
 	Declared in the app's app.yaml, rather than a platform rule that has an alert in its namespaces.
 	"""
 	declared: Boolean!
+	"""
+	The app whose app.yaml declared the rule.
+	"""
+	fluxApp: FluxApp
 	state: FluxAppAlertState!
 	severity: String
 	summary: String
@@ -262,6 +273,11 @@ type FluxAppAlertInstance {
 	state: FluxAppAlertState!
 	activeAt: DateTime
 	value: String
+	namespace: String
+	"""
+	The app deploying into the alert's namespace.
+	"""
+	fluxApp: FluxApp
 	labels: [FluxAppAlertLabel!]! @listSize(assumedSize: 6)
 }
 

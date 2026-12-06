@@ -3,6 +3,7 @@ export const K8S_REPOSITORY = 'anurag/k8s';
 export const FLUX_UI = 'https://flux.ortzi.cloud';
 export const GRAFANA = 'https://grafana.ortzi.cloud';
 export const PROMETHEUS = 'https://prometheus.ortzi.cloud';
+export const ALERTMANAGER = 'https://alertmanager.ortzi.cloud';
 export const REGISTRY = 'https://registry.anurag.sh';
 export const KANIDM = 'https://idm.anurag.sh';
 export const VAULT = 'https://vault.ortzi.cloud';

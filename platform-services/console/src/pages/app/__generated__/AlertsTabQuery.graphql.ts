@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<39f7b2d77eacdc42866cb220a20857c4>>
+ * @generated SignedSource<<4b826c02aaa942043f912323adbc9677>>
  * @lightSyntaxTransform
  */
 
@@ -8,35 +8,14 @@
 // @ts-nocheck
 
 import { ConcreteRequest } from 'relay-runtime';
-export type FluxAppAlertSource = "LOKI" | "PROMETHEUS" | "%future added value";
-export type FluxAppAlertState = "FIRING" | "INACTIVE" | "PENDING" | "%future added value";
+import { FragmentRefs } from "relay-runtime";
 export type AlertsTabQuery$variables = {
   name: string;
 };
 export type AlertsTabQuery$data = {
   readonly fluxApp: {
     readonly alerts: ReadonlyArray<{
-      readonly declared: boolean;
-      readonly description: string | null | undefined;
-      readonly forSeconds: number;
-      readonly healthy: boolean;
-      readonly instances: ReadonlyArray<{
-        readonly activeAt: string | null | undefined;
-        readonly labels: ReadonlyArray<{
-          readonly name: string;
-          readonly value: string;
-        }>;
-        readonly state: FluxAppAlertState;
-        readonly value: string | null | undefined;
-      }>;
-      readonly lastError: string | null | undefined;
-      readonly lastEvaluatedAt: string | null | undefined;
-      readonly name: string;
-      readonly query: string;
-      readonly severity: string | null | undefined;
-      readonly source: FluxAppAlertSource;
-      readonly state: FluxAppAlertState;
-      readonly summary: string | null | undefined;
+      readonly " $fragmentSpreads": FragmentRefs<"Alerts_alerts">;
     }> | null | undefined;
   } | null | undefined;
 };
@@ -78,123 +57,27 @@ v4 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "value",
+  "name": "id",
   "storageKey": null
 },
 v5 = {
   "alias": null,
   "args": null,
-  "concreteType": "FluxAppAlert",
+  "concreteType": "FluxApp",
   "kind": "LinkedField",
-  "name": "alerts",
-  "plural": true,
+  "name": "fluxApp",
+  "plural": false,
   "selections": [
     (v2/*:: as any*/),
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "source",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "declared",
-      "storageKey": null
-    },
-    (v3/*:: as any*/),
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "severity",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "summary",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "description",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "query",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "forSeconds",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "healthy",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "lastError",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "lastEvaluatedAt",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "concreteType": "FluxAppAlertInstance",
-      "kind": "LinkedField",
-      "name": "instances",
-      "plural": true,
-      "selections": [
-        (v3/*:: as any*/),
-        {
-          "alias": null,
-          "args": null,
-          "kind": "ScalarField",
-          "name": "activeAt",
-          "storageKey": null
-        },
-        (v4/*:: as any*/),
-        {
-          "alias": null,
-          "args": null,
-          "concreteType": "FluxAppAlertLabel",
-          "kind": "LinkedField",
-          "name": "labels",
-          "plural": true,
-          "selections": [
-            (v2/*:: as any*/),
-            (v4/*:: as any*/)
-          ],
-          "storageKey": null
-        }
-      ],
-      "storageKey": null
-    }
+    (v4/*:: as any*/)
   ],
+  "storageKey": null
+},
+v6 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "value",
   "storageKey": null
 };
 return {
@@ -212,7 +95,22 @@ return {
         "name": "fluxApp",
         "plural": false,
         "selections": [
-          (v5/*:: as any*/)
+          {
+            "alias": null,
+            "args": null,
+            "concreteType": "FluxAppAlert",
+            "kind": "LinkedField",
+            "name": "alerts",
+            "plural": true,
+            "selections": [
+              {
+                "args": null,
+                "kind": "FragmentSpread",
+                "name": "Alerts_alerts"
+              }
+            ],
+            "storageKey": null
+          }
         ],
         "storageKey": null
       }
@@ -234,30 +132,148 @@ return {
         "name": "fluxApp",
         "plural": false,
         "selections": [
-          (v5/*:: as any*/),
           {
             "alias": null,
             "args": null,
-            "kind": "ScalarField",
-            "name": "id",
+            "concreteType": "FluxAppAlert",
+            "kind": "LinkedField",
+            "name": "alerts",
+            "plural": true,
+            "selections": [
+              (v2/*:: as any*/),
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "source",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "declared",
+                "storageKey": null
+              },
+              (v3/*:: as any*/),
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "severity",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "summary",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "description",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "query",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "forSeconds",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "healthy",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "lastError",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "lastEvaluatedAt",
+                "storageKey": null
+              },
+              (v5/*:: as any*/),
+              {
+                "alias": null,
+                "args": null,
+                "concreteType": "FluxAppAlertInstance",
+                "kind": "LinkedField",
+                "name": "instances",
+                "plural": true,
+                "selections": [
+                  (v3/*:: as any*/),
+                  {
+                    "alias": null,
+                    "args": null,
+                    "kind": "ScalarField",
+                    "name": "activeAt",
+                    "storageKey": null
+                  },
+                  (v6/*:: as any*/),
+                  {
+                    "alias": null,
+                    "args": null,
+                    "kind": "ScalarField",
+                    "name": "namespace",
+                    "storageKey": null
+                  },
+                  (v5/*:: as any*/),
+                  {
+                    "alias": null,
+                    "args": null,
+                    "concreteType": "FluxAppAlertLabel",
+                    "kind": "LinkedField",
+                    "name": "labels",
+                    "plural": true,
+                    "selections": [
+                      (v2/*:: as any*/),
+                      (v6/*:: as any*/)
+                    ],
+                    "storageKey": null
+                  }
+                ],
+                "storageKey": null
+              }
+            ],
             "storageKey": null
-          }
+          },
+          (v4/*:: as any*/)
         ],
         "storageKey": null
       }
     ]
   },
   "params": {
-    "cacheID": "8265044f3355621b45fc8e4e70819830",
+    "cacheID": "35bbebb7c14b47b6e65f8cba3fc6608e",
     "id": null,
     "metadata": {},
     "name": "AlertsTabQuery",
     "operationKind": "query",
-    "text": "query AlertsTabQuery(\n  $name: String!\n) {\n  fluxApp(name: $name) {\n    alerts {\n      name\n      source\n      declared\n      state\n      severity\n      summary\n      description\n      query\n      forSeconds\n      healthy\n      lastError\n      lastEvaluatedAt\n      instances {\n        state\n        activeAt\n        value\n        labels {\n          name\n          value\n        }\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query AlertsTabQuery(\n  $name: String!\n) {\n  fluxApp(name: $name) {\n    alerts {\n      ...Alerts_alerts\n    }\n    id\n  }\n}\n\nfragment Alerts_alerts on FluxAppAlert {\n  name\n  source\n  declared\n  state\n  severity\n  summary\n  description\n  query\n  forSeconds\n  healthy\n  lastError\n  lastEvaluatedAt\n  fluxApp {\n    name\n    id\n  }\n  instances {\n    state\n    activeAt\n    value\n    namespace\n    fluxApp {\n      name\n      id\n    }\n    labels {\n      name\n      value\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "ba6c8ba836b41bcb7e0da2b0afd9de8e";
+(node as any).hash = "55507f35c13ef072e9878ab9d29b9eb9";
 
 export default node;
