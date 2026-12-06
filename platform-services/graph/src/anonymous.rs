@@ -29,6 +29,7 @@ const KEEP_MESSAGE: &[&str] = &[
     "PERSISTED_DOCUMENT_ID_REQUIRED",
     "PERSISTED_DOCUMENT_NOT_FOUND",
     "RATE_LIMITED",
+    "DEFER_TRANSPORT_NOT_SUPPORTED",
 ];
 
 pub struct AnonymousPlugin;

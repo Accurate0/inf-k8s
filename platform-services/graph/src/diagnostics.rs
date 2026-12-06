@@ -63,6 +63,9 @@ struct Diagnostics {
     execute_ms: f64,
     subgraphs: Vec<SubgraphTiming>,
     cost: Option<Cost>,
+    // deferred parts go out after this, so their fetches and cost are missing
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    partial: bool,
 }
 
 #[derive(Serialize)]
@@ -226,7 +229,9 @@ impl RouterPlugin for DiagnosticsPlugin {
         let started = Instant::now();
         payload.on_end(move |mut end| {
             let execute = started.elapsed();
-            if let Some(diagnostics) = self.diagnostics(context, execute, end.demand_control_cost) {
+            if let Some(diagnostics) =
+                self.diagnostics(context, execute, end.demand_control_cost, end.has_next)
+            {
                 end.add_extension("diagnostics", diagnostics);
             }
             end.proceed()
@@ -240,6 +245,7 @@ impl DiagnosticsPlugin {
         context: &PluginContext,
         execute: Duration,
         cost: Option<DemandControlCost>,
+        partial: bool,
     ) -> Option<Diagnostics> {
         let duration = since_start(context);
         let mut timings = context.get_mut::<Timings>()?;
@@ -276,6 +282,7 @@ impl DiagnosticsPlugin {
                 actual: cost.actual,
                 max: cost.max,
             }),
+            partial,
         })
     }
 

@@ -1,0 +1,14 @@
+---
+source: tests/router/defer.rs
+assertion_line: 37
+expression: response.bodies()
+---
+- data:
+    whoami: tester
+  hasNext: true
+- incremental:
+    - data:
+        slow: true
+      path: []
+      label: slow
+  hasNext: false

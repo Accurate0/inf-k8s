@@ -1,0 +1,19 @@
+---
+source: tests/router/defer.rs
+assertion_line: 52
+expression: response.bodies()
+---
+- data:
+    whoami: tester
+  hasNext: true
+- incremental:
+    - data:
+        secret: ~
+      path: []
+      label: secret
+      errors:
+        - message: Unexpected error
+          extensions:
+            code: FORBIDDEN
+            service: gated
+  hasNext: false

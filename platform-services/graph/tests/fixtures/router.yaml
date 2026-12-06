@@ -15,6 +15,11 @@ websocket:
   enabled: true
   headers:
     source: connection
+defer:
+  enabled: true
+limits:
+  max_defers:
+    n: 4
 subscriptions:
   enabled: true
   websocket:

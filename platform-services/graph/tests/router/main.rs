@@ -1,4 +1,5 @@
 mod access;
+mod defer;
 mod diagnostics;
 mod hardening;
 mod http;

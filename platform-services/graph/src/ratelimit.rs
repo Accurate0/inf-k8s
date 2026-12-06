@@ -253,7 +253,13 @@ impl RouterPlugin for RateLimitPlugin {
             if let (Some(budget), Some(cost)) =
                 (self.budget(authenticated), end.demand_control_cost)
             {
-                budget.charge(key, cost.actual);
+                // later parts are never seen here, so a deferred operation pays its estimate
+                let charge = if end.has_next {
+                    cost.actual.max(cost.estimated)
+                } else {
+                    cost.actual
+                };
+                budget.charge(key, charge);
             }
             end.proceed()
         })

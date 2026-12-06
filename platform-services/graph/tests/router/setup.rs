@@ -243,6 +243,31 @@ impl SubscriptionRoot {
     }
 }
 
+pub struct Multipart {
+    pub status: u16,
+    pub content_type: String,
+    pub parts: Vec<Value>,
+}
+
+impl Multipart {
+    pub fn bodies(&self) -> Vec<Value> {
+        self.parts
+            .iter()
+            .cloned()
+            .map(|mut part| {
+                if let Some(extensions) = part.get_mut("extensions").and_then(Value::as_object_mut)
+                {
+                    extensions.remove("diagnostics");
+                    if extensions.is_empty() {
+                        part.as_object_mut().unwrap().remove("extensions");
+                    }
+                }
+                part
+            })
+            .collect()
+    }
+}
+
 pub struct Response {
     pub status: u16,
     pub request_id: Option<String>,
@@ -570,6 +595,44 @@ impl Stack {
             .await
             .expect("timed out reading the event stream")
             .unwrap()
+    }
+
+    pub async fn multipart(&self, token: Option<&str>, query: &str, accept: &str) -> Multipart {
+        let mut request = reqwest::Client::new()
+            .post(format!("http://{}/v1/graphql", self.url))
+            .header("accept", accept)
+            .json(&json!({ "query": query }));
+        if let Some(token) = token {
+            request = request.bearer_auth(token);
+        }
+
+        let response = request.send().await.unwrap();
+        let status = response.status().as_u16();
+        let content_type = response
+            .headers()
+            .get("content-type")
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default()
+            .to_owned();
+        let body = tokio::time::timeout(TIMEOUT, response.text())
+            .await
+            .expect("timed out reading the multipart response")
+            .unwrap();
+
+        let parts = if content_type.starts_with("multipart/mixed") {
+            body.split("\r\n---")
+                .filter_map(|part| part.split_once("\r\n\r\n"))
+                .filter_map(|(_, json)| serde_json::from_str(json.trim()).ok())
+                .collect()
+        } else {
+            vec![serde_json::from_str(&body).unwrap()]
+        };
+
+        Multipart {
+            status,
+            content_type,
+            parts,
+        }
     }
 
     pub async fn connect(&self, token: &str) -> Socket {
