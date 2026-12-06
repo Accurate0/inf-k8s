@@ -35,6 +35,14 @@ pub struct CreatedRobot {
     pub expires_at: Option<i64>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct Robot {
+    pub id: i64,
+    pub name: String,
+    #[serde(default)]
+    pub expires_at: i64,
+}
+
 impl CreatedRobot {
     pub fn expiry(&self, fallback: DateTime<Utc>) -> DateTime<Utc> {
         self.expires_at
@@ -149,6 +157,42 @@ impl Harbor {
             .json()
             .await
             .map_err(|e| ApiError::Harbor(format!("reading created robot: {e}")))
+    }
+
+    pub async fn list_robots(&self, name_prefix: &str) -> Result<Vec<Robot>, ApiError> {
+        const PAGE_SIZE: usize = 100;
+
+        let mut robots = Vec::new();
+        for page in 1.. {
+            let response = self
+                .request(
+                    reqwest::Method::GET,
+                    &format!("/robots?q=name%3D~{name_prefix}&page={page}&page_size={PAGE_SIZE}"),
+                )
+                .send()
+                .await
+                .map_err(|e| ApiError::Harbor(format!("listing robots: {e}")))?;
+
+            let status = response.status();
+            if !status.is_success() {
+                let body = response.text().await.unwrap_or_default();
+                return Err(ApiError::Harbor(format!(
+                    "listing robots failed ({status}): {body}"
+                )));
+            }
+
+            let batch: Vec<Robot> = response
+                .json()
+                .await
+                .map_err(|e| ApiError::Harbor(format!("reading robots: {e}")))?;
+            let done = batch.len() < PAGE_SIZE;
+            robots.extend(batch);
+            if done {
+                break;
+            }
+        }
+
+        Ok(robots)
     }
 
     pub async fn delete_robot(&self, id: i64) -> Result<(), ApiError> {

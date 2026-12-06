@@ -100,5 +100,18 @@ pub async fn collect_expired_robots(state: &AppState) -> Result<usize> {
         .await?;
     }
 
-    Ok(expired.len())
+    let now = chrono::Utc::now().timestamp();
+    let orphans: Vec<_> = harbor
+        .list_robots("exch-")
+        .await?
+        .into_iter()
+        .filter(|robot| robot.expires_at > 0 && robot.expires_at < now)
+        .collect();
+
+    for robot in &orphans {
+        harbor.delete_robot(robot.id).await?;
+        tracing::info!(robot = robot.name, "deleted expired untracked harbor robot");
+    }
+
+    Ok(expired.len() + orphans.len())
 }
