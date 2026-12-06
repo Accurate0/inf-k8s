@@ -197,6 +197,7 @@ spec:
     ui:
       enabled: true
     server:
+      updateStrategyType: RollingUpdate
       dataStorage:
         enabled: false
       extraSecretEnvironmentVars:
