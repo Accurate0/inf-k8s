@@ -69,7 +69,8 @@ spec:
               value: /tmp/.kube
           resources:
             requests:
-              cpu: 10m
+              cpu: 20m
+              memory: 160Mi
             limits:
               memory: 384Mi
           securityContext:
@@ -128,7 +129,8 @@ spec:
             failureThreshold: 3
           resources:
             requests:
-              cpu: 10m
+              cpu: 20m
+              memory: 160Mi
             limits:
               memory: 384Mi
           securityContext:

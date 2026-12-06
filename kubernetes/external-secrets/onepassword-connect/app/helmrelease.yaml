@@ -37,6 +37,9 @@ spec:
       credentialsKey: 1password-credentials.json
       api:
         httpPort: 8080
+        resources:
+          requests:
+            cpu: 10m
         imageRepository: ghcr.io/1password/connect-api
         serviceMonitor:
           enabled: true

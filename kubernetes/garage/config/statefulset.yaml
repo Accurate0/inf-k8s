@@ -90,7 +90,7 @@ spec:
             failureThreshold: 5
           resources:
             requests:
-              cpu: 10m
+              cpu: 60m
             limits:
               memory: 1Gi
           securityContext:

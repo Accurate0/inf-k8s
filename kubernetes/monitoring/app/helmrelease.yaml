@@ -279,6 +279,10 @@ spec:
   values:
     tempo:
       reportingEnabled: false
+      resources:
+        requests:
+          cpu: 50m
+          memory: 896Mi
       retention: 336h
       streamOverHttpEnabled: true
       receivers:
@@ -416,6 +420,10 @@ spec:
           s3ForcePathStyle: true
     singleBinary:
       replicas: 1
+      resources:
+        requests:
+          cpu: 250m
+          memory: 704Mi
       nodeSelector:
         kubernetes.io/hostname: k8s-pve-1
       extraArgs:
@@ -500,6 +508,10 @@ spec:
     alloy:
       clustering:
         enabled: true
+      resources:
+        requests:
+          cpu: 40m
+          memory: 224Mi
       configMap:
         content: |
           discovery.kubernetes "pods" {
@@ -616,6 +628,10 @@ spec:
             hosts:
               - prometheus.ortzi.cloud
       prometheusSpec:
+        resources:
+          requests:
+            cpu: 100m
+            memory: 3Gi
         otlp:
           promoteResourceAttributes:
             - service.instance.id
@@ -710,6 +726,16 @@ spec:
               resources:
                 requests:
                   storage: 10Gi
+    kube-state-metrics:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 64Mi
+    prometheus-node-exporter:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 80Mi
     kubeEtcd:
       enabled: true
       endpoints:
@@ -728,6 +754,9 @@ spec:
       enabled: true
       alertmanagerSpec:
         externalUrl: https://alertmanager.ortzi.cloud
+        resources:
+          requests:
+            memory: 64Mi
         secrets:
           - alertmanager-discord
         nodeSelector:
@@ -808,7 +837,15 @@ spec:
               - namespace
     grafana:
       envFromSecret: monitoring-managed-secrets
+      resources:
+        requests:
+          cpu: 30m
+          memory: 640Mi
       sidecar:
+        resources:
+          requests:
+            cpu: 10m
+            memory: 96Mi
         dashboards:
           enabled: true
           label: inf-k8s.net/grafana-dashboard
