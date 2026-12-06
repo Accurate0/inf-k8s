@@ -1,0 +1,10 @@
+[Unit]
+Description=Prune docker on the CI runner daily
+
+[Timer]
+OnCalendar={{ forgejo_runner_prune_on_calendar }}
+RandomizedDelaySec=30m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

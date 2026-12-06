@@ -13,6 +13,8 @@ forgejo_runner_registry_password: ""
 forgejo_runner_cache_server: "http://{{ hostvars['build-cache'].ansible_host }}:8088/"
 forgejo_runner_cache_secret: ""
 forgejo_runner_apt_proxy: "http://{{ hostvars['build-cache'].ansible_host }}:3142"
+forgejo_runner_prune_on_calendar: "*-*-* 04:00:00"
+forgejo_runner_prune_keep: 48h
 
 forgejo_runner_labels:
   ubuntu-latest: "{{ forgejo_runner_job_image }}"

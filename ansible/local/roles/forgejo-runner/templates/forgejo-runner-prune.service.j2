@@ -1,0 +1,9 @@
+[Unit]
+Description=Prune docker images, build cache and stopped containers left by CI jobs
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker system prune --all --force --filter until={{ forgejo_runner_prune_keep }}
+ExecStart=/usr/bin/docker volume prune --force

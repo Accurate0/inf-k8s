@@ -7,3 +7,9 @@
     project_src: "{{ forgejo_runner_root }}"
     state: restarted
     remove_orphans: true
+
+- name: Reload systemd for forgejo runner
+  become: true
+  become_user: root
+  ansible.builtin.systemd_service:
+    daemon_reload: true
