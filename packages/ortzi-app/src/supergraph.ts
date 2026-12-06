@@ -18,6 +18,9 @@ import type { ResolvedSubgraph } from './render.ts';
 import { scopeGrants } from './subgraphs.ts';
 import type { ExternalIssuer, RouterAuth } from './providers/supergraph.ts';
 import type { ClaimPattern } from './providers/subgraph.ts';
+import DEFER_SDL from './sdl/defer.graphql' with { type: 'text' };
+import ME_SDL from './sdl/me.graphql' with { type: 'text' };
+import NODE_SDL from './sdl/node.graphql' with { type: 'text' };
 import { sha256Hex } from './sha256.ts';
 
 export const SUPERGRAPH_HEADER_TEXT =
@@ -39,48 +42,9 @@ export const NODE_SUBGRAPH_URL = 'http://node-plugin.invalid/graphql';
 export const ME_SUBGRAPH = 'me';
 export const ME_SUBGRAPH_URL = 'http://me-plugin.invalid/graphql';
 
-const ME_SDL = `extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@shareable"])
-
-type Query {
-  "The caller, from its verified token; null without one."
-  me: Me
-}
-
-"Who the router verified the caller as, served by the router itself."
-type Me {
-  "The token's subject."
-  subject: String!
-  username: String
-  email: String
-  kind: MeKind!
-  "The token's issuer."
-  issuer: String!
-  "The external issuer's name, e.g. forgejo, for EXTERNAL callers."
-  externalIssuer: String
-  "The OAuth client the token was issued to."
-  client: String
-  "Scopes the caller holds, from the token or the external issuer's claim patterns."
-  scopes: [String!]!
-  "Kanidm groups, as SPNs."
-  groups: [String!]!
-  "Subgraphs the caller may use."
-  subgraphs: [String!]!
-  "Seconds until the token expires."
-  expiresIn: Int
-}
-
-enum MeKind {
-  USER
-  EXTERNAL
-}
-`;
 export const PERSISTED_DOCUMENTS = 'persisted-documents.json';
 export const SCOPES = 'scopes.json';
 const RELAY_TYPES = ['Node', 'PageInfo'];
-
-// the router adds @defer to the schema it serves when defer is on; clients compile against this one
-const DEFER_SDL =
-  'directive @defer(if: Boolean! = true, label: String) on FRAGMENT_SPREAD | INLINE_FRAGMENT';
 
 const deferEnabled = (base: string) =>
   ((parse(base) ?? {}) as { defer?: { enabled?: boolean } }).defer?.enabled === true;
@@ -144,7 +108,7 @@ export function compose(
   );
   checkRequiredScopes(subgraphs, required);
 
-  const publicSdl = `${optionalQueries(result.publicSdl).trimEnd()}${deferEnabled(base) ? `\n\n${DEFER_SDL}` : ''}`;
+  const publicSdl = `${optionalQueries(result.publicSdl).trimEnd()}${deferEnabled(base) ? `\n\n${DEFER_SDL.trimEnd()}` : ''}`;
 
   const documents = Object.keys(manifests).length ? mergeDocuments(manifests) : undefined;
   if (documents !== undefined) {
@@ -428,15 +392,7 @@ export function nodeImplementers(
 
 export function nodeSubgraph(types: string[]): string {
   return [
-    'extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key"])',
-    '',
-    'type Query {',
-    '  node(id: ID!): Node',
-    '}',
-    '',
-    'interface Node {',
-    '  id: ID!',
-    '}',
+    NODE_SDL.trimEnd(),
     ...types.flatMap((type) => [
       '',
       `type ${type} implements Node @key(fields: "id", resolvable: false) {`,

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "node --test 'src/**/*.test.ts'",
+    "test": "node --experimental-import-text --test 'src/**/*.test.ts'",
     "schema": "node src/schema.gen.ts"
   },
   "dependencies": {
