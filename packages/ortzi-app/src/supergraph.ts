@@ -4,6 +4,8 @@ import {
   type ConstDirectiveNode,
   type DefinitionNode,
   type DocumentNode,
+  GraphQLDeferDirective,
+  GraphQLSchema,
   Kind,
   parse as parseGraphql,
   type OperationDefinitionNode,
@@ -318,7 +320,12 @@ export function scopeRegistry(
 }
 
 export function validateDocuments(publicSdl: string, manifests: Record<string, string>): void {
-  const schema = buildSchema(publicSdl);
+  // the router adds @defer to its public schema; graphql-js leaves it out of the specified ones
+  const base = buildSchema(publicSdl);
+  const schema = new GraphQLSchema({
+    ...base.toConfig(),
+    directives: [...base.getDirectives(), GraphQLDeferDirective],
+  });
 
   const problems = Object.entries(manifests).flatMap(([subgraph, manifest]) =>
     Object.entries(JSON.parse(manifest) as Record<string, string>).flatMap(([id, text]) => {

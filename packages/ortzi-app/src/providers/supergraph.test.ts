@@ -357,11 +357,12 @@ test('sha256 matches known digests', () => {
 test('persisted documents must hash to their id and validate against the public schema', () => {
   const schema = 'type Query { spotifyName: String! spotifyCount: Int! }';
   const valid = 'query Name { spotifyName }';
+  const deferred = 'query Deferred { spotifyName ... @defer { spotifyCount } }';
   const removed = 'query Count { spotifyGone }';
   const manifest = (documents: string[]) =>
     JSON.stringify(Object.fromEntries(documents.map((text) => [sha256Hex(text), text])));
 
-  validateDocuments(schema, { spotify: manifest([valid]) });
+  validateDocuments(schema, { spotify: manifest([valid, deferred]) });
 
   assert.throws(
     () => validateDocuments(schema, { spotify: manifest([valid, removed]) }),
