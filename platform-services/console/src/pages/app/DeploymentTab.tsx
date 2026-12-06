@@ -25,13 +25,14 @@ import { cn } from '@/lib/cn';
 import { absolute, ago, shortSha } from '@/lib/format';
 import { forgejoActions, registryArtifact, registryRepository } from '@/lib/links';
 import { runHealth, STAGE_LABEL, STAGES, stageHealth } from '@/lib/status';
-import type { AppData } from '../AppPage';
+import type { AppData, AppDelivery, AppDeliveryKey } from '../AppPage';
+import { useDelivery } from './delivery';
 import type { DeploymentTabCancelMutation } from './__generated__/DeploymentTabCancelMutation.graphql';
 import type { DeploymentTabJobLogQuery } from './__generated__/DeploymentTabJobLogQuery.graphql';
 import type { DeploymentTabUpdateImagesMutation } from './__generated__/DeploymentTabUpdateImagesMutation.graphql';
 import type { DeploymentTabRerunMutation } from './__generated__/DeploymentTabRerunMutation.graphql';
 
-type Image = AppData['images'][number];
+type Image = AppDelivery['images'][number];
 
 const updateImages = graphql`
   mutation DeploymentTabUpdateImagesMutation($name: String!) {
@@ -62,13 +63,14 @@ const cancel = graphql`
   }
 `;
 
-export function DeploymentTab({ app }: { app: AppData }) {
-  if (!app.images.length) {
+export function DeploymentTab({ app, delivery }: { app: AppData; delivery: AppDeliveryKey }) {
+  const { images } = useDelivery(delivery);
+  if (!images.length) {
     return <Empty>This app deploys no images.</Empty>;
   }
   return (
     <div className="space-y-4">
-      {app.images.map((image) => (
+      {images.map((image) => (
         <ImageCard
           key={image.repository}
           app={app.name}

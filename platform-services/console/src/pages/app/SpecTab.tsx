@@ -6,7 +6,8 @@ import { cn } from '@/lib/cn';
 import { type DiffLine, diffLines, hunks } from '@/lib/diff';
 import { shortSha } from '@/lib/format';
 import { forgejoCompare, forgejoDir } from '@/lib/links';
-import type { AppData } from '../AppPage';
+import type { AppData, AppDeliveryKey } from '../AppPage';
+import { useDelivery } from './delivery';
 import type { SpecTabMainQuery } from './__generated__/SpecTabMainQuery.graphql';
 
 // enough highlighting for app.yaml: comments, keys, strings, numbers and booleans
@@ -46,8 +47,9 @@ function highlight(line: string) {
   });
 }
 
-export function SpecTab({ app }: { app: AppData }) {
+export function SpecTab({ app, delivery }: { app: AppData; delivery: AppDeliveryKey }) {
   const source = app.source;
+  const changedOnMain = useDelivery(delivery).source?.changedOnMain;
   if (!source) {
     return (
       <Empty>
@@ -63,7 +65,7 @@ export function SpecTab({ app }: { app: AppData }) {
           {source.path}
         </External>
         {source.revision ? <Tag>at {shortSha(source.revision)}</Tag> : <Tag>default branch</Tag>}
-        {source.changedOnMain ? (
+        {changedOnMain ? (
           <>
             <Tag className="text-warn">changed on main since it was applied</Tag>
             {source.revision ? (
@@ -72,7 +74,7 @@ export function SpecTab({ app }: { app: AppData }) {
               </External>
             ) : null}
           </>
-        ) : source.changedOnMain === false ? (
+        ) : changedOnMain === false ? (
           <Tag className="text-ok">matches main</Tag>
         ) : null}
         <External
@@ -87,16 +89,14 @@ export function SpecTab({ app }: { app: AppData }) {
           </External>
         ) : null}
       </div>
-      {source.changedOnMain ? (
+      {changedOnMain ? (
         <ErrorBoundary fallback={() => null}>
           <Suspense fallback={<Spinner label="Loading main's app.yaml…" />}>
             <MainDiff app={app.name} applied={source.yaml} />
           </Suspense>
         </ErrorBoundary>
       ) : null}
-      {source.changedOnMain ? (
-        <h3 className="pt-2 text-xs font-medium text-muted">Applied</h3>
-      ) : null}
+      {changedOnMain ? <h3 className="pt-2 text-xs font-medium text-muted">Applied</h3> : null}
       <pre className="overflow-y-auto rounded-lg border border-line bg-panel py-3 font-mono text-xs leading-relaxed">
         {lines.map((line, i) => (
           <div key={i} className="flex hover:bg-subtle/60">

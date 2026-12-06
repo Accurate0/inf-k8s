@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<e4307fc8984b51651adf84b5b5c649dd>>
+ * @generated SignedSource<<21707f2fb0039c1811f9b7cfbd47c0a9>>
  * @lightSyntaxTransform
  */
 
@@ -14,7 +14,7 @@ export type AppPageQuery$variables = {
 };
 export type AppPageQuery$data = {
   readonly fluxApp: {
-    readonly " $fragmentSpreads": FragmentRefs<"AppPage_app">;
+    readonly " $fragmentSpreads": FragmentRefs<"AppPage_app" | "AppPage_delivery">;
   } | null | undefined;
 };
 export type AppPageQuery = {
@@ -90,119 +90,119 @@ v9 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "repository",
+  "name": "restarts",
   "storageKey": null
 },
 v10 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "sha",
+  "name": "waitingReason",
   "storageKey": null
 },
 v11 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "title",
+  "name": "cpu",
   "storageKey": null
 },
 v12 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "url",
+  "name": "cpuRequest",
   "storageKey": null
 },
 v13 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "number",
+  "name": "cpuLimit",
   "storageKey": null
 },
 v14 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "status",
+  "name": "memory",
   "storageKey": null
 },
 v15 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "startedAt",
+  "name": "memoryRequest",
   "storageKey": null
 },
 v16 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "restarts",
+  "name": "memoryLimit",
   "storageKey": null
 },
 v17 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "waitingReason",
+  "name": "startedAt",
   "storageKey": null
 },
 v18 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "cpu",
+  "name": "reason",
   "storageKey": null
 },
 v19 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "cpuRequest",
+  "name": "type",
   "storageKey": null
 },
 v20 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "cpuLimit",
+  "name": "url",
   "storageKey": null
 },
 v21 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "memory",
+  "name": "repository",
   "storageKey": null
 },
 v22 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "memoryRequest",
+  "name": "sha",
   "storageKey": null
 },
 v23 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "memoryLimit",
+  "name": "title",
   "storageKey": null
 },
 v24 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "reason",
+  "name": "number",
   "storageKey": null
 },
 v25 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "type",
+  "name": "status",
   "storageKey": null
 };
 return {
@@ -224,6 +224,16 @@ return {
             "args": null,
             "kind": "FragmentSpread",
             "name": "AppPage_app"
+          },
+          {
+            "kind": "Defer",
+            "selections": [
+              {
+                "args": null,
+                "kind": "FragmentSpread",
+                "name": "AppPage_delivery"
+              }
+            ]
           }
         ],
         "storageKey": null
@@ -286,215 +296,6 @@ return {
           {
             "alias": null,
             "args": null,
-            "concreteType": "FluxImage",
-            "kind": "LinkedField",
-            "name": "images",
-            "plural": true,
-            "selections": [
-              (v9/*:: as any*/),
-              {
-                "alias": null,
-                "args": null,
-                "kind": "ScalarField",
-                "name": "desiredTag",
-                "storageKey": null
-              },
-              {
-                "alias": null,
-                "args": null,
-                "kind": "ScalarField",
-                "name": "selectedTag",
-                "storageKey": null
-              },
-              {
-                "alias": null,
-                "args": null,
-                "kind": "ScalarField",
-                "name": "lastScanAt",
-                "storageKey": null
-              },
-              {
-                "alias": null,
-                "args": null,
-                "kind": "ScalarField",
-                "name": "runningTags",
-                "storageKey": null
-              },
-              {
-                "alias": null,
-                "args": null,
-                "kind": "ScalarField",
-                "name": "stage",
-                "storageKey": null
-              },
-              {
-                "alias": null,
-                "args": null,
-                "kind": "ScalarField",
-                "name": "blocker",
-                "storageKey": null
-              },
-              {
-                "alias": null,
-                "args": null,
-                "concreteType": "ForgejoCommit",
-                "kind": "LinkedField",
-                "name": "commit",
-                "plural": false,
-                "selections": [
-                  (v10/*:: as any*/),
-                  (v11/*:: as any*/),
-                  {
-                    "alias": null,
-                    "args": null,
-                    "kind": "ScalarField",
-                    "name": "author",
-                    "storageKey": null
-                  },
-                  {
-                    "alias": null,
-                    "args": null,
-                    "kind": "ScalarField",
-                    "name": "committedAt",
-                    "storageKey": null
-                  },
-                  (v12/*:: as any*/),
-                  (v2/*:: as any*/)
-                ],
-                "storageKey": null
-              },
-              {
-                "alias": null,
-                "args": null,
-                "concreteType": "RegistryImage",
-                "kind": "LinkedField",
-                "name": "runningImages",
-                "plural": true,
-                "selections": [
-                  (v2/*:: as any*/),
-                  {
-                    "alias": null,
-                    "args": null,
-                    "kind": "ScalarField",
-                    "name": "digest",
-                    "storageKey": null
-                  },
-                  {
-                    "alias": null,
-                    "args": null,
-                    "kind": "ScalarField",
-                    "name": "signedBy",
-                    "storageKey": null
-                  },
-                  {
-                    "alias": null,
-                    "args": null,
-                    "kind": "ScalarField",
-                    "name": "signedAt",
-                    "storageKey": null
-                  },
-                  {
-                    "alias": null,
-                    "args": null,
-                    "kind": "ScalarField",
-                    "name": "attested",
-                    "storageKey": null
-                  },
-                  {
-                    "alias": null,
-                    "args": null,
-                    "concreteType": "RegistrySource",
-                    "kind": "LinkedField",
-                    "name": "source",
-                    "plural": false,
-                    "selections": [
-                      (v10/*:: as any*/),
-                      {
-                        "alias": null,
-                        "args": null,
-                        "concreteType": "ForgejoCommit",
-                        "kind": "LinkedField",
-                        "name": "commit",
-                        "plural": false,
-                        "selections": [
-                          (v12/*:: as any*/),
-                          (v2/*:: as any*/)
-                        ],
-                        "storageKey": null
-                      },
-                      {
-                        "alias": null,
-                        "args": null,
-                        "concreteType": "ForgejoWorkflowRun",
-                        "kind": "LinkedField",
-                        "name": "workflowRun",
-                        "plural": false,
-                        "selections": [
-                          (v13/*:: as any*/),
-                          (v12/*:: as any*/),
-                          (v2/*:: as any*/)
-                        ],
-                        "storageKey": null
-                      }
-                    ],
-                    "storageKey": null
-                  }
-                ],
-                "storageKey": null
-              },
-              {
-                "alias": null,
-                "args": null,
-                "concreteType": "ForgejoWorkflowRun",
-                "kind": "LinkedField",
-                "name": "latestBuild",
-                "plural": false,
-                "selections": [
-                  (v2/*:: as any*/),
-                  (v13/*:: as any*/),
-                  (v10/*:: as any*/),
-                  (v14/*:: as any*/),
-                  (v11/*:: as any*/),
-                  {
-                    "alias": null,
-                    "args": null,
-                    "kind": "ScalarField",
-                    "name": "workflow",
-                    "storageKey": null
-                  },
-                  (v15/*:: as any*/),
-                  {
-                    "alias": null,
-                    "args": null,
-                    "kind": "ScalarField",
-                    "name": "stoppedAt",
-                    "storageKey": null
-                  },
-                  (v12/*:: as any*/),
-                  {
-                    "alias": null,
-                    "args": null,
-                    "concreteType": "ForgejoWorkflowJob",
-                    "kind": "LinkedField",
-                    "name": "jobs",
-                    "plural": true,
-                    "selections": [
-                      (v2/*:: as any*/),
-                      (v3/*:: as any*/),
-                      (v14/*:: as any*/),
-                      (v12/*:: as any*/)
-                    ],
-                    "storageKey": null
-                  }
-                ],
-                "storageKey": null
-              }
-            ],
-            "storageKey": null
-          },
-          {
-            "alias": null,
-            "args": null,
             "concreteType": "KubernetesWorkload",
             "kind": "LinkedField",
             "name": "workloads",
@@ -530,8 +331,8 @@ return {
                 "name": "images",
                 "storageKey": null
               },
-              (v16/*:: as any*/),
-              (v17/*:: as any*/),
+              (v9/*:: as any*/),
+              (v10/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -540,10 +341,10 @@ return {
                 "name": "resources",
                 "plural": false,
                 "selections": [
-                  (v18/*:: as any*/),
-                  (v19/*:: as any*/),
-                  (v20/*:: as any*/),
-                  (v21/*:: as any*/),
+                  (v11/*:: as any*/),
+                  (v12/*:: as any*/),
+                  (v13/*:: as any*/),
+                  (v14/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -551,8 +352,8 @@ return {
                     "name": "memoryPeak",
                     "storageKey": null
                   },
-                  (v22/*:: as any*/),
-                  (v23/*:: as any*/)
+                  (v15/*:: as any*/),
+                  (v16/*:: as any*/)
                 ],
                 "storageKey": null
               },
@@ -580,8 +381,8 @@ return {
                     "storageKey": null
                   },
                   (v4/*:: as any*/),
-                  (v16/*:: as any*/),
-                  (v15/*:: as any*/),
+                  (v9/*:: as any*/),
+                  (v17/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -606,8 +407,8 @@ return {
                         "storageKey": null
                       },
                       (v4/*:: as any*/),
-                      (v16/*:: as any*/),
-                      (v17/*:: as any*/),
+                      (v9/*:: as any*/),
+                      (v10/*:: as any*/),
                       {
                         "alias": null,
                         "args": null,
@@ -616,7 +417,7 @@ return {
                         "name": "lastTermination",
                         "plural": false,
                         "selections": [
-                          (v24/*:: as any*/),
+                          (v18/*:: as any*/),
                           {
                             "alias": null,
                             "args": null,
@@ -642,12 +443,12 @@ return {
                         "name": "resources",
                         "plural": false,
                         "selections": [
-                          (v18/*:: as any*/),
-                          (v19/*:: as any*/),
-                          (v20/*:: as any*/),
-                          (v21/*:: as any*/),
-                          (v22/*:: as any*/),
-                          (v23/*:: as any*/)
+                          (v11/*:: as any*/),
+                          (v12/*:: as any*/),
+                          (v13/*:: as any*/),
+                          (v14/*:: as any*/),
+                          (v15/*:: as any*/),
+                          (v16/*:: as any*/)
                         ],
                         "storageKey": null
                       }
@@ -671,8 +472,8 @@ return {
                 "name": "events",
                 "plural": true,
                 "selections": [
-                  (v25/*:: as any*/),
-                  (v24/*:: as any*/),
+                  (v19/*:: as any*/),
+                  (v18/*:: as any*/),
                   (v6/*:: as any*/),
                   {
                     "alias": null,
@@ -717,7 +518,7 @@ return {
                 "storageKey": null
               },
               (v7/*:: as any*/),
-              (v12/*:: as any*/),
+              (v20/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -725,14 +526,7 @@ return {
                 "name": "yaml",
                 "storageKey": null
               },
-              {
-                "alias": null,
-                "args": null,
-                "kind": "ScalarField",
-                "name": "changedOnMain",
-                "storageKey": null
-              },
-              (v9/*:: as any*/),
+              (v21/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -742,7 +536,7 @@ return {
                 "plural": true,
                 "selections": [
                   (v3/*:: as any*/),
-                  (v25/*:: as any*/),
+                  (v19/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -781,6 +575,240 @@ return {
               }
             ],
             "storageKey": null
+          },
+          {
+            "if": null,
+            "kind": "Defer",
+            "label": "AppPageQuery$defer$AppPage_delivery",
+            "selections": [
+              {
+                "alias": null,
+                "args": null,
+                "concreteType": "FluxImage",
+                "kind": "LinkedField",
+                "name": "images",
+                "plural": true,
+                "selections": [
+                  (v21/*:: as any*/),
+                  {
+                    "alias": null,
+                    "args": null,
+                    "kind": "ScalarField",
+                    "name": "desiredTag",
+                    "storageKey": null
+                  },
+                  {
+                    "alias": null,
+                    "args": null,
+                    "kind": "ScalarField",
+                    "name": "selectedTag",
+                    "storageKey": null
+                  },
+                  {
+                    "alias": null,
+                    "args": null,
+                    "kind": "ScalarField",
+                    "name": "lastScanAt",
+                    "storageKey": null
+                  },
+                  {
+                    "alias": null,
+                    "args": null,
+                    "kind": "ScalarField",
+                    "name": "runningTags",
+                    "storageKey": null
+                  },
+                  {
+                    "alias": null,
+                    "args": null,
+                    "kind": "ScalarField",
+                    "name": "stage",
+                    "storageKey": null
+                  },
+                  {
+                    "alias": null,
+                    "args": null,
+                    "kind": "ScalarField",
+                    "name": "blocker",
+                    "storageKey": null
+                  },
+                  {
+                    "alias": null,
+                    "args": null,
+                    "concreteType": "ForgejoCommit",
+                    "kind": "LinkedField",
+                    "name": "commit",
+                    "plural": false,
+                    "selections": [
+                      (v22/*:: as any*/),
+                      (v23/*:: as any*/),
+                      {
+                        "alias": null,
+                        "args": null,
+                        "kind": "ScalarField",
+                        "name": "author",
+                        "storageKey": null
+                      },
+                      {
+                        "alias": null,
+                        "args": null,
+                        "kind": "ScalarField",
+                        "name": "committedAt",
+                        "storageKey": null
+                      },
+                      (v20/*:: as any*/),
+                      (v2/*:: as any*/)
+                    ],
+                    "storageKey": null
+                  },
+                  {
+                    "alias": null,
+                    "args": null,
+                    "concreteType": "RegistryImage",
+                    "kind": "LinkedField",
+                    "name": "runningImages",
+                    "plural": true,
+                    "selections": [
+                      (v2/*:: as any*/),
+                      {
+                        "alias": null,
+                        "args": null,
+                        "kind": "ScalarField",
+                        "name": "digest",
+                        "storageKey": null
+                      },
+                      {
+                        "alias": null,
+                        "args": null,
+                        "kind": "ScalarField",
+                        "name": "signedBy",
+                        "storageKey": null
+                      },
+                      {
+                        "alias": null,
+                        "args": null,
+                        "kind": "ScalarField",
+                        "name": "signedAt",
+                        "storageKey": null
+                      },
+                      {
+                        "alias": null,
+                        "args": null,
+                        "kind": "ScalarField",
+                        "name": "attested",
+                        "storageKey": null
+                      },
+                      {
+                        "alias": null,
+                        "args": null,
+                        "concreteType": "RegistrySource",
+                        "kind": "LinkedField",
+                        "name": "source",
+                        "plural": false,
+                        "selections": [
+                          (v22/*:: as any*/),
+                          {
+                            "alias": null,
+                            "args": null,
+                            "concreteType": "ForgejoCommit",
+                            "kind": "LinkedField",
+                            "name": "commit",
+                            "plural": false,
+                            "selections": [
+                              (v20/*:: as any*/),
+                              (v2/*:: as any*/)
+                            ],
+                            "storageKey": null
+                          },
+                          {
+                            "alias": null,
+                            "args": null,
+                            "concreteType": "ForgejoWorkflowRun",
+                            "kind": "LinkedField",
+                            "name": "workflowRun",
+                            "plural": false,
+                            "selections": [
+                              (v24/*:: as any*/),
+                              (v20/*:: as any*/),
+                              (v2/*:: as any*/)
+                            ],
+                            "storageKey": null
+                          }
+                        ],
+                        "storageKey": null
+                      }
+                    ],
+                    "storageKey": null
+                  },
+                  {
+                    "alias": null,
+                    "args": null,
+                    "concreteType": "ForgejoWorkflowRun",
+                    "kind": "LinkedField",
+                    "name": "latestBuild",
+                    "plural": false,
+                    "selections": [
+                      (v2/*:: as any*/),
+                      (v24/*:: as any*/),
+                      (v22/*:: as any*/),
+                      (v25/*:: as any*/),
+                      (v23/*:: as any*/),
+                      {
+                        "alias": null,
+                        "args": null,
+                        "kind": "ScalarField",
+                        "name": "workflow",
+                        "storageKey": null
+                      },
+                      (v17/*:: as any*/),
+                      {
+                        "alias": null,
+                        "args": null,
+                        "kind": "ScalarField",
+                        "name": "stoppedAt",
+                        "storageKey": null
+                      },
+                      (v20/*:: as any*/),
+                      {
+                        "alias": null,
+                        "args": null,
+                        "concreteType": "ForgejoWorkflowJob",
+                        "kind": "LinkedField",
+                        "name": "jobs",
+                        "plural": true,
+                        "selections": [
+                          (v2/*:: as any*/),
+                          (v3/*:: as any*/),
+                          (v25/*:: as any*/),
+                          (v20/*:: as any*/)
+                        ],
+                        "storageKey": null
+                      }
+                    ],
+                    "storageKey": null
+                  }
+                ],
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "concreteType": "FluxAppSource",
+                "kind": "LinkedField",
+                "name": "source",
+                "plural": false,
+                "selections": [
+                  {
+                    "alias": null,
+                    "args": null,
+                    "kind": "ScalarField",
+                    "name": "changedOnMain",
+                    "storageKey": null
+                  }
+                ],
+                "storageKey": null
+              }
+            ]
           }
         ],
         "storageKey": null
@@ -788,16 +816,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "28f3181c35a27c1ccdb027c62c71b6a4",
+    "cacheID": "8a05740f3a6b1a0dd3be8766da300713",
     "id": null,
     "metadata": {},
     "name": "AppPageQuery",
     "operationKind": "query",
-    "text": "query AppPageQuery(\n  $name: String!\n) {\n  fluxApp(name: $name) {\n    ...AppPage_app\n    id\n  }\n}\n\nfragment AppPage_app on FluxApp {\n  id\n  name\n  ready\n  reconciling\n  message\n  suspended\n  revision\n  lastDeployedAt\n  helmReleases {\n    name\n    ready\n    reconciling\n    message\n    chartVersion\n    lastDeployedAt\n  }\n  images {\n    repository\n    desiredTag\n    selectedTag\n    lastScanAt\n    runningTags\n    stage\n    blocker\n    commit {\n      sha\n      title\n      author\n      committedAt\n      url\n      id\n    }\n    runningImages {\n      id\n      digest\n      signedBy\n      signedAt\n      attested\n      source {\n        sha\n        commit {\n          url\n          id\n        }\n        workflowRun {\n          number\n          url\n          id\n        }\n      }\n    }\n    latestBuild {\n      id\n      number\n      sha\n      status\n      title\n      workflow\n      startedAt\n      stoppedAt\n      url\n      jobs {\n        id\n        name\n        status\n        url\n      }\n    }\n  }\n  workloads {\n    kind\n    name\n    namespace\n    ready\n    desired\n    images\n    restarts\n    waitingReason\n    resources {\n      cpu\n      cpuRequest\n      cpuLimit\n      memory\n      memoryPeak\n      memoryRequest\n      memoryLimit\n    }\n    pods {\n      name\n      phase\n      node\n      ready\n      restarts\n      startedAt\n      containers {\n        name\n        image\n        imageDigest\n        ready\n        restarts\n        waitingReason\n        lastTermination {\n          reason\n          exitCode\n          finishedAt\n        }\n        resources {\n          cpu\n          cpuRequest\n          cpuLimit\n          memory\n          memoryRequest\n          memoryLimit\n        }\n      }\n    }\n    events(limit: 20) {\n      type\n      reason\n      message\n      count\n      object\n      lastSeenAt\n    }\n  }\n  source {\n    path\n    revision\n    url\n    yaml\n    changedOnMain\n    repository\n    resources {\n      name\n      type\n      spec\n    }\n    routes {\n      name\n      gateway\n      hosts\n    }\n  }\n}\n"
+    "text": "query AppPageQuery(\n  $name: String!\n) {\n  fluxApp(name: $name) {\n    ...AppPage_app\n    ...AppPage_delivery\n    id\n  }\n}\n\nfragment AppPage_app on FluxApp {\n  id\n  name\n  ready\n  reconciling\n  message\n  suspended\n  revision\n  lastDeployedAt\n  helmReleases {\n    name\n    ready\n    reconciling\n    message\n    chartVersion\n    lastDeployedAt\n  }\n  workloads {\n    kind\n    name\n    namespace\n    ready\n    desired\n    images\n    restarts\n    waitingReason\n    resources {\n      cpu\n      cpuRequest\n      cpuLimit\n      memory\n      memoryPeak\n      memoryRequest\n      memoryLimit\n    }\n    pods {\n      name\n      phase\n      node\n      ready\n      restarts\n      startedAt\n      containers {\n        name\n        image\n        imageDigest\n        ready\n        restarts\n        waitingReason\n        lastTermination {\n          reason\n          exitCode\n          finishedAt\n        }\n        resources {\n          cpu\n          cpuRequest\n          cpuLimit\n          memory\n          memoryRequest\n          memoryLimit\n        }\n      }\n    }\n    events(limit: 20) {\n      type\n      reason\n      message\n      count\n      object\n      lastSeenAt\n    }\n  }\n  source {\n    path\n    revision\n    url\n    yaml\n    repository\n    resources {\n      name\n      type\n      spec\n    }\n    routes {\n      name\n      gateway\n      hosts\n    }\n  }\n}\n\nfragment AppPage_delivery on FluxApp {\n  images {\n    repository\n    desiredTag\n    selectedTag\n    lastScanAt\n    runningTags\n    stage\n    blocker\n    commit {\n      sha\n      title\n      author\n      committedAt\n      url\n      id\n    }\n    runningImages {\n      id\n      digest\n      signedBy\n      signedAt\n      attested\n      source {\n        sha\n        commit {\n          url\n          id\n        }\n        workflowRun {\n          number\n          url\n          id\n        }\n      }\n    }\n    latestBuild {\n      id\n      number\n      sha\n      status\n      title\n      workflow\n      startedAt\n      stoppedAt\n      url\n      jobs {\n        id\n        name\n        status\n        url\n      }\n    }\n  }\n  source {\n    changedOnMain\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "267eb3d50b5a30b9fb8e416764ebc0be";
+(node as any).hash = "7a30df1b6f0e37e5ce2f46950ba39773";
 
 export default node;

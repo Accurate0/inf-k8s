@@ -1,12 +1,16 @@
 import { createClient } from 'graphql-ws';
+import { meros } from 'meros/browser';
 import {
   Environment,
   type FetchFunction,
+  type GraphQLResponse as RelayResponse,
   Network,
   Observable,
   RecordSource,
+  type RequestParameters,
   Store,
   type SubscribeFunction,
+  type Variables,
 } from 'relay-runtime';
 import { getAccessToken, onTokenRenewed, signInAgain } from './auth';
 import { toast } from './lib/toast';
@@ -32,10 +36,33 @@ interface GraphQLError {
 interface GraphQLResponse {
   data?: Record<string, unknown> | null;
   errors?: GraphQLError[];
+  hasNext?: boolean;
 }
+
+interface Incremental {
+  data?: Record<string, unknown> | null;
+  path: (string | number)[];
+  label?: string;
+  errors?: GraphQLError[];
+}
+
+interface Subsequent {
+  incremental?: Incremental[];
+  hasNext: boolean;
+}
+
+// the legacy defer format carries label and path on each entry, which is what relay reads
+const ACCEPT = 'multipart/mixed;deferSpec=20220824, application/json';
 
 const errorPath = (error: GraphQLError) =>
   error.path?.join('.') ?? error.extensions?.affectedPath ?? '';
+
+function toastErrors(errors: GraphQLError[] | undefined) {
+  for (const error of errors ?? []) {
+    console.warn('graphql field error', errorPath(error), error);
+    toast('error', error.message);
+  }
+}
 
 // relay turns field errors into nulls; a missing root field fails the page, deeper ones say so in a toast
 function surfaceErrors(body: GraphQLResponse): GraphQLResponse {
@@ -52,19 +79,17 @@ function surfaceErrors(body: GraphQLResponse): GraphQLResponse {
     throw new Error(fatal.map((error) => error.message).join('\n'));
   }
 
-  for (const error of errors) {
-    console.warn('graphql field error', errorPath(error), error);
-    toast('error', error.message);
-  }
+  toastErrors(errors);
   return body;
 }
 
-const fetchFn: FetchFunction = async (request, variables) => {
+async function post(request: RequestParameters, variables: Variables): Promise<Response> {
   const token = getAccessToken();
   const response = await fetch(HTTP, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      Accept: ACCEPT,
       ...CLIENT_HEADERS,
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
@@ -80,8 +105,51 @@ const fetchFn: FetchFunction = async (request, variables) => {
   if (!response.ok) {
     throw new Error(`GraphQL request failed: ${response.status}`);
   }
-  return surfaceErrors((await response.json()) as GraphQLResponse) as never;
-};
+  return response;
+}
+
+const fetchFn: FetchFunction = (request, variables) =>
+  Observable.create<RelayResponse>((sink) => {
+    (async () => {
+      const parts = await meros<GraphQLResponse & Subsequent>(await post(request, variables));
+      if (parts instanceof Response) {
+        sink.next(surfaceErrors((await parts.json()) as GraphQLResponse) as RelayResponse);
+        sink.complete();
+        return;
+      }
+
+      let first = true;
+      for await (const part of parts) {
+        if (!part.json) {
+          continue;
+        }
+
+        if (first) {
+          first = false;
+          sink.next(surfaceErrors(part.body) as RelayResponse);
+          continue;
+        }
+
+        const { incremental = [], hasNext } = part.body;
+        for (const entry of incremental) {
+          toastErrors(entry.errors);
+        }
+        if (incremental.length) {
+          sink.next(
+            incremental.map((entry: Incremental) => ({
+              data: entry.data ?? {},
+              path: entry.path,
+              label: entry.label,
+              hasNext,
+            })) as RelayResponse,
+          );
+        }
+      }
+      sink.complete();
+    })().catch((error: unknown) =>
+      sink.error(error instanceof Error ? error : new Error(String(error))),
+    );
+  });
 
 // the router reads the token from connection_init; reconnect when it's renewed
 const ws = createClient({

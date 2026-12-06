@@ -30,6 +30,10 @@ import { TreeTab } from './app/TreeTab';
 import { WorkloadsTab } from './app/WorkloadsTab';
 import { AppStorage } from './infra/StoragePage';
 import type { AppPage_app$data, AppPage_app$key } from './__generated__/AppPage_app.graphql';
+import type {
+  AppPage_delivery$data,
+  AppPage_delivery$key,
+} from './__generated__/AppPage_delivery.graphql';
 import type { AppPageQuery } from './__generated__/AppPageQuery.graphql';
 import type { AppPageReconcileMutation } from './__generated__/AppPageReconcileMutation.graphql';
 import type { AppPageResumeMutation } from './__generated__/AppPageResumeMutation.graphql';
@@ -37,6 +41,8 @@ import type { AppPageSubscription } from './__generated__/AppPageSubscription.gr
 import type { AppPageSuspendMutation } from './__generated__/AppPageSuspendMutation.graphql';
 
 export type AppData = AppPage_app$data;
+export type AppDelivery = AppPage_delivery$data;
+export type AppDeliveryKey = AppPage_delivery$key;
 
 // the query and the live subscription select the same fields, so every push updates the page
 const appFragment = graphql`
@@ -56,56 +62,6 @@ const appFragment = graphql`
       message
       chartVersion
       lastDeployedAt
-    }
-    images {
-      repository
-      desiredTag
-      selectedTag
-      lastScanAt
-      runningTags
-      stage
-      blocker
-      commit {
-        sha
-        title
-        author
-        committedAt
-        url
-      }
-      runningImages {
-        id
-        digest
-        signedBy
-        signedAt
-        attested
-        source {
-          sha
-          commit {
-            url
-          }
-          workflowRun {
-            number
-            url
-          }
-        }
-      }
-      latestBuild {
-        id
-        number
-        sha
-        status
-        title
-        workflow
-        startedAt
-        stoppedAt
-        url
-        jobs {
-          id
-          name
-          status
-          url
-        }
-      }
     }
     workloads {
       kind
@@ -168,7 +124,6 @@ const appFragment = graphql`
       revision
       url
       yaml
-      changedOnMain
       repository
       resources {
         name
@@ -180,6 +135,65 @@ const appFragment = graphql`
         gateway
         hosts
       }
+    }
+  }
+`;
+
+// forgejo runs, registry signatures and main's app.yaml are slow; the query defers them
+const deliveryFragment = graphql`
+  fragment AppPage_delivery on FluxApp {
+    images {
+      repository
+      desiredTag
+      selectedTag
+      lastScanAt
+      runningTags
+      stage
+      blocker
+      commit {
+        sha
+        title
+        author
+        committedAt
+        url
+      }
+      runningImages {
+        id
+        digest
+        signedBy
+        signedAt
+        attested
+        source {
+          sha
+          commit {
+            url
+          }
+          workflowRun {
+            number
+            url
+          }
+        }
+      }
+      latestBuild {
+        id
+        number
+        sha
+        status
+        title
+        workflow
+        startedAt
+        stoppedAt
+        url
+        jobs {
+          id
+          name
+          status
+          url
+        }
+      }
+    }
+    source {
+      changedOnMain
     }
   }
 `;
@@ -234,6 +248,7 @@ export function AppPage() {
       query AppPageQuery($name: String!) {
         fluxApp(name: $name) {
           ...AppPage_app
+          ...AppPage_delivery @defer
         }
       }
     `,
@@ -247,6 +262,7 @@ export function AppPage() {
         subscription AppPageSubscription($name: String!) {
           fluxAppUpdates(name: $name) {
             ...AppPage_app
+            ...AppPage_delivery
           }
         }
       `,
@@ -269,11 +285,19 @@ export function AppPage() {
   if (!known) {
     return <Navigate to={`/apps/${name}`} replace />;
   }
-  return <AppView appRef={data.fluxApp} tab={tab} />;
+  return <AppView appRef={data.fluxApp} deliveryRef={data.fluxApp} tab={tab} />;
 }
 
 // hand-written components have no app.yaml, and flux reports their revision as the artifact digest
-function AppView({ appRef, tab }: { appRef: AppPage_app$key; tab: string }) {
+function AppView({
+  appRef,
+  deliveryRef,
+  tab,
+}: {
+  appRef: AppPage_app$key;
+  deliveryRef: AppDeliveryKey;
+  tab: string;
+}) {
   const app = useFragment(appFragment, appRef);
   const health = appHealth(app);
   const sha = app.source?.revision ?? app.revision?.split(':').pop();
@@ -295,12 +319,11 @@ function AppView({ appRef, tab }: { appRef: AppPage_app$key; tab: string }) {
           </nav>
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <h1 className="text-xl font-semibold tracking-tight">{app.name}</h1>
-            <Pill health={health} />
-            {app.source?.changedOnMain ? (
-              <Tag className="text-warn">app.yaml changed on main since this was applied</Tag>
-            ) : null}
+            <Suspense fallback={<Pill health={health} />}>
+              <DeliveryStatus app={app} deliveryRef={deliveryRef} />
+            </Suspense>
             <div className="ml-auto flex items-center gap-2">
-              <Links app={app} />
+              <Links app={app} deliveryRef={deliveryRef} />
               {app.suspended ? (
                 <Action<AppPageResumeMutation>
                   mutation={resume}
@@ -398,14 +421,14 @@ function AppView({ appRef, tab }: { appRef: AppPage_app$key; tab: string }) {
         <ErrorBoundary key={tab}>
           <Suspense fallback={<Spinner />}>
             {tab === 'tree' && <TreeTab app={app} />}
-            {tab === 'deployment' && <DeploymentTab app={app} />}
+            {tab === 'deployment' && <DeploymentTab app={app} delivery={deliveryRef} />}
             {tab === 'workloads' && <WorkloadsTab app={app} />}
             {tab === 'logs' && <LogsTab app={app} />}
             {tab === 'alerts' && <AlertsTab app={app} />}
             {tab === 'storage' && <AppStorage name={app.name} />}
             {tab === 'secrets' && <SecretsTab app={app} />}
             {tab === 'pulls' && <PullsTab app={app} />}
-            {tab === 'spec' && <SpecTab app={app} />}
+            {tab === 'spec' && <SpecTab app={app} delivery={deliveryRef} />}
             {tab === 'history' && <HistoryTab app={app} />}
           </Suspense>
         </ErrorBoundary>
@@ -430,7 +453,20 @@ const Meta = ({ label, children }: { label: string; children: React.ReactNode })
   </div>
 );
 
-function Links({ app }: { app: AppData }) {
+// health counts images still on their way out, and those wait on the deferred part
+function DeliveryStatus({ app, deliveryRef }: { app: AppData; deliveryRef: AppDeliveryKey }) {
+  const delivery = useFragment(deliveryFragment, deliveryRef);
+  return (
+    <>
+      <Pill health={appHealth({ ...app, images: delivery.images })} />
+      {delivery.source?.changedOnMain ? (
+        <Tag className="text-warn">app.yaml changed on main since this was applied</Tag>
+      ) : null}
+    </>
+  );
+}
+
+function Links({ app, deliveryRef }: { app: AppData; deliveryRef: AppDeliveryKey }) {
   const [open, setOpen] = useState(false);
   const namespace = app.workloads?.[0]?.namespace;
   const links: { label: string; href: string }[] = [
@@ -456,13 +492,6 @@ function Links({ app }: { app: AppData }) {
           { label: 'Metrics', href: grafanaMetrics(namespace) },
         ]
       : []),
-    ...app.images.flatMap((image) => {
-      const href = registryRepository(image.repository);
-      return href ? [{ label: `Registry: ${image.repository.split('/').pop()}`, href }] : [];
-    }),
-    ...app.images.flatMap((image) =>
-      image.latestBuild ? [{ label: 'Latest build', href: image.latestBuild.url }] : [],
-    ),
   ];
 
   return (
@@ -477,19 +506,39 @@ function Links({ app }: { app: AppData }) {
       </button>
       {open ? (
         <div className="absolute right-0 z-20 mt-1 w-64 rounded-lg border border-line bg-panel py-1 shadow-lg">
-          {[...new Map(links.map((l) => [l.href, l])).values()].map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              target="_blank"
-              rel="noreferrer"
-              className="block truncate px-3 py-1.5 hover:bg-subtle"
-            >
-              {link.label}
-            </a>
-          ))}
+          <LinkItems links={links} />
+          <Suspense fallback={null}>
+            <ImageLinks deliveryRef={deliveryRef} />
+          </Suspense>
         </div>
       ) : null}
     </div>
   );
 }
+
+function ImageLinks({ deliveryRef }: { deliveryRef: AppDeliveryKey }) {
+  const { images } = useFragment(deliveryFragment, deliveryRef);
+  const links = [
+    ...images.flatMap((image) => {
+      const href = registryRepository(image.repository);
+      return href ? [{ label: `Registry: ${image.repository.split('/').pop()}`, href }] : [];
+    }),
+    ...images.flatMap((image) =>
+      image.latestBuild ? [{ label: 'Latest build', href: image.latestBuild.url }] : [],
+    ),
+  ];
+  return <LinkItems links={links} />;
+}
+
+const LinkItems = ({ links }: { links: { label: string; href: string }[] }) =>
+  [...new Map(links.map((l) => [l.href, l])).values()].map((link) => (
+    <a
+      key={link.href}
+      href={link.href}
+      target="_blank"
+      rel="noreferrer"
+      className="block truncate px-3 py-1.5 hover:bg-subtle"
+    >
+      {link.label}
+    </a>
+  ));
