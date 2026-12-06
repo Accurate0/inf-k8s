@@ -3,11 +3,11 @@ images:
     tag: v1.0.218-1e4d89f # {"$imagepolicy": "flux-system:maccas-api-maccas-web:tag"}
     digest: sha256:5958368f2b68ea3d8f713ec333b45d0fe23f9e4eeb9cdad1119823aa1f5c7557 # {"$imagepolicy": "flux-system:maccas-api-maccas-web:digest"}
   registry.anurag.sh/containers/maccas-api:
-    tag: v1.0.1765-9ff0024 # {"$imagepolicy": "flux-system:maccas-api-maccas-api:tag"}
-    digest: sha256:4b44fca64c7d39cdb57ef1d920b31232d38ab0013e215cba1e2b782804ea2000 # {"$imagepolicy": "flux-system:maccas-api-maccas-api:digest"}
+    tag: v1.0.1766-1e4d89f # {"$imagepolicy": "flux-system:maccas-api-maccas-api:tag"}
+    digest: sha256:a08f3efd4919e4c31cbbf240ac8d036040e894e613e42d88707ba7d86214cca9 # {"$imagepolicy": "flux-system:maccas-api-maccas-api:digest"}
   registry.anurag.sh/containers/maccas-scheduler:
-    tag: v1.0.1765-9ff0024 # {"$imagepolicy": "flux-system:maccas-api-maccas-scheduler:tag"}
-    digest: sha256:87a3afa2cc81216a6c620d5beef3833e31ada7cb08d86b583234a9a5b40df1e6 # {"$imagepolicy": "flux-system:maccas-api-maccas-scheduler:digest"}
+    tag: v1.0.1766-1e4d89f # {"$imagepolicy": "flux-system:maccas-api-maccas-scheduler:tag"}
+    digest: sha256:c968cf803d11079ce946953649b3e2ee41d3082555fb1913acb0d68c8c51939b # {"$imagepolicy": "flux-system:maccas-api-maccas-scheduler:digest"}
   registry.anurag.sh/containers/maccas-recommendations:
     tag: v1.0.1766-1e4d89f # {"$imagepolicy": "flux-system:maccas-api-maccas-recommendations:tag"}
     digest: sha256:3d44436024d8c153962931ee80ebd1e35ae1b4bbb2be9c02520d15e765553d3d # {"$imagepolicy": "flux-system:maccas-api-maccas-recommendations:digest"}
