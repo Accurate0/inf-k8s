@@ -1,2 +1,0 @@
-# the router adds @defer to its public schema when defer is enabled; the composed schema.graphql doesn't carry it
-directive @defer(if: Boolean! = true, label: String) on FRAGMENT_SPREAD | INLINE_FRAGMENT
