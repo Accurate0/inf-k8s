@@ -1,7 +1,7 @@
 images:
   registry.anurag.sh/containers/maccas-web:
-    tag: v1.0.217-9ff0024 # {"$imagepolicy": "flux-system:maccas-api-maccas-web:tag"}
-    digest: sha256:07b5c434f121a37e7d6dc547872035decb54d47506939f5e337e0164713fe1fe # {"$imagepolicy": "flux-system:maccas-api-maccas-web:digest"}
+    tag: v1.0.218-1e4d89f # {"$imagepolicy": "flux-system:maccas-api-maccas-web:tag"}
+    digest: sha256:5958368f2b68ea3d8f713ec333b45d0fe23f9e4eeb9cdad1119823aa1f5c7557 # {"$imagepolicy": "flux-system:maccas-api-maccas-web:digest"}
   registry.anurag.sh/containers/maccas-api:
     tag: v1.0.1765-9ff0024 # {"$imagepolicy": "flux-system:maccas-api-maccas-api:tag"}
     digest: sha256:4b44fca64c7d39cdb57ef1d920b31232d38ab0013e215cba1e2b782804ea2000 # {"$imagepolicy": "flux-system:maccas-api-maccas-api:digest"}
