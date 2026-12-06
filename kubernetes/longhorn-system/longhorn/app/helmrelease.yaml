@@ -201,6 +201,8 @@ spec:
       backupTargetCredentialSecret: longhorn-backup-credentials
     persistence:
       defaultClassReplicaCount: 2
+    csi:
+      podAntiAffinityPreset: hard
     longhornGlobalManager:
       resources:
         requests:
