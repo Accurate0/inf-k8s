@@ -354,15 +354,33 @@ test('sha256 matches known digests', () => {
   assert.equal(sha256Hex('a'.repeat(1000)).length, 64);
 });
 
+test('the public schema declares @defer only when the router enables it', () => {
+  const link =
+    'extend schema @link(url: "https://specs.apollo.dev/federation/v2.3", import: ["@key"])';
+  const subgraphs = resolveSubgraphs([subgraphApp('spotify')]);
+  const sdls = { spotify: `${link}\ntype Query { spotifyName: String! spotifyCount: Int! }` };
+  const deferred = 'query Deferred { spotifyName ... @defer { spotifyCount } }';
+  const manifests = { spotify: JSON.stringify({ [sha256Hex(deferred)]: deferred }) };
+
+  const storage =
+    'supergraph:\n  source: storage\n  storage_id: supergraph\n  location: supergraph.graphql\n';
+
+  const on = compose(subgraphs, sdls, `${storage}defer:\n  enabled: true\n`, manifests);
+  assert.match(on.schema, /directive @defer\(if: Boolean! = true, label: String\)/);
+
+  const off = compose(subgraphs, sdls, '{}');
+  assert.doesNotMatch(off.schema, /@defer/);
+  assert.throws(() => compose(subgraphs, sdls, storage, manifests), /Unknown directive "@defer"/);
+});
+
 test('persisted documents must hash to their id and validate against the public schema', () => {
   const schema = 'type Query { spotifyName: String! spotifyCount: Int! }';
   const valid = 'query Name { spotifyName }';
-  const deferred = 'query Deferred { spotifyName ... @defer { spotifyCount } }';
   const removed = 'query Count { spotifyGone }';
   const manifest = (documents: string[]) =>
     JSON.stringify(Object.fromEntries(documents.map((text) => [sha256Hex(text), text])));
 
-  validateDocuments(schema, { spotify: manifest([valid, deferred]) });
+  validateDocuments(schema, { spotify: manifest([valid]) });
 
   assert.throws(
     () => validateDocuments(schema, { spotify: manifest([valid, removed]) }),

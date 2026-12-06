@@ -4,8 +4,6 @@ import {
   type ConstDirectiveNode,
   type DefinitionNode,
   type DocumentNode,
-  GraphQLDeferDirective,
-  GraphQLSchema,
   Kind,
   parse as parseGraphql,
   type OperationDefinitionNode,
@@ -80,6 +78,13 @@ export const PERSISTED_DOCUMENTS = 'persisted-documents.json';
 export const SCOPES = 'scopes.json';
 const RELAY_TYPES = ['Node', 'PageInfo'];
 
+// the router adds @defer to the schema it serves when defer is on; clients compile against this one
+const DEFER_SDL =
+  'directive @defer(if: Boolean! = true, label: String) on FRAGMENT_SPREAD | INLINE_FRAGMENT';
+
+const deferEnabled = (base: string) =>
+  ((parse(base) ?? {}) as { defer?: { enabled?: boolean } }).defer?.enabled === true;
+
 export function compose(
   subgraphs: ResolvedSubgraph[],
   sdls: Record<string, string>,
@@ -139,16 +144,18 @@ export function compose(
   );
   checkRequiredScopes(subgraphs, required);
 
+  const publicSdl = `${optionalQueries(result.publicSdl).trimEnd()}${deferEnabled(base) ? `\n\n${DEFER_SDL}` : ''}`;
+
   const documents = Object.keys(manifests).length ? mergeDocuments(manifests) : undefined;
   if (documents !== undefined) {
-    validateDocuments(optionalQueries(result.publicSdl), manifests);
+    validateDocuments(publicSdl, manifests);
   }
 
   const scopes = scopeRegistry(subgraphs, required);
 
   return {
     supergraph: `# ${SUPERGRAPH_HEADER_TEXT}\n${scopesAsPolicies(optionalQueries(result.supergraphSdl)).trimEnd()}\n`,
-    schema: `# ${SUPERGRAPH_HEADER_TEXT}\n${optionalQueries(result.publicSdl).trimEnd()}\n`,
+    schema: `# ${SUPERGRAPH_HEADER_TEXT}\n${publicSdl}\n`,
     router: routerConfig(subgraphs, base, nodeTypes, documents !== undefined, auth),
     ...(nodeSdl ? { node: `# ${SUPERGRAPH_HEADER_TEXT}\n${nodeSdl}` } : {}),
     ...(meSdl ? { me: `# ${SUPERGRAPH_HEADER_TEXT}\n${meSdl}` } : {}),
@@ -320,12 +327,7 @@ export function scopeRegistry(
 }
 
 export function validateDocuments(publicSdl: string, manifests: Record<string, string>): void {
-  // the router adds @defer to its public schema; graphql-js leaves it out of the specified ones
-  const base = buildSchema(publicSdl);
-  const schema = new GraphQLSchema({
-    ...base.toConfig(),
-    directives: [...base.getDirectives(), GraphQLDeferDirective],
-  });
+  const schema = buildSchema(publicSdl);
 
   const problems = Object.entries(manifests).flatMap(([subgraph, manifest]) =>
     Object.entries(JSON.parse(manifest) as Record<string, string>).flatMap(([id, text]) => {
