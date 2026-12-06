@@ -36,7 +36,7 @@ workloads:
     replicas: 1
     command: [web-entrypoint.sh]
     args: [bin/rails, server, -p, "3000", -b, "::"]
-    resources: {cpu: 100m, memory: 512Mi, memoryLimit: 2Gi}
+    resources: {cpu: 25m, memory: 768Mi, memoryLimit: 2Gi}
     ports:
       - {name: http, container: 3000, service: 80}
     probes:
@@ -80,7 +80,7 @@ workloads:
         image: freikin/dawarich
         command: [sidekiq-entrypoint.sh]
         args: [sidekiq]
-        resources: {cpu: 100m, memory: 512Mi, memoryLimit: 2Gi}
+        resources: {cpu: 25m, memory: 576Mi, memoryLimit: 2Gi}
         probes:
           exec:
             command: [sh, -c, pgrep -f sidekiq]
@@ -106,7 +106,7 @@ workloads:
   - name: photon
     image: rtuszik/photon-docker
     replicas: 1
-    resources: {cpu: 250m, memory: 1Gi, memoryLimit: 4Gi}
+    resources: {cpu: 50m, memory: 1Gi, memoryLimit: 4Gi}
     ports:
       - {name: http, container: 2322, service: 2322}
     probes:

@@ -70,7 +70,7 @@ workloads:
   - name: home-gateway
     image: registry.anurag.sh/containers/home-gateway
     release: latest
-    resources: {cpu: 30m, memory: 336Mi}
+    resources: {cpu: 30m, memory: 512Mi}
     ports:
       - {name: api, container: 8000, service: 80}
     probes:

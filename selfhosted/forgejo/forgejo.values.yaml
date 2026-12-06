@@ -84,8 +84,8 @@ image:
 replicaCount: 1
 resources:
   requests:
-    cpu: 300m
-    memory: 384Mi
+    cpu: 400m
+    memory: 512Mi
   limits:
     memory: 1Gi
 affinity:

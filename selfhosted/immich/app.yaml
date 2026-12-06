@@ -41,7 +41,7 @@ workloads:
   - name: immich-server
     image: ghcr.io/immich-app/immich-server
     replicas: 1
-    resources: {cpu: 500m, memory: 1Gi, memoryLimit: 4Gi}
+    resources: {cpu: 100m, memory: 1536Mi, memoryLimit: 4Gi}
     ports:
       - {name: http, container: 2283, service: 80}
     probes:

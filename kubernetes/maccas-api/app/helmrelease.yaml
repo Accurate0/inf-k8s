@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-12-05T18:47:23.004Z
+# generated at 2026-12-06T13:35:01.129Z
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/helm.toolkit.fluxcd.io/helmrelease_v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -132,7 +132,7 @@ spec:
         resources:
           requests:
             cpu: 50m
-            memory: 312Mi
+            memory: 224Mi
         ports:
           - name: web
             containerPort: 3000
@@ -223,7 +223,7 @@ spec:
             resources:
               requests:
                 cpu: 10m
-                memory: 192Mi
+                memory: 224Mi
             ports:
               - name: clustering
                 containerPort: 8004
