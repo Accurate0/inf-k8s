@@ -139,6 +139,7 @@
   roles:
     - docker
     - forgejo-cache
+    - apt-cacher-ng
 
 - name: Forgejo runners
   hosts: ci_runners

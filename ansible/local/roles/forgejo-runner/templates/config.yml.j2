@@ -22,3 +22,6 @@ container:
   network: ""
   docker_host: automount
   force_pull: true
+  options: -v {{ forgejo_runner_root }}/apt/01proxy:/etc/apt/apt.conf.d/01proxy:ro
+  valid_volumes:
+    - {{ forgejo_runner_root }}/apt/01proxy

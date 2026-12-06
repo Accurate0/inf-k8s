@@ -108,8 +108,6 @@
 
       - name: homeassistant
         vmid: 206
-        node: pve-node-2
-        storage: ssd
         ip: 10.0.2.15/24
         cores: 2
         memory: 2048
@@ -119,8 +117,6 @@
 
       - name: mirror
         vmid: 208
-        node: pve-node-2
-        storage: ssd
         ip: 10.0.2.17/24
         cores: 2
         memory: 2048
@@ -170,8 +166,6 @@
 
       - name: build-cache
         vmid: 214
-        node: pve-node-2
-        storage: ssd
         ip: 10.0.2.22/24
         cores: 2
         memory: 2048

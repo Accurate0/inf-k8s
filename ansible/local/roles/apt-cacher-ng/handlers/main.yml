@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MIT-0
+---
+- name: Restart apt-cacher-ng
+  become: true
+  become_user: root
+  ansible.builtin.systemd_service:
+    name: apt-cacher-ng
+    state: restarted

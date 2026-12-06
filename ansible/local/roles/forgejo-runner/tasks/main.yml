@@ -28,6 +28,18 @@
         state: directory
         mode: "0700"
 
+    - name: Create the apt config directory
+      ansible.builtin.file:
+        path: "{{ forgejo_runner_root }}/apt"
+        state: directory
+        mode: "0755"
+
+    - name: Template the job apt proxy config
+      ansible.builtin.template:
+        src: apt-proxy.conf.j2
+        dest: "{{ forgejo_runner_root }}/apt/01proxy"
+        mode: "0644"
+
     - name: Log in to harbor for job images
       community.docker.docker_login:
         registry_url: "{{ forgejo_runner_registry }}"
