@@ -721,7 +721,7 @@ spec:
       templateFiles:
         ortzi.tmpl: |
           {{ define "ortzi.discord.title" -}}
-          {{ if eq .Status "firing" }}🔥{{ else }}✅{{ end }} {{ .CommonLabels.alertname }}{{ with (or .CommonLabels.app .CommonLabels.namespace) }} · {{ . }}{{ end }}
+          {{ if ne .Status "firing" }}✅{{ else if eq .CommonLabels.severity "critical" }}🚨{{ else if eq .CommonLabels.severity "warning" }}⚠️{{ else }}🔔{{ end }} {{ .CommonLabels.alertname }}{{ with (or .CommonLabels.app .CommonLabels.namespace) }} · {{ . }}{{ end }}
           {{- if eq .Status "firing" }} ({{ or .CommonLabels.severity "unknown" }}){{ else }} resolved{{ end }}
           {{- if gt (len .Alerts) 1 }} ×{{ len .Alerts }}{{ end }}
           {{- end }}
