@@ -193,7 +193,8 @@ pub async fn publish(
     let (certificate, key) =
         signing::verify_certificate(&roots, &request.certificate, ECOSYSTEM_CLI, &name)
             .map_err(|e| ApiError::BadRequest(format!("signing certificate: {e}")))?;
-    let published_at = Utc::now();
+    // replicas' clocks differ by milliseconds; a release can't predate its certificate
+    let published_at = Utc::now().max(certificate.issued_at);
     if published_at > certificate.expires_at {
         return Err(ApiError::BadRequest(
             "signing certificate has expired".to_owned(),
