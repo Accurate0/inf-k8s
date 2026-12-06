@@ -594,6 +594,9 @@ spec:
     defaultRules:
       disabled:
         KubeJobFailed: true
+        # nodes are co-located and fail together, so n-1 headroom is meaningless
+        KubeMemoryOvercommit: true
+        KubeCPUOvercommit: true
     additionalPrometheusRulesMap:
       jobs:
         groups:
