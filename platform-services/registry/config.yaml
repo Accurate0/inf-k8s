@@ -41,6 +41,10 @@ harbor:
         - {project: charts, actions: [pull, push]}
         - {project: manifests, actions: [pull, push]}
         - {project: erwanleboucher-*, actions: [pull]}
+        # proxy caches, e.g. for ci job images when `ortzi ci run` serves jobs locally
+        - {project: ghcr, actions: [pull]}
+        - {project: dockerhub, actions: [pull]}
+        - {project: quay, actions: [pull]}
     - token: {}
       allow:
         - {project: ortzi-*, actions: [pull]}
