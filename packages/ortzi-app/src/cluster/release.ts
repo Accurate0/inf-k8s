@@ -21,24 +21,39 @@ interface Watched {
   };
 }
 
-function reconcile(kube: Kube, resource: string, name: string): Watched {
+// request every reconcile before waiting: each wait can sit out a whole watch window
+function reconcileAll(kube: Kube, resource: string, names: string[]): Map<string, Watched> {
   const flux = kube.namespace(FLUX_NAMESPACE);
   const token = new Date().toISOString();
-  flux.patch(resource, name, { metadata: { annotations: { [REQUESTED_AT]: token } } });
+  for (const name of names) {
+    flux.patch(resource, name, { metadata: { annotations: { [REQUESTED_AT]: token } } });
+  }
 
   const handled = (object: Watched) => object.status?.lastHandledReconcileAt === token;
-  if (!flux.waitFor<Watched>(resource, name, handled, WAIT_MINUTES)) {
-    throw new Error(`${resource}/${name} did not reconcile within ${WAIT_MINUTES} minutes`);
+  for (const name of names) {
+    if (!flux.waitFor<Watched>(resource, name, handled, WAIT_MINUTES)) {
+      throw new Error(`${resource}/${name} did not reconcile within ${WAIT_MINUTES} minutes`);
+    }
   }
-  return flux.get<Watched>(resource, name);
+  return new Map(names.map((name) => [name, flux.get<Watched>(resource, name)]));
 }
 
 // rescan the registry and let the image policy pick, so the tag is the one flux would commit
 export function latestReleases(kube: Kube, app: App): Release[] {
-  return releaseImages(app).map((image) => {
-    const name = imagePolicyName(app, image);
-    reconcile(kube, 'imagerepository', name);
-    const { tag, digest } = reconcile(kube, 'imagepolicy', name).status?.latestRef ?? {};
+  const images = releaseImages(app);
+  if (!images.length) {
+    return [];
+  }
+
+  const names = images.map((image) => imagePolicyName(app, image));
+  console.log(`${app.name}: rescanning ${names.length} image repositories`);
+  reconcileAll(kube, 'imagerepository', names);
+  console.log(`${app.name}: resolving image policies`);
+  const policies = reconcileAll(kube, 'imagepolicy', names);
+
+  return images.map((image, index) => {
+    const name = names[index]!;
+    const { tag, digest } = policies.get(name)?.status?.latestRef ?? {};
     if (!tag || !digest) {
       throw new Error(`imagepolicy/${name} has no latest image; push a v1.0.<n> release first`);
     }
