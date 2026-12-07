@@ -214,34 +214,77 @@ impl Callback {
                 continue;
             }
 
-            let param = |name: &str| {
-                url.query_pairs()
-                    .find(|(key, _)| key == name)
-                    .map(|(_, value)| value.into_owned())
-            };
+            match Self::code_from(&url, state) {
+                Ok(code) => {
+                    self.respond(&mut stream, 200, "Logged in. You can close this tab.")
+                        .await;
 
-            if let Some(error) = param("error") {
-                let description = param("error_description").unwrap_or_default();
-                self.respond(&mut stream, 400, "Login failed. Return to the terminal.")
-                    .await;
-                bail!("authorization failed: {error} {description}");
+                    return Ok(code);
+                }
+                Err(e) => {
+                    self.respond(&mut stream, 400, "Login failed. Return to the terminal.")
+                        .await;
+
+                    return Err(e);
+                }
             }
+        }
+    }
 
-            if param("state").as_deref() != Some(state) {
-                self.respond(&mut stream, 400, "State mismatch.").await;
-                bail!("authorization response state did not match");
+    fn code_from(url: &reqwest::Url, state: &str) -> anyhow::Result<String> {
+        let param = |name: &str| {
+            url.query_pairs()
+                .find(|(key, _)| key == name)
+                .map(|(_, value)| value.into_owned())
+        };
+
+        if let Some(error) = param("error") {
+            let description = param("error_description").unwrap_or_default();
+            bail!("authorization failed: {error} {description}");
+        }
+
+        if param("state").as_deref() != Some(state) {
+            bail!("authorization response state did not match");
+        }
+
+        param("code").context("authorization response had no code")
+    }
+
+    fn pasted(&self, line: &str, state: &str) -> anyhow::Result<Option<String>> {
+        let line = line.trim();
+        if line.is_empty() {
+            return Ok(None);
+        }
+
+        match reqwest::Url::parse(line) {
+            Ok(url) if url.path() == Self::PATH && url.port() == Some(self.port) => {
+                Self::code_from(&url, state).map(Some)
             }
+            _ => {
+                eprintln!(
+                    "not the login callback; paste the whole {} address",
+                    self.redirect_uri()
+                );
 
-            let Some(code) = param("code") else {
-                self.respond(&mut stream, 400, "Missing authorization code.")
-                    .await;
-                bail!("authorization response had no code");
-            };
+                Ok(None)
+            }
+        }
+    }
 
-            self.respond(&mut stream, 200, "Logged in. You can close this tab.")
-                .await;
+    async fn receive_code(&self, state: &str) -> anyhow::Result<String> {
+        let mut pasted = pasted_lines();
+        let waiting = self.wait_for_code(state);
+        tokio::pin!(waiting);
 
-            return Ok(code);
+        loop {
+            tokio::select! {
+                code = &mut waiting => return code,
+                Some(line) = pasted.recv() => {
+                    if let Some(code) = self.pasted(&line, state)? {
+                        return Ok(code);
+                    }
+                }
+            }
         }
     }
 
@@ -257,6 +300,30 @@ impl Callback {
         let _ = stream.write_all(response.as_bytes()).await;
         let _ = stream.shutdown().await;
     }
+}
+
+fn pasted_lines() -> tokio::sync::mpsc::UnboundedReceiver<String> {
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+
+    if std::io::stdin().is_terminal() {
+        std::thread::spawn(move || {
+            for line in std::io::stdin().lines() {
+                let Ok(line) = line else { break };
+                if tx.send(line).is_err() {
+                    break;
+                }
+            }
+        });
+    }
+
+    rx
+}
+
+fn headless() -> bool {
+    std::env::var_os("SSH_CONNECTION").is_some()
+        || (cfg!(target_os = "linux")
+            && std::env::var_os("DISPLAY").is_none()
+            && std::env::var_os("WAYLAND_DISPLAY").is_none())
 }
 
 #[derive(Clone)]
@@ -329,13 +396,25 @@ impl OAuthClient {
             .append_pair("code_challenge", &pkce.challenge)
             .append_pair("code_challenge_method", "S256");
 
-        eprintln!("Opening the browser to log in. If it does not open, visit:\n\n  {authorize}\n");
+        if headless() {
+            eprintln!("Open this URL in a browser to log in:\n\n  {authorize}\n");
+        } else {
+            eprintln!(
+                "Opening the browser to log in. If it does not open, visit:\n\n  {authorize}\n"
+            );
 
-        if let Err(e) = open::that_detached(authorize.as_str()) {
-            eprintln!("could not open a browser: {e}");
+            if let Err(e) = open::that_detached(authorize.as_str()) {
+                eprintln!("could not open a browser: {e}");
+            }
         }
 
-        let code = tokio::time::timeout(Self::LOGIN_TIMEOUT, callback.wait_for_code(&state))
+        if std::io::stdin().is_terminal() {
+            eprintln!(
+                "Logging in from another machine? Its browser ends on a page that does not load; paste that address ({redirect_uri}?...) here.\n"
+            );
+        }
+
+        let code = tokio::time::timeout(Self::LOGIN_TIMEOUT, callback.receive_code(&state))
             .await
             .context("timed out waiting for the login to complete")??;
 
@@ -573,6 +652,29 @@ mod tests {
         let code = callback.wait_for_code("xyz").await.unwrap();
         assert_eq!(code, "abc123");
         assert!(browser.await.unwrap().starts_with("HTTP/1.1 200"));
+    }
+
+    #[tokio::test]
+    async fn pasted_redirect_yields_the_code() {
+        let callback = Callback::bind(APP).await.unwrap();
+        let url = format!("{}?code=abc123&state=xyz", callback.redirect_uri());
+
+        assert_eq!(
+            callback
+                .pasted(&format!("  {url}\n"), "xyz")
+                .unwrap()
+                .as_deref(),
+            Some("abc123")
+        );
+        assert_eq!(callback.pasted("", "xyz").unwrap(), None);
+        assert_eq!(callback.pasted("hello", "xyz").unwrap(), None);
+        assert_eq!(
+            callback
+                .pasted("http://localhost:1/callback?code=a&state=xyz", "xyz")
+                .unwrap(),
+            None
+        );
+        assert!(callback.pasted(&url, "other").is_err());
     }
 
     #[tokio::test]
