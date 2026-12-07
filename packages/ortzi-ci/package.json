@@ -9,7 +9,10 @@
   },
   "dependencies": {
     "@ortzi/host": "workspace:*",
-    "@ortzi/kit": "workspace:*"
+    "@ortzi/kit": "workspace:*",
+    "ansis": "^4.5.0",
+    "cli-spinners": "^3.4.0",
+    "pretty-ms": "^10.0.0"
   },
   "devDependencies": {
     "typescript": "^7.0.0"

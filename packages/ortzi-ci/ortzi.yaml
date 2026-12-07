@@ -1,14 +1,14 @@
 package:
   name: ci
   description: serve queued forgejo jobs from this machine's docker with ephemeral runners
-  version: 0.2.2
+  version: 0.3.0
   completions: cobra
 auth:
   client_id: graph
   token_env: GRAPH_TOKEN
   lazy: true
 permissions:
-  exec: [docker, hostname, sleep]
+  exec: [docker, hostname, sleep, tput]
   http: [graph.ortzi.cloud]
   env: [HOME]
   fs: [~/.config/ortzi/ci]
