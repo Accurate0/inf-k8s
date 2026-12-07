@@ -150,6 +150,24 @@ interface env {
   exit: func(code: u8);
 }
 
+/// Host work that suspends only the task that asked for it, so a package can keep several
+/// requests, processes and timers going at once. Same permissions as http, process and env.
+interface tasks {
+  use http.{request as http-request, response as http-response};
+  use process.{command, output};
+
+  /// http.send, without blocking the package's other tasks.
+  send: async func(request: http-request) -> result<http-response, string>;
+  /// process.run, without blocking the package's other tasks.
+  run: async func(command: command) -> result<output, string>;
+  sleep: async func(ms: u32);
+}
+
+/// The entry point of packages built for concurrent hosts; returning an error exits 1.
+interface run {
+  run: async func() -> result;
+}
+
 world cli {
   import process;
   import fs;
@@ -164,6 +182,27 @@ world cli {
 
 world guest {
   include cli;
+  import wasi:cli/stdin@0.2.12;
+  import wasi:cli/stdout@0.2.12;
+  import wasi:cli/stderr@0.2.12;
+}
+
+/// What packages build to now: everything in cli, plus tasks, with an async entry point.
+world cli-async {
+  import process;
+  import fs;
+  import env;
+  import kube;
+  import http;
+  import serve;
+  import auth;
+  import registry;
+  import tasks;
+  export run;
+}
+
+world guest-async {
+  include cli-async;
   import wasi:cli/stdin@0.2.12;
   import wasi:cli/stdout@0.2.12;
   import wasi:cli/stderr@0.2.12;

@@ -84,6 +84,17 @@ declare module 'ortzi:host/registry@0.1.0' {
     changed: boolean;
   }
 }
+declare module 'ortzi:host/tasks@0.1.0' {
+  /** A pending host call; cancel() asks the host to stop it. */
+  type Task<T> = Promise<T> & { cancel?(): void };
+  export function send(
+    request: import('ortzi:host/http@0.1.0').Request,
+  ): Task<import('ortzi:host/http@0.1.0').Response>;
+  export function run(
+    command: import('ortzi:host/process@0.1.0').Command,
+  ): Task<import('ortzi:host/process@0.1.0').Output>;
+  export function sleep(ms: number): Task<void>;
+}
 declare module 'ortzi:host/process@0.1.0' {
   export function run(command: Command): Output;
   export function runAll(commands: Array<Command>): Array<Result<Output, string>>;

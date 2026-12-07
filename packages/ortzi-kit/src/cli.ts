@@ -5,7 +5,11 @@ export class UsageError extends Error {}
 
 type Values<F extends Flags> = ReturnType<typeof parseArgs<F>>['values'];
 
-export type Command<C, F extends Flags> = (ctx: C, values: Values<F>, rest: string[]) => number;
+export type Command<C, F extends Flags> = (
+  ctx: C,
+  values: Values<F>,
+  rest: string[],
+) => number | Promise<number>;
 
 export interface CliSpec<C, F extends Flags> {
   usage: string;
@@ -27,7 +31,7 @@ function aliased(argv: string[], aliases: Record<string, string> = {}): string[]
 }
 
 export function cli<C, F extends Flags>(spec: CliSpec<C, F>): { run(): void } {
-  return main(() => {
+  return main(async () => {
     const argv = aliased(args(), spec.aliases);
     if (argv[0] === '__complete') {
       const { values } = parseArgs([], spec.flags);
@@ -59,7 +63,7 @@ export function cli<C, F extends Flags>(spec: CliSpec<C, F>): { run(): void } {
     }
 
     try {
-      return command(spec.setup(values), values, rest);
+      return await command(spec.setup(values), values, rest);
     } catch (e) {
       if (!(e instanceof UsageError)) {
         throw e;

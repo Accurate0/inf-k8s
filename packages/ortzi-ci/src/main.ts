@@ -1,19 +1,22 @@
 import {
   capture,
+  captureAsync,
   env,
   fs,
   pullConfig,
   run as exec,
+  runAsync,
+  sleep,
   stdinIsTerminal,
   writeStdout,
 } from '@ortzi/host';
-import { cli, graphql, UsageError } from '@ortzi/kit';
+import { cli, graphqlAsync, UsageError } from '@ortzi/kit';
 import {
   CONFIG,
-  JOB_IMAGE,
   type Container,
   CONTAINER_PREFIX,
   dockerRunArgs,
+  JOB_IMAGE,
   outcome,
   PS_FORMAT,
   parseLabels,
@@ -23,7 +26,7 @@ import {
   RUNNER_IMAGE,
   toStart,
 } from './runner';
-import { clearLines, color, FRAME_MS, finished, render, type View } from './ui';
+import { type Active, clearLines, color, FRAME_MS, finished, render } from './ui';
 
 const USAGE = `usage: ortzi ci run [flags]
 
@@ -40,6 +43,7 @@ flags:
 
 const DIR = '~/.config/ortzi/ci';
 const PULL_CONFIG_TTL_MS = 30 * 60_000;
+const REAP_EVERY_MS = 1000;
 
 interface Options {
   slots: number;
@@ -59,65 +63,41 @@ function positive(value: string | undefined, fallback: number, flag: string): nu
   return n;
 }
 
-function queued(labels: string[]): QueuedJob[] {
-  return (
-    graphql<{ forgejoWorkflowQueuedJobs: QueuedJob[] | null }>(
-      `
-        query ($labels: [String!]) {
-          forgejoWorkflowQueuedJobs(labels: $labels) {
-            id
-            name
-            handle
-            runsOn
-            url
-          }
-        }
-      `,
-      { labels },
-    ).forgejoWorkflowQueuedJobs ?? []
+async function queued(labels: string[]): Promise<QueuedJob[]> {
+  const data = await graphqlAsync<{ forgejoWorkflowQueuedJobs: QueuedJob[] | null }>(
+    `query ($labels: [String!]) {
+      forgejoWorkflowQueuedJobs(labels: $labels) { id name handle runsOn url }
+    }`,
+    { labels },
   );
+  return data.forgejoWorkflowQueuedJobs ?? [];
 }
 
-function register(name: string): Registration {
-  const runner = graphql<{ forgejoRunnerRegister: Registration | null }>(
-    `
-      mutation ($name: String!) {
-        forgejoRunnerRegister(name: $name) {
-          id
-          name
-          uuid
-          token
-          url
-        }
-      }
-    `,
+async function register(name: string): Promise<Registration> {
+  const { forgejoRunnerRegister: runner } = await graphqlAsync<{
+    forgejoRunnerRegister: Registration | null;
+  }>(
+    `mutation ($name: String!) {
+      forgejoRunnerRegister(name: $name) { id name uuid token url }
+    }`,
     { name },
-  ).forgejoRunnerRegister;
+  );
   if (!runner) {
     throw new Error('registering a runner returned nothing');
   }
   return runner;
 }
 
-function unregister(id: string): void {
+async function unregister(id: string): Promise<string | undefined> {
   try {
-    graphql('mutation ($id: ID!) { forgejoRunnerDelete(id: $id) }', { id });
+    await graphqlAsync('mutation ($id: ID!) { forgejoRunnerDelete(id: $id) }', { id });
+    return undefined;
   } catch (e) {
-    console.error(`  could not delete runner ${id}, remove it in Forgejo: ${(e as Error).message}`);
+    return `could not delete runner ${id}, remove it in Forgejo: ${(e as Error).message}`;
   }
 }
 
-function containers(): Container[] {
-  return parsePs(
-    capture('docker', ['ps', '--all', '--filter', 'name=^ortzi-ci-', '--format', PS_FORMAT]),
-  );
-}
-
-function sleep(seconds: number): void {
-  exec('sleep', [String(seconds)]);
-}
-
-function ciRun(options: Options): number {
+async function ciRun(options: Options): Promise<number> {
   const home = env().HOME;
   if (!home) {
     throw new Error('HOME is not set');
@@ -167,187 +147,263 @@ function ciRun(options: Options): number {
     }
   }
 
-  // handles we started a runner for, until its container is reaped
-  const claimed = new Map<string, string>();
-  const startedAt = new Map<string, number>();
+  const tty = stdinIsTerminal();
+  const c = color(tty);
   const counts = { ran: 0, taken: 0, failed: 0 };
-  const live = stdinIsTerminal();
-  const c = color(live);
+  // containers docker reports, by name; started when this run first saw them
+  const running = new Map<string, Container & { startedAt: number }>();
+  // jobs whose runner is being registered or started, by handle
+  const starting = new Map<string, QueuedJob & { startedAt: number }>();
+  // handles with a runner, until its container is reaped
+  const claimed = new Map<string, string>();
+  const reaping = new Set<string>();
+  let waiting: QueuedJob[] = [];
+  let checkedAt = 0;
+  let columns = 100;
   let drawn = 0;
-  let view: View | undefined;
 
-  const width = () => {
-    const out = exec('tput', ['cols'], { stdout: 'piped', stderr: 'inherit', check: false });
-    return Number(out.stdout.trim()) || 100;
-  };
-  let columns = live ? width() : 100;
-
-  const redraw = () => {
-    if (!live || !view) {
+  const draw = () => {
+    if (!tty) {
       return;
     }
-    const lines = render({ ...view, now: Date.now(), width: columns }, c);
+    const now = Date.now();
+    const active: Active[] = [
+      ...[...running.values()].map((r) => ({
+        runner: r.runner,
+        job: r.job,
+        url: r.url,
+        startedAt: r.startedAt,
+      })),
+      ...[...starting.values()].map((job) => ({
+        runner: '',
+        job: `${job.name} (starting)`,
+        url: job.url ?? '',
+        startedAt: job.startedAt,
+      })),
+    ];
+    const lines = render(
+      {
+        platform,
+        labels: options.labels,
+        slots: options.slots,
+        active,
+        waiting: waiting.filter(
+          (job) => job.handle && !claimed.has(job.handle) && !starting.has(job.handle),
+        ).length,
+        counts,
+        checkedAt,
+        now,
+        width: columns,
+      },
+      c,
+    );
     writeStdout(`${clearLines(drawn)}${lines.join('\n')}\n`);
     drawn = lines.length;
   };
   // a line that stays in scrollback, above the live view
   const log = (line: string) => {
-    if (live) {
+    if (tty) {
       writeStdout(`${clearLines(drawn)}${line}\n`);
       drawn = 0;
-      redraw();
+      draw();
     } else {
       console.log(line);
     }
   };
 
-  const reap = (all: Container[]): Container[] => {
-    const running: Container[] = [];
-    for (const container of all) {
-      if (['running', 'created', 'restarting'].includes(container.state)) {
-        running.push(container);
-        if (!startedAt.has(container.name)) {
-          startedAt.set(container.name, Date.now());
-        }
-        continue;
-      }
-      const code = Number(
-        capture('docker', ['inspect', '--format', '{{.State.ExitCode}}', container.name]).trim(),
-      );
-      const logs = exec('docker', ['logs', '--tail', '30', container.name], {
-        stdout: 'piped',
-        stderr: 'piped',
-        check: false,
-      });
+  const reap = async (container: Container) => {
+    reaping.add(container.name);
+    try {
+      const [inspect, logs] = await Promise.all([
+        captureAsync('docker', ['inspect', '--format', '{{.State.ExitCode}}', container.name]),
+        runAsync('docker', ['logs', '--tail', '30', container.name], {
+          stdout: 'piped',
+          stderr: 'piped',
+          check: false,
+        }),
+      ]);
+      const code = Number(inspect.trim());
       const result = outcome(code, `${logs.stdout}\n${logs.stderr}`);
       counts[result] += 1;
-      const took = Date.now() - (startedAt.get(container.name) ?? Date.now());
-      log(finished(result, container.job, container.url, took, c));
+      const startedAt = running.get(container.name)?.startedAt ?? Date.now();
+      log(finished(result, container.job, container.url, Date.now() - startedAt, c));
       if (result === 'failed') {
         for (const line of (logs.stdout + logs.stderr).trimEnd().split('\n').slice(-5)) {
           log(c.gray(`    ${line}`));
         }
       }
-      unregister(container.runner);
-      exec('docker', ['rm', '--force', container.name], { stdout: 'null', check: false });
+      const [problem] = await Promise.all([
+        unregister(container.runner),
+        runAsync('docker', ['rm', '--force', container.name], { stdout: 'null', check: false }),
+      ]);
+      if (problem) {
+        log(c.yellow(problem));
+      }
       if (fs.exists(`${DIR}/${container.runner}`)) {
         fs.remove(`${DIR}/${container.runner}`);
       }
-      startedAt.delete(container.name);
+    } finally {
+      running.delete(container.name);
+      reaping.delete(container.name);
       for (const [handle, runner] of claimed) {
         if (runner === container.runner) {
           claimed.delete(handle);
         }
       }
     }
-    return running;
   };
 
-  // runners left from an interrupted run: let running ones finish, clean up the rest
-  let running = reap(containers());
-  if (running.length) {
-    log(c.gray(`${running.length} runner(s) from an earlier run are still working`));
+  const refresh = async () => {
+    const seen = parsePs(
+      await captureAsync('docker', [
+        'ps',
+        '--all',
+        '--filter',
+        'name=^ortzi-ci-',
+        '--format',
+        PS_FORMAT,
+      ]),
+    );
+    for (const container of seen) {
+      if (reaping.has(container.name)) {
+        continue;
+      }
+      if (['running', 'created', 'restarting'].includes(container.state)) {
+        if (!running.has(container.name)) {
+          running.set(container.name, { ...container, startedAt: Date.now() });
+        }
+      } else {
+        void reap(container).catch((e) => log(c.red(`reaping ${container.name}: ${e.message}`)));
+      }
+    }
+  };
+
+  const start = async (job: QueuedJob) => {
+    starting.set(job.handle!, { ...job, startedAt: Date.now() });
+    try {
+      const runner = await register(`${host}-${job.id}`);
+      fs.mkdir(`${DIR}/${runner.id}`);
+      fs.write(`${DIR}/${runner.id}/token`, runner.token);
+      claimed.set(job.handle!, runner.id);
+      const started = await runAsync(
+        'docker',
+        dockerRunArgs(
+          runner,
+          job,
+          options.labels,
+          {
+            dir: `${hostDir}/${runner.id}`,
+            config: `${hostDir}/config.yml`,
+            dockerConfig: freshDockerConfig(),
+          },
+          platform,
+        ),
+        { stdout: 'null', stderr: 'piped', check: false },
+      );
+      if (!started.ok) {
+        counts.failed += 1;
+        claimed.delete(job.handle!);
+        log(`${c.red('✗')} ${job.name}: docker run failed: ${started.stderr.trim()}`);
+        const problem = await unregister(runner.id);
+        if (problem) {
+          log(c.yellow(problem));
+        }
+        fs.remove(`${DIR}/${runner.id}`);
+        return;
+      }
+      const name = `${CONTAINER_PREFIX}${runner.id}`;
+      running.set(name, {
+        name,
+        state: 'running',
+        runner: runner.id,
+        job: job.name,
+        url: job.url ?? '',
+        startedAt: Date.now(),
+      });
+      if (!tty) {
+        console.log(`▶ ${job.name} on ${runner.name}${job.url ? `  ${job.url}` : ''}`);
+      }
+    } catch (e) {
+      counts.failed += 1;
+      log(`${c.red('✗')} ${job.name}: ${(e as Error).message}`);
+    } finally {
+      starting.delete(job.handle!);
+    }
+  };
+
+  // runners left from an interrupted run: running ones count against --slots, the rest are reaped
+  await refresh();
+  if (running.size) {
+    log(c.gray(`${running.size} runner(s) from an earlier run are still working`));
   }
-  if (!live) {
+  if (!tty) {
     console.log(
       `serving ${options.labels.join(', ')} on ${platform} with up to ${options.slots} job(s) at once`,
     );
   }
 
-  let waiting: QueuedJob[] = [];
-  let checkedAt = 0;
-  let reapedAt = 0;
-  let measuredAt = Date.now();
+  let checking: Promise<void> | undefined;
+  let refreshing: Promise<void> | undefined;
+  let refreshedAt = Date.now();
+  let measuredAt = 0;
   let announcedIdle = false;
+
   for (;;) {
     const now = Date.now();
-    if (now - reapedAt >= 1000) {
-      running = reap(containers());
-      reapedAt = now;
-    }
-    if (now - checkedAt >= options.interval * 1000) {
-      waiting = queued(options.labels);
-      checkedAt = Date.now();
-      const start = toStart(waiting, new Set(claimed.keys()), options.slots - running.length);
 
-      if (!running.length && !start.length) {
-        if (options.drain) {
-          break;
-        }
-        if (!live && !announcedIdle) {
-          console.log('queue empty, waiting for jobs');
-          announcedIdle = true;
-        }
-      }
-
-      for (const job of start) {
-        announcedIdle = false;
-        const runner = register(`${host}-${job.id}`);
-        fs.mkdir(`${DIR}/${runner.id}`);
-        fs.write(`${DIR}/${runner.id}/token`, runner.token);
-        const started = exec(
-          'docker',
-          dockerRunArgs(
-            runner,
-            job,
-            options.labels,
-            {
-              dir: `${hostDir}/${runner.id}`,
-              config: `${hostDir}/config.yml`,
-              dockerConfig: freshDockerConfig(),
-            },
-            platform,
-          ),
-          { stdout: 'null', stderr: 'piped', check: false },
-        );
-        if (!started.ok) {
-          log(`${c.red('✗')} ${job.name}: docker run failed: ${started.stderr.trim()}`);
-          unregister(runner.id);
-          fs.remove(`${DIR}/${runner.id}`);
-          counts.failed += 1;
-          continue;
-        }
-        claimed.set(job.handle!, runner.id);
-        const name = `${CONTAINER_PREFIX}${runner.id}`;
-        startedAt.set(name, Date.now());
-        running.push({
-          name,
-          state: 'running',
-          runner: runner.id,
-          job: job.name,
-          url: job.url ?? '',
+    if (!refreshing && now - refreshedAt >= REAP_EVERY_MS) {
+      refreshing = refresh()
+        .catch((e) => log(c.red(`docker ps: ${(e as Error).message}`)))
+        .finally(() => {
+          refreshing = undefined;
+          refreshedAt = Date.now();
         });
-        if (!live) {
-          console.log(`▶ ${job.name} on ${runner.name}${job.url ? `  ${job.url}` : ''}`);
-        }
-      }
     }
 
-    if (live) {
-      if (now - measuredAt >= 5000) {
-        columns = width();
-        measuredAt = now;
+    if (!checking && now - checkedAt >= options.interval * 1000) {
+      checking = queued(options.labels)
+        .then((jobs) => {
+          waiting = jobs;
+          const busy = running.size + starting.size;
+          const taken = new Set([...claimed.keys(), ...starting.keys()]);
+          for (const job of toStart(jobs, taken, options.slots - busy)) {
+            void start(job);
+          }
+        })
+        .catch((e) => log(c.red((e as Error).message)))
+        .finally(() => {
+          checking = undefined;
+          checkedAt = Date.now();
+        });
+    }
+
+    const idle =
+      checkedAt > 0 && !running.size && !starting.size && !reaping.size && !waiting.length;
+    if (idle) {
+      if (options.drain && !checking) {
+        break;
       }
-      view = {
-        platform,
-        labels: options.labels,
-        slots: options.slots,
-        active: running.map((r) => ({
-          runner: r.runner,
-          job: r.job,
-          url: r.url,
-          startedAt: startedAt.get(r.name) ?? now,
-        })),
-        waiting: waiting.filter((job) => !claimed.has(job.handle ?? '')).length,
-        counts,
-        checkedAt,
-        now,
-        width: columns,
-      };
-      redraw();
-      sleep(FRAME_MS / 1000);
+      if (!tty && !announcedIdle) {
+        console.log('queue empty, waiting for jobs');
+      }
+      announcedIdle = true;
     } else {
-      sleep(1);
+      announcedIdle = false;
+    }
+
+    if (tty) {
+      if (now - measuredAt >= 5000) {
+        measuredAt = now;
+        void captureAsync('tput', ['cols'], { stderr: 'inherit', check: false })
+          .then((cols) => {
+            columns = Number(cols.trim()) || columns;
+          })
+          .catch(() => {});
+      }
+      draw();
+      await sleep(FRAME_MS);
+    } else {
+      await sleep(500);
     }
   }
 

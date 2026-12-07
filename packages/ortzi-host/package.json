@@ -14,9 +14,9 @@
     "check": "tsc --noEmit"
   },
   "dependencies": {
-    "@bytecodealliance/componentize-js": "0.23.0",
-    "esbuild": "0.28.2",
-    "@bytecodealliance/preview2-shim": "0.29.0"
+    "componentize-qjs": "0.6.1",
+    "core-js-pure": "^3.51.0",
+    "esbuild": "0.28.2"
   },
   "devDependencies": {
     "typescript": "^7.0.0"

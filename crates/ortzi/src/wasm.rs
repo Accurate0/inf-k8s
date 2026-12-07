@@ -11,7 +11,7 @@ use registry_api::{HarborAction, KubeVerb, PackageAuth, Permissions};
 use crate::{commands::artifact, session::Settings};
 use wasmtime::{
     Engine, Store,
-    component::{Component, HasSelf, Linker, ResourceTable},
+    component::{Accessor, Component, HasSelf, Linker, ResourceTable},
 };
 use wasmtime_wasi::{I32Exit, WasiCtx, WasiCtxView, WasiView};
 
@@ -25,6 +25,28 @@ wasmtime::component::bindgen!({
 });
 
 use ortzi::host::{auth, env, fs, http as host_http, kube, process, registry, serve};
+
+/// Packages built for async hosts: the same interfaces, plus tasks and an async entry point.
+mod async_cli {
+    wasmtime::component::bindgen!({
+        path: "../../packages/ortzi-host/wit",
+        world: "ortzi:host/cli-async",
+        with: {
+            "ortzi:host/process": super::ortzi::host::process,
+            "ortzi:host/fs": super::ortzi::host::fs,
+            "ortzi:host/env": super::ortzi::host::env,
+            "ortzi:host/kube": super::ortzi::host::kube,
+            "ortzi:host/http": super::ortzi::host::http,
+            "ortzi:host/serve": super::ortzi::host::serve,
+            "ortzi:host/auth": super::ortzi::host::auth,
+            "ortzi:host/registry": super::ortzi::host::registry,
+        },
+        anyhow: true,
+    });
+}
+
+/// The export only async packages have.
+const ASYNC_EXPORT: &str = "ortzi:host/run@0.1.0";
 
 pub struct Sandbox {
     pub args: Vec<String>,
@@ -177,8 +199,30 @@ struct State {
     http: Option<Http>,
     server: Option<Server>,
     tokens: Option<tokio::runtime::Runtime>,
+    tasks: Option<Tasks>,
     pulls: Vec<(PathBuf, registry_api::HarborToken)>,
     docker_login: Option<String>,
+}
+
+/// Where tasks run: its own threads, so they progress while the guest awaits something else.
+struct Tasks {
+    runtime: tokio::runtime::Runtime,
+    client: reqwest::Client,
+}
+
+impl Tasks {
+    fn new() -> Result<Self, String> {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .thread_name("ortzi-tasks")
+            .enable_all()
+            .build()
+            .map_err(|e| e.to_string())?;
+        Ok(Self {
+            runtime,
+            client: http_client()?,
+        })
+    }
 }
 
 const MAX_REQUEST_BYTES: usize = 1 << 20;
@@ -333,12 +377,10 @@ impl Http {
             .enable_all()
             .build()
             .map_err(|e| e.to_string())?;
-        let client = reqwest::Client::builder()
-            .user_agent(concat!("ortzi/", env!("CARGO_PKG_VERSION")))
-            .connect_timeout(std::time::Duration::from_secs(10))
-            .build()
-            .map_err(|e| e.to_string())?;
-        Ok(Self { runtime, client })
+        Ok(Self {
+            runtime,
+            client: http_client()?,
+        })
     }
 
     fn send(
@@ -346,39 +388,54 @@ impl Http {
         url: reqwest::Url,
         request: host_http::Request,
     ) -> Result<host_http::Response, String> {
-        let method = reqwest::Method::from_bytes(request.method.as_bytes())
-            .map_err(|_| format!("http: invalid method {}", request.method))?;
-        let timeout = std::time::Duration::from_millis(request.timeout_ms.unwrap_or(30_000).into());
-        let mut builder = self.client.request(method, url).timeout(timeout);
-        for (name, value) in &request.headers {
-            builder = builder.header(name, value);
-        }
-        if let Some(body) = request.body {
-            builder = builder.body(body);
-        }
-
-        self.runtime.block_on(async {
-            let context = |e: reqwest::Error| format!("{} {}: {e}", request.method, request.url);
-            let response = builder.send().await.map_err(context)?;
-            let status = response.status().as_u16();
-            let headers = response
-                .headers()
-                .iter()
-                .map(|(k, v)| {
-                    (
-                        k.to_string(),
-                        String::from_utf8_lossy(v.as_bytes()).into_owned(),
-                    )
-                })
-                .collect();
-            let body = response.bytes().await.map_err(context)?;
-            Ok(host_http::Response {
-                status,
-                headers,
-                body: body.to_vec(),
-            })
-        })
+        self.runtime
+            .block_on(http_send(self.client.clone(), url, request))
     }
+}
+
+fn http_client() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .user_agent(concat!("ortzi/", env!("CARGO_PKG_VERSION")))
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .build()
+        .map_err(|e| e.to_string())
+}
+
+async fn http_send(
+    client: reqwest::Client,
+    url: reqwest::Url,
+    request: host_http::Request,
+) -> Result<host_http::Response, String> {
+    let method = reqwest::Method::from_bytes(request.method.as_bytes())
+        .map_err(|_| format!("http: invalid method {}", request.method))?;
+    let timeout = std::time::Duration::from_millis(request.timeout_ms.unwrap_or(30_000).into());
+    let mut builder = client.request(method, url).timeout(timeout);
+    for (name, value) in &request.headers {
+        builder = builder.header(name, value);
+    }
+    if let Some(body) = request.body {
+        builder = builder.body(body);
+    }
+
+    let context = |e: reqwest::Error| format!("{} {}: {e}", request.method, request.url);
+    let response = builder.send().await.map_err(context)?;
+    let status = response.status().as_u16();
+    let headers = response
+        .headers()
+        .iter()
+        .map(|(k, v)| {
+            (
+                k.to_string(),
+                String::from_utf8_lossy(v.as_bytes()).into_owned(),
+            )
+        })
+        .collect();
+    let body = response.bytes().await.map_err(context)?;
+    Ok(host_http::Response {
+        status,
+        headers,
+        body: body.to_vec(),
+    })
 }
 
 struct Kube {
@@ -575,6 +632,101 @@ fn spawn(program: &Path, cwd: &Path, command: process::Command) -> Result<proces
     })
 }
 
+async fn spawn_async(
+    program: PathBuf,
+    cwd: PathBuf,
+    command: process::Command,
+) -> Result<process::Output, String> {
+    let mut child = tokio::process::Command::new(&program)
+        .args(&command.args)
+        .envs(command.env.iter().map(|(k, v)| (k, v)))
+        .env_remove("ORTZI_TOKEN")
+        .current_dir(&cwd)
+        .stdin(if command.stdin.is_some() {
+            ProcessStdio::piped()
+        } else {
+            ProcessStdio::inherit()
+        })
+        .stdout(stdio(command.stdout))
+        .stderr(stdio(command.stderr))
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|e| format!("{}: {e}", command.program))?;
+
+    if let Some(input) = command.stdin
+        && let Some(mut pipe) = child.stdin.take()
+    {
+        tokio::spawn(async move {
+            use tokio::io::AsyncWriteExt;
+            let _ = pipe.write_all(&input).await;
+        });
+    }
+
+    let output = child
+        .wait_with_output()
+        .await
+        .map_err(|e| format!("{}: {e}", command.program))?;
+    Ok(process::Output {
+        code: output.status.code(),
+        stdout: output.stdout,
+        stderr: output.stderr,
+    })
+}
+
+impl async_cli::ortzi::host::tasks::Host for State {}
+
+impl<U> async_cli::ortzi::host::tasks::HostWithStore<U> for HasSelf<State> {
+    async fn send(
+        accessor: &Accessor<U, Self>,
+        request: host_http::Request,
+    ) -> Result<host_http::Response, String> {
+        let (url, runtime, client) = accessor.with(|mut view| {
+            let state = view.get();
+            let url = state.sandbox.url(&request.url)?;
+            let tasks = state.tasks()?;
+            Ok::<_, String>((url, tasks.runtime.handle().clone(), tasks.client.clone()))
+        })?;
+        runtime
+            .spawn(http_send(client, url, request))
+            .await
+            .map_err(|e| format!("http: {e}"))?
+    }
+
+    async fn run(
+        accessor: &Accessor<U, Self>,
+        command: process::Command,
+    ) -> Result<process::Output, String> {
+        let (program, cwd, runtime) = accessor.with(|mut view| {
+            let state = view.get();
+            let (program, cwd) = state.sandbox.prepare(&command)?;
+            Ok::<_, String>((program, cwd, state.tasks()?.runtime.handle().clone()))
+        })?;
+        let name = command.program.clone();
+        runtime
+            .spawn(spawn_async(program, cwd, command))
+            .await
+            .map_err(|e| format!("{name}: {e}"))?
+    }
+
+    async fn sleep(accessor: &Accessor<U, Self>, ms: u32) {
+        let runtime = accessor.with(|mut view| {
+            view.get()
+                .tasks()
+                .map(|tasks| tasks.runtime.handle().clone())
+        });
+        let wait = std::time::Duration::from_millis(ms.into());
+        match runtime {
+            Ok(runtime) => {
+                // created inside the task: a tokio sleep needs the runtime's timer when it's made
+                let _ = runtime
+                    .spawn(async move { tokio::time::sleep(wait).await })
+                    .await;
+            }
+            Err(_) => std::thread::sleep(wait),
+        }
+    }
+}
+
 impl kube::Host for State {
     fn send(&mut self, request: kube::Request) -> Result<kube::Response, String> {
         let verb = KubeVerb::for_method(&request.method)
@@ -694,6 +846,15 @@ impl auth::Host for State {
 }
 
 impl State {
+    fn tasks(&mut self) -> Result<&Tasks, String> {
+        if self.tasks.is_none() {
+            self.tasks = Some(Tasks::new()?);
+        }
+        self.tasks
+            .as_ref()
+            .ok_or_else(|| "no task runtime".to_owned())
+    }
+
     fn runtime(&mut self) -> Result<&tokio::runtime::Runtime, String> {
         if self.tokens.is_none() {
             self.tokens = Some(
@@ -1031,11 +1192,7 @@ fn load(engine: &Engine, wasm: &Path) -> anyhow::Result<Component> {
 pub fn run(wasm: &Path, sandbox: Sandbox) -> anyhow::Result<i32> {
     let engine = engine()?;
     let component = load(&engine, wasm)?;
-
-    let mut linker = Linker::<State>::new(&engine);
-    wasmtime_wasi::p2::add_to_linker_sync(&mut linker)?;
-    Cli::add_to_linker::<_, HasSelf<State>>(&mut linker, |state| state)?;
-    linker.define_unknown_imports_as_traps(&component)?;
+    let is_async = component.get_export_index(None, ASYNC_EXPORT).is_some();
 
     let wasi = WasiCtx::builder()
         .inherit_stdio()
@@ -1055,13 +1212,17 @@ pub fn run(wasm: &Path, sandbox: Sandbox) -> anyhow::Result<i32> {
             http: None,
             server: None,
             tokens: None,
+            tasks: None,
             pulls: vec![],
             docker_login: None,
         },
     );
 
-    let cli = Cli::instantiate(&mut store, &component, &linker)?;
-    let result = cli.wasi_cli_run().call_run(&mut store);
+    let result = if is_async {
+        run_async(&engine, &component, &mut store)
+    } else {
+        run_blocking(&engine, &component, &mut store)
+    };
     store.data_mut().close();
 
     match result {
@@ -1072,6 +1233,42 @@ pub fn run(wasm: &Path, sandbox: Sandbox) -> anyhow::Result<i32> {
             None => bail!("{e:?}"),
         },
     }
+}
+
+/// Packages built before tasks existed: a synchronous wasi:cli/run.
+fn run_blocking(
+    engine: &Engine,
+    component: &Component,
+    store: &mut Store<State>,
+) -> wasmtime::Result<Result<(), ()>> {
+    let mut linker = Linker::<State>::new(engine);
+    wasmtime_wasi::p2::add_to_linker_sync(&mut linker)?;
+    Cli::add_to_linker::<_, HasSelf<State>>(&mut linker, |state| state)?;
+    linker.define_unknown_imports_as_traps(component)?;
+
+    let cli = Cli::instantiate(&mut *store, component, &linker)?;
+    cli.wasi_cli_run().call_run(&mut *store)
+}
+
+/// Packages with an async entry point. Driven by a plain executor on this thread rather than
+/// tokio, so the synchronous host functions can still block on their own runtimes, while tasks
+/// run on the task runtime's threads.
+fn run_async(
+    engine: &Engine,
+    component: &Component,
+    store: &mut Store<State>,
+) -> wasmtime::Result<Result<(), ()>> {
+    let mut linker = Linker::<State>::new(engine);
+    wasmtime_wasi::p2::add_to_linker_async(&mut linker)?;
+    async_cli::CliAsync::add_to_linker::<_, HasSelf<State>>(&mut linker, |state| state)?;
+    linker.define_unknown_imports_as_traps(component)?;
+
+    futures::executor::block_on(async {
+        let cli = async_cli::CliAsync::instantiate_async(&mut *store, component, &linker).await?;
+        store
+            .run_concurrent(async move |store| cli.ortzi_host_run().call_run(store).await)
+            .await?
+    })
 }
 
 #[cfg(test)]

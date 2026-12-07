@@ -1,15 +1,12 @@
 #!/usr/bin/env node
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { _setPreopens } from '@bytecodealliance/preview2-shim/filesystem';
-import { componentize } from '@bytecodealliance/componentize-js';
+import { componentize } from 'componentize-qjs';
 import { build } from 'esbuild';
-
-_setPreopens({ '/': '/' });
 
 const { values } = parseArgs({
   options: {
@@ -33,17 +30,22 @@ try {
     platform: 'neutral',
     mainFields: ['module', 'main'],
     alias: { debug: fileURLToPath(new URL('./stubs/debug.js', import.meta.url)) },
+    // QuickJS has no console, TextEncoder, TextDecoder, timers or URL; bundles get the ones they use
+    inject: ['./src/globals.js', './src/url.js'].map((file) =>
+      fileURLToPath(new URL(file, import.meta.url)),
+    ),
     target: 'es2022',
     outfile: bundle,
     external: ['ortzi:*', 'wasi:*'],
     logLevel: 'warning',
   });
 
+  // QuickJS with component-model async: tasks imports return promises, run is awaited
   const { component } = await componentize({
-    sourcePath: bundle,
     witPath: fileURLToPath(new URL('./wit', import.meta.url)),
-    worldName: 'guest',
-    disableFeatures: ['http', 'fetch-event'],
+    world: 'guest-async',
+    jsSource: await readFile(bundle, 'utf8'),
+    jsPath: bundle,
   });
 
   const out = resolve(values.out);

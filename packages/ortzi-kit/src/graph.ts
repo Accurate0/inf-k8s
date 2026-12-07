@@ -1,4 +1,4 @@
-import { authToken, env, httpSend } from '@ortzi/host';
+import { authToken, env, httpSend, httpSendAsync } from '@ortzi/host';
 import { GRAPH_URL, type GraphQLBody, type GraphQLResponse, graphqlFailed } from './graphql';
 
 export interface GraphQLSent<T> {
@@ -49,4 +49,38 @@ export function graphql<T = unknown>(
   }
 
   return sent.response.data;
+}
+
+/** graphql, without blocking the package's other work. */
+export async function graphqlAsync<T = unknown>(
+  query: string,
+  variables?: Record<string, unknown>,
+  options: { url?: string; token?: string } = {},
+): Promise<T> {
+  const sent = await httpSendAsync({
+    method: 'POST',
+    url: options.url ?? env().GRAPH_URL ?? GRAPH_URL,
+    headers: {
+      authorization: `Bearer ${options.token ?? authToken()}`,
+      'content-type': 'application/json',
+      accept: 'application/json',
+    },
+    body: JSON.stringify({ query, ...(variables ? { variables } : {}) }),
+    timeoutMs: 60_000,
+  });
+
+  let response: GraphQLResponse<T> | undefined;
+  try {
+    response = JSON.parse(sent.body);
+  } catch {
+    response = undefined;
+  }
+  if (graphqlFailed(sent.status, response) || response?.data === undefined) {
+    const error = response?.errors?.[0];
+    const code = error?.extensions?.code ? ` (${error.extensions.code})` : '';
+    throw new Error(
+      `graph request failed: ${error?.message ?? `${sent.status} ${sent.body}`}${code}`,
+    );
+  }
+  return response.data;
 }

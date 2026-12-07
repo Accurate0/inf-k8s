@@ -6,6 +6,7 @@ import * as hostAuth from 'ortzi:host/auth@0.1.0';
 import * as hostRegistry from 'ortzi:host/registry@0.1.0';
 import * as hostServe from 'ortzi:host/serve@0.1.0';
 import * as process from 'ortzi:host/process@0.1.0';
+import * as hostTasks from 'ortzi:host/tasks@0.1.0';
 import { getStderr } from 'wasi:cli/stderr@0.2.12';
 import { getStdin } from 'wasi:cli/stdin@0.2.12';
 import { getStdout } from 'wasi:cli/stdout@0.2.12';
@@ -40,6 +41,15 @@ export class CommandError extends Error {
 
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
+
+async function unwrapAsync<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (e) {
+    const payload = (e as { payload?: unknown }).payload;
+    throw new Error(typeof payload === 'string' ? payload : String(e));
+  }
+}
 
 function unwrap<T>(call: () => T): T {
   try {
@@ -104,6 +114,28 @@ export function runAll(runs: Run[]): Output[] {
     return decode(program, result.val, options);
   });
 }
+
+/** run, without blocking the package's other work: a slow command doesn't freeze a live view. */
+export async function runAsync(
+  program: string,
+  args: string[] = [],
+  options: RunOptions = {},
+): Promise<Output> {
+  const raw = await unwrapAsync(() => hostTasks.run(command(program, args, options)));
+  return decode(program, raw, options);
+}
+
+/** capture, without blocking the package's other work. */
+export async function captureAsync(
+  program: string,
+  args: string[] = [],
+  options: RunOptions = {},
+): Promise<string> {
+  return (await runAsync(program, args, { stderr: 'piped', ...options, stdout: 'piped' })).stdout;
+}
+
+/** Waits without blocking the package's other work. */
+export const sleep = (ms: number): Promise<void> => hostTasks.sleep(Math.max(0, Math.round(ms)));
 
 export function capture(program: string, args: string[] = [], options: RunOptions = {}): string {
   return run(program, args, { stderr: 'piped', ...options, stdout: 'piped' }).stdout;
@@ -176,17 +208,29 @@ export interface HttpBytesResponse {
   body: Uint8Array;
 }
 
+function httpRequest(request: HttpRequest): hostHttp.Request {
+  return {
+    method: request.method ?? 'GET',
+    url: request.url,
+    headers: Object.entries(request.headers ?? {}),
+    body: typeof request.body === 'string' ? encoder.encode(request.body) : request.body,
+    timeoutMs: request.timeoutMs,
+  };
+}
+
 export function httpSendBytes(request: HttpRequest): HttpBytesResponse {
-  const raw = unwrap(() =>
-    hostHttp.send({
-      method: request.method ?? 'GET',
-      url: request.url,
-      headers: Object.entries(request.headers ?? {}),
-      body: typeof request.body === 'string' ? encoder.encode(request.body) : request.body,
-      timeoutMs: request.timeoutMs,
-    }),
-  );
+  const raw = unwrap(() => hostHttp.send(httpRequest(request)));
   return { status: raw.status, headers: Object.fromEntries(raw.headers), body: raw.body };
+}
+
+/** httpSend, without blocking the package's other work. */
+export async function httpSendAsync(request: HttpRequest): Promise<HttpResponse> {
+  const raw = await unwrapAsync(() => hostTasks.send(httpRequest(request)));
+  return {
+    status: raw.status,
+    headers: Object.fromEntries(raw.headers),
+    body: decoder.decode(raw.body),
+  };
 }
 
 export function httpSend(request: HttpRequest): HttpResponse {
@@ -421,11 +465,14 @@ export function parseArgs<F extends Flags>(
   return { values: values as never, positionals };
 }
 
-export function main(body: () => void | number): { run(): void } {
+/** The package's entry point: export it as `run`. The body may be async. */
+export function main(body: () => void | number | Promise<void | number>): {
+  run(): Promise<void>;
+} {
   return {
-    run() {
+    async run() {
       try {
-        const code = body();
+        const code = await body();
         if (typeof code === 'number' && code !== 0) {
           exit(code);
         }

@@ -15,6 +15,7 @@ allowBuilds:
   grpc-tools: true
   protobufjs: true
   esbuild: true
+  core-js-pure: false
 
 overrides:
   "@bytecodealliance/jco": 1.38.0
