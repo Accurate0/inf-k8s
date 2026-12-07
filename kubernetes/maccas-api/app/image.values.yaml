@@ -12,8 +12,8 @@ images:
     tag: v1.0.1767-259d2aa # {"$imagepolicy": "flux-system:maccas-api-maccas-recommendations:tag"}
     digest: sha256:67f1190d9df8fc714cede3b62f88044bacb3e5fe06da7ef5bf35a5fda3fdbabd # {"$imagepolicy": "flux-system:maccas-api-maccas-recommendations:digest"}
   registry.anurag.sh/containers/maccas-migration:
-    tag: v1.0.1767-259d2aa # {"$imagepolicy": "flux-system:maccas-api-maccas-migration:tag"}
-    digest: sha256:1e27a403b925c2772ad84e8394aef5e64dc649d27da1b580628d51a25905c203 # {"$imagepolicy": "flux-system:maccas-api-maccas-migration:digest"}
+    tag: v1.0.1768-96e2d15 # {"$imagepolicy": "flux-system:maccas-api-maccas-migration:tag"}
+    digest: sha256:ad085871820f6ec0fcc126ad30c3b2e62f3a2c5ce91a9b0f1512039215c96d15 # {"$imagepolicy": "flux-system:maccas-api-maccas-migration:digest"}
   registry.anurag.sh/containers/maccas-clustering:
     tag: v1.0.7-1e4d89f # {"$imagepolicy": "flux-system:maccas-api-maccas-clustering:tag"}
     digest: sha256:aaaf65454280b7351fd77b11c618c8290250b7492fe2db7e2c9f7448835c9cc3 # {"$imagepolicy": "flux-system:maccas-api-maccas-clustering:digest"}
