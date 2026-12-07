@@ -72,6 +72,10 @@ resources:
         - {name: kubernetes:workload:write, description: restart workloads, grantedBy: [{groups: [platform_admins]}]}
         - {name: kubernetes:log:read, description: read container logs, grantedBy: [{groups: [platform_admins]}]}
         - {name: forgejo:run:write, description: rerun and cancel ci runs, grantedBy: [{groups: [platform_admins]}]}
+        - name: forgejo:runner:write
+          description: register and remove ephemeral ci runners
+          grantedBy:
+            - {groups: [platform_admins]}
         - name: kubernetes:node:read
           description: read cluster nodes, their conditions, capacity, usage and pods
           grantedBy:

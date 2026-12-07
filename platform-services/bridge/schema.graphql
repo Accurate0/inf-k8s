@@ -43,6 +43,13 @@ type Query {
 	forgejoPullRequest(repository: String!, number: Int!): ForgejoPullRequest
 		@requiresScopes(scopes: [["forgejo:pull:read"]])
 		@cost(weight: 5)
+	"""
+	Jobs waiting for a runner, across every repository, whose runs-on labels are all among labels (every waiting job if none are given).
+	"""
+	forgejoWorkflowQueuedJobs(labels: [String!]): [ForgejoWorkflowQueuedJob!]
+		@requiresScopes(scopes: [["forgejo:run:read"]])
+		@cost(weight: 5)
+		@listSize(assumedSize: 20)
 	kubernetesNodes: [KubernetesNode!]
 		@requiresScopes(scopes: [["kubernetes:node:read"]])
 		@listSize(assumedSize: 5)
@@ -152,6 +159,18 @@ type Mutation {
 	"""
 	forgejoWorkflowRun(repository: String!, workflow: String!, ref: String): ForgejoWorkflowRun
 		@requiresScopes(scopes: [["forgejo:run:write"]])
+		@cost(weight: 10)
+	"""
+	Registers an ephemeral instance-wide runner named ortzi-ci-<name>. Forgejo gives it one job and deletes it once that job is done.
+	"""
+	forgejoRunnerRegister(name: String!): ForgejoRunnerRegistration
+		@requiresScopes(scopes: [["forgejo:runner:write"]])
+		@cost(weight: 10)
+	"""
+	Deletes a runner forgejoRunnerRegister made; true even if Forgejo already removed it after its job.
+	"""
+	forgejoRunnerDelete(id: ID!): Boolean
+		@requiresScopes(scopes: [["forgejo:runner:write"]])
 		@cost(weight: 10)
 }
 
@@ -609,6 +628,31 @@ type ForgejoCommit implements Node
 	committedAt: DateTime
 	url: String!
 	workflowRuns: [ForgejoWorkflowRun!] @cost(weight: 5) @listSize(assumedSize: 5)
+}
+
+"""
+A job no runner has picked up yet.
+"""
+type ForgejoWorkflowQueuedJob @requiresScopes(scopes: [["forgejo:run:read"]]) {
+	id: ID!
+	name: String!
+	"""
+	Passed to `forgejo-runner one-job --handle` to ask for this job.
+	"""
+	handle: String
+	runsOn: [String!]!
+	url: String
+}
+
+"""
+What a runner needs to connect: its uuid and token, and the Forgejo url.
+"""
+type ForgejoRunnerRegistration @requiresScopes(scopes: [["forgejo:runner:write"]]) {
+	id: ID!
+	name: String!
+	uuid: String!
+	token: String!
+	url: String!
 }
 
 type ForgejoWorkflowRun implements Node

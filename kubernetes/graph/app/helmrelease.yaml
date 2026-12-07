@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-12-06T13:35:01.306Z
+# generated at 2026-12-07T14:02:30.935Z
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/helm.toolkit.fluxcd.io/helmrelease_v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -368,6 +368,7 @@ spec:
             - forgejo:pull:read
             - forgejo:run:read
             - forgejo:run:write
+            - forgejo:runner:write
             - gateway:certificate:read
             - gateway:route:read
             - graph:schema:read

@@ -963,6 +963,14 @@ export function resolvers(sources: Sources): Resolvers {
       forgejoRepository: (_, { fullName }: { fullName: string }) => repositoryOf(fullName),
       forgejoPullRequest: (_, { repository, number }: { repository: string; number: number }) =>
         pullOf(repository, number),
+      forgejoWorkflowQueuedJobs: async (_, { labels }: { labels?: string[] | null }) =>
+        (await forgejo.queuedJobs(labels ?? [])).map((job) => ({
+          id: String(job.id),
+          name: job.name,
+          handle: job.handle || null,
+          runsOn: job.runs_on ?? [],
+          url: job.html_url ?? null,
+        })),
       _entities: (_, { representations }: { representations: Representation[] }) =>
         Promise.all(representations.map(entity)),
       _service: () => ({ sdl: '' }),
@@ -1054,6 +1062,34 @@ export function resolvers(sources: Sources): Resolvers {
         }
         const id = await forgejo.dispatch(args.repository, args.workflow, ref);
         return freshRun(args.repository, id);
+      },
+      forgejoRunnerRegister: async (_, args: { name: string }, context: Context) => {
+        audit(context, 'forgejoRunnerRegister', args);
+        const suffix = args.name.toLowerCase().replace(/[^a-z0-9.-]+/g, '-').slice(0, 48);
+        if (!/[a-z0-9]/.test(suffix)) {
+          throw userError('name needs a letter or digit');
+        }
+        const name = `ortzi-ci-${suffix}`;
+        const runner = await forgejo.registerRunner(
+          name,
+          `ephemeral runner from ortzi ci run, for ${context.principal.subject}`,
+        );
+        return {
+          id: String(runner.id),
+          name,
+          uuid: runner.uuid,
+          token: runner.token,
+          url: forgejo.publicUrl,
+        };
+      },
+      forgejoRunnerDelete: async (_, args: { id: string }, context: Context) => {
+        audit(context, 'forgejoRunnerDelete', args);
+        const id = Number(args.id);
+        if (!Number.isSafeInteger(id) || id <= 0) {
+          throw userError(`${args.id} is not a runner id`);
+        }
+        await forgejo.deleteRunner(id);
+        return true;
       },
     },
 

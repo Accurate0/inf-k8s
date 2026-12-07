@@ -9,6 +9,7 @@ packages:
   - ortzi-graph
   - ortzi-s3
   - ortzi-cluster
+  - ortzi-ci
 
 allowBuilds:
   grpc-tools: true

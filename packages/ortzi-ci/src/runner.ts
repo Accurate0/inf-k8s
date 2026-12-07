@@ -1,0 +1,164 @@
+// What `ortzi ci run` hands docker, kept free of host calls so it can be tested under node.
+
+// renovate: datasource=docker depName=data.forgejo.org/forgejo/runner
+export const RUNNER_IMAGE = 'data.forgejo.org/forgejo/runner:13.2.0';
+// the job image the fleet runners map every label to (ansible/local/roles/forgejo-runner)
+export const JOB_IMAGE =
+  'registry.anurag.sh/ghcr/bjw-s-labs/forgejo-runner:ubuntu-24.04@sha256:4288050ddd71ac2e5f42465c474aec8b838792dec85bb284405db7c180138580';
+export const DEFAULT_LABELS = ['ubuntu-latest', 'default', 'docker', 'multiarch'];
+export const CONTAINER_PREFIX = 'ortzi-ci-';
+export const LABEL_RUNNER = 'ortzi.ci.runner';
+export const LABEL_JOB = 'ortzi.ci.job';
+export const LABEL_URL = 'ortzi.ci.url';
+
+export interface QueuedJob {
+  id: string;
+  name: string;
+  handle?: string | null;
+  runsOn: string[];
+  url?: string | null;
+}
+
+export interface Registration {
+  id: string;
+  name: string;
+  uuid: string;
+  token: string;
+  url: string;
+}
+
+// `one-job` takes its connection from flags, so the config only says how jobs run. Cache is
+// off: the build cache is on the LAN and its secret stays on the fleet runners.
+export const CONFIG = `log:
+  level: info
+runner:
+  capacity: 1
+  timeout: 3h
+  shutdown_timeout: 3m
+cache:
+  enabled: false
+container:
+  # empty gives each job its own network, so services resolve by name (e.g. db)
+  network: ""
+  docker_host: automount
+  force_pull: true
+`;
+
+export function parseLabels(value: string | undefined): string[] {
+  if (value === undefined) {
+    return DEFAULT_LABELS;
+  }
+  const labels = [
+    ...new Set(
+      value
+        .split(',')
+        .map((label) => label.trim())
+        .filter(Boolean),
+    ),
+  ];
+  if (!labels.length) {
+    throw new Error('--labels needs at least one label');
+  }
+  for (const label of labels) {
+    if (!/^[A-Za-z0-9._-]+$/.test(label)) {
+      throw new Error(`label ${label} has characters a runner label can't`);
+    }
+  }
+  return labels;
+}
+
+/** The queued jobs to start runners for now: ones not already handed a runner, up to the free slots. */
+export function toStart(queued: QueuedJob[], claimed: Set<string>, free: number): QueuedJob[] {
+  return queued.filter((job) => job.handle && !claimed.has(job.handle)).slice(0, Math.max(free, 0));
+}
+
+export interface RunnerMounts {
+  /** host dir holding the runner's token file */
+  dir: string;
+  /** host path of CONFIG */
+  config: string;
+  /** host dir holding a docker config.json that can pull JOB_IMAGE */
+  dockerConfig: string;
+}
+
+export function dockerRunArgs(
+  runner: Registration,
+  job: QueuedJob,
+  labels: string[],
+  mounts: RunnerMounts,
+): string[] {
+  return [
+    'run',
+    '--detach',
+    '--name',
+    `${CONTAINER_PREFIX}${runner.id}`,
+    '--label',
+    `${LABEL_RUNNER}=${runner.id}`,
+    '--label',
+    `${LABEL_JOB}=${job.name}`,
+    '--label',
+    `${LABEL_URL}=${job.url ?? ''}`,
+    '--user',
+    '0:0',
+    '--volume',
+    `${mounts.dir}:/data:ro`,
+    '--volume',
+    `${mounts.config}:/config.yml:ro`,
+    '--volume',
+    `${mounts.dockerConfig}:/docker:ro`,
+    '--volume',
+    '/var/run/docker.sock:/var/run/docker.sock',
+    '--env',
+    'DOCKER_CONFIG=/docker',
+    RUNNER_IMAGE,
+    'forgejo-runner',
+    'one-job',
+    '--config',
+    '/config.yml',
+    '--url',
+    runner.url,
+    '--uuid',
+    runner.uuid,
+    '--token-url',
+    'file:///data/token',
+    '--handle',
+    job.handle!,
+    ...labels.flatMap((label) => ['--label', `${label}:docker://${JOB_IMAGE}`]),
+  ];
+}
+
+export const PS_FORMAT = [
+  '{{.Names}}',
+  '{{.State}}',
+  `{{.Label "${LABEL_RUNNER}"}}`,
+  `{{.Label "${LABEL_JOB}"}}`,
+  `{{.Label "${LABEL_URL}"}}`,
+].join('\t');
+
+export interface Container {
+  name: string;
+  state: string;
+  runner: string;
+  job: string;
+  url: string;
+}
+
+/** Parses `docker ps --format PS_FORMAT` into the containers this command started. */
+export function parsePs(output: string): Container[] {
+  return output
+    .split('\n')
+    .filter((line) => line.trim())
+    .map((line) => {
+      const [name = '', state = '', runner = '', job = '', url = ''] = line.split('\t');
+      return { name, state, runner, job, url };
+    })
+    .filter((row) => row.name.startsWith(CONTAINER_PREFIX) && row.runner);
+}
+
+/** How a finished `one-job` container went, from its exit code and the end of its log. */
+export function outcome(code: number, logTail: string): 'ran' | 'taken' | 'failed' {
+  if (code === 0) {
+    return 'ran';
+  }
+  return /no task received/i.test(logTail) ? 'taken' : 'failed';
+}

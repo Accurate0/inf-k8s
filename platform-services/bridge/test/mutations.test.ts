@@ -167,3 +167,71 @@ test('mutations need write scopes', async () => {
     await s.close();
   }
 });
+
+test('queued jobs are the waiting ones for the labels', async () => {
+  const s = await stack();
+  try {
+    const { body } = await s.post(
+      READ,
+      'query { forgejoWorkflowQueuedJobs(labels: ["docker", "ubuntu-latest"]) { id name handle runsOn url } }',
+    );
+    assert.equal(body.errors, undefined, JSON.stringify(body.errors));
+    assert.deepEqual(body.data.forgejoWorkflowQueuedJobs, [
+      { id: '9001', name: 'build', handle: 'h-9001', runsOn: ['docker'], url: 'https://git/jobs/9001' },
+    ]);
+  } finally {
+    await s.close();
+  }
+});
+
+test('runners register as ephemeral and are deleted by id', async () => {
+  const s = await stack();
+  const scopes = `${READ} forgejo:runner:write`;
+  try {
+    const registered = await s.post(
+      scopes,
+      'mutation { forgejoRunnerRegister(name: "MacBook Pro") { id name uuid token url } }',
+    );
+    assert.equal(registered.body.errors, undefined, JSON.stringify(registered.body.errors));
+    assert.deepEqual(registered.body.data.forgejoRunnerRegister, {
+      id: '41',
+      name: 'ortzi-ci-macbook-pro',
+      uuid: '6f1c1b1e-2f5a-4d63-9a64-0d1f6b7d3e11',
+      token: 'runner-token',
+      url: 'https://git.example.test',
+    });
+
+    const deleted = await s.post(scopes, 'mutation { forgejoRunnerDelete(id: "41") }');
+    assert.equal(deleted.body.errors, undefined, JSON.stringify(deleted.body.errors));
+    assert.equal(deleted.body.data.forgejoRunnerDelete, true);
+
+    assert.deepEqual(
+      s.forgejoCalls.filter((call) => call.method !== 'GET'),
+      [
+        { method: 'POST', url: 'https://git/api/v1/admin/actions/runners' },
+        { method: 'DELETE', url: 'https://git/api/v1/admin/actions/runners/41' },
+      ],
+    );
+
+    const bad = await s.post(scopes, 'mutation { forgejoRunnerDelete(id: "abc") }');
+    assert.equal(bad.body.errors[0].extensions.code, 'BAD_USER_INPUT');
+  } finally {
+    await s.close();
+  }
+});
+
+test('runner mutations need forgejo:runner:write', async () => {
+  const s = await stack();
+  try {
+    for (const mutation of [
+      'forgejoRunnerRegister(name: "laptop") { token }',
+      'forgejoRunnerDelete(id: "41")',
+    ]) {
+      const { body } = await s.post(BOTH, `mutation { ${mutation} }`);
+      assert.equal(body.errors[0].extensions.code, 'FORBIDDEN', mutation);
+    }
+    assert.equal(s.forgejoCalls.filter((call) => call.method !== 'GET').length, 0);
+  } finally {
+    await s.close();
+  }
+});

@@ -301,9 +301,11 @@
         "ForgejoPullRequest.statuses",
         "ForgejoPullRequest.workflowRuns",
         "ForgejoRepository",
+        "ForgejoWorkflowQueuedJob",
         "ForgejoWorkflowRun",
         "Query.forgejoCommit",
         "Query.forgejoRepository",
+        "Query.forgejoWorkflowQueuedJobs",
         "Query.forgejoWorkflowRuns"
       ]
     },
@@ -322,6 +324,23 @@
         "Mutation.forgejoWorkflowCancel",
         "Mutation.forgejoWorkflowRerun",
         "Mutation.forgejoWorkflowRun"
+      ]
+    },
+    {
+      "name": "forgejo:runner:write",
+      "description": "register and remove ephemeral ci runners",
+      "subgraph": "bridge",
+      "groups": [
+        "platform_admins"
+      ],
+      "clients": [
+        "console",
+        "graph"
+      ],
+      "fields": [
+        "ForgejoRunnerRegistration",
+        "Mutation.forgejoRunnerDelete",
+        "Mutation.forgejoRunnerRegister"
       ]
     },
     {

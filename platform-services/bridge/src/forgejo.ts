@@ -57,6 +57,23 @@ export interface ForgejoStatusJson {
   target_url?: string;
 }
 
+export interface ForgejoQueuedJobJson {
+  id: number;
+  name: string;
+  handle?: string;
+  run_id: number;
+  repo_id: number;
+  runs_on?: string[] | null;
+  status: string;
+  html_url?: string;
+}
+
+export interface ForgejoRunnerJson {
+  id: number;
+  uuid: string;
+  token: string;
+}
+
 const TIMEOUT_MS = 8_000;
 const TTL_MS = 15_000;
 const IMMUTABLE_TTL_MS = 24 * 60 * 60_000;
@@ -270,6 +287,48 @@ export class Forgejo {
 
     this.#forgetActions(repository);
     return ((await response.json()) as { id: number }).id;
+  }
+
+  /** Jobs waiting for a runner whose runs-on labels are all in `labels` (every waiting job if empty). */
+  async queuedJobs(labels: string[]): Promise<ForgejoQueuedJobJson[]> {
+    const query = labels.length ? `?labels=${encodeURIComponent(labels.join(','))}` : '';
+    const response = await this.#request(
+      `/admin/actions/runners/jobs${query}`,
+      '/admin/actions/runners/jobs',
+    );
+    if (!response.ok) {
+      throw new Error(`forgejo queued jobs returned ${response.status}`);
+    }
+    // the endpoint returns running jobs too
+    return ((await response.json()) as ForgejoQueuedJobJson[]).filter(
+      (job) => job.status === 'waiting',
+    );
+  }
+
+  /** Registers a global ephemeral runner: Forgejo gives it one job, then deletes it. */
+  async registerRunner(name: string, description: string): Promise<ForgejoRunnerJson> {
+    const response = await this.#request(
+      '/admin/actions/runners',
+      '/admin/actions/runners',
+      'POST',
+      { name, description, ephemeral: true },
+    );
+    if (!response.ok) {
+      throw new Error(`forgejo runner registration returned ${response.status}`);
+    }
+    return (await response.json()) as ForgejoRunnerJson;
+  }
+
+  /** Deletes a runner; one Forgejo already removed after its job is not an error. */
+  async deleteRunner(id: number): Promise<void> {
+    const response = await this.#request(
+      `/admin/actions/runners/${id}`,
+      '/admin/actions/runners/{runner_id}',
+      'DELETE',
+    );
+    if (!response.ok && response.status !== 404) {
+      throw new Error(`forgejo delete of runner ${id} returned ${response.status}`);
+    }
   }
 
   #forgetActions(repository: string) {
