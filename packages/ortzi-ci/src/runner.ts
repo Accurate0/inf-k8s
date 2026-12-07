@@ -96,7 +96,7 @@ export function dockerRunArgs(
   job: QueuedJob,
   labels: string[],
   mounts: RunnerMounts,
-  /** docker's own platform, e.g. linux/arm64, so jobs run natively instead of emulated amd64 */
+  /** the platform jobs run as, e.g. linux/amd64; the runner guesses badly without one */
   platform: string,
 ): string[] {
   return [

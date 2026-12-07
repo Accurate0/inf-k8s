@@ -40,7 +40,8 @@ flags:
   --slots N          jobs to run at once (default 8)
   --labels A,B       runs-on labels to serve (default ubuntu-latest,default,docker,multiarch)
   --drain            exit once the queue is empty instead of waiting for more jobs
-  --interval SECS    how often to check the queue (default 2)`;
+  --interval SECS    how often to check the queue (default 2)
+  --platform P       platform jobs run as (default linux/amd64, like the fleet)`;
 
 const DIR = '~/.config/ortzi/ci';
 const PULL_CONFIG_TTL_MS = 30 * 60_000;
@@ -51,6 +52,7 @@ interface Options {
   labels: string[];
   drain: boolean;
   interval: number;
+  platform: string;
 }
 
 function positive(value: string | undefined, fallback: number, flag: string): number {
@@ -122,12 +124,9 @@ async function ciRun(options: Options): Promise<number> {
   fs.write(`${DIR}/config.yml`, CONFIG);
 
   const host = capture('hostname', ['-s']).trim() || 'local';
-  // jobs run as docker's own platform; without it the runner defaults to emulated amd64
-  const platform = capture('docker', [
-    'version',
-    '--format',
-    '{{.Server.Os}}/{{.Server.Arch}}',
-  ]).trim();
+  // workflows assume the fleet's amd64 (ortzi itself has no arm64 build); Apple silicon runs
+  // these through Rosetta
+  const platform = options.platform;
   let dockerConfig = { dir: '', at: 0 };
   const freshDockerConfig = () => {
     if (Date.now() - dockerConfig.at > PULL_CONFIG_TTL_MS) {
@@ -435,6 +434,7 @@ export const run = cli({
     labels: { type: 'string' },
     drain: { type: 'boolean' },
     interval: { type: 'string' },
+    platform: { type: 'string' },
   },
   setup: () => undefined,
   commands: {
@@ -450,6 +450,7 @@ export const run = cli({
         labels,
         drain: values.drain ?? false,
         interval: positive(values.interval, 2, '--interval'),
+        platform: values.platform ?? 'linux/amd64',
       });
     },
   },
