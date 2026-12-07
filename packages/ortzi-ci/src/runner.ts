@@ -89,6 +89,8 @@ export function dockerRunArgs(
   job: QueuedJob,
   labels: string[],
   mounts: RunnerMounts,
+  /** docker's own platform, e.g. linux/arm64, so jobs run natively instead of emulated amd64 */
+  platform: string,
 ): string[] {
   return [
     'run',
@@ -104,7 +106,8 @@ export function dockerRunArgs(
     '--user',
     '0:0',
     '--volume',
-    `${mounts.dir}:/data:ro`,
+    // not /data: that's the runner's working dir, where it caches actions
+    `${mounts.dir}:/secrets:ro`,
     '--volume',
     `${mounts.config}:/config.yml:ro`,
     '--volume',
@@ -123,10 +126,13 @@ export function dockerRunArgs(
     '--uuid',
     runner.uuid,
     '--token-url',
-    'file:///data/token',
+    'file:///secrets/token',
     '--handle',
     job.handle!,
-    ...labels.flatMap((label) => ['--label', `${label}:docker://${JOB_IMAGE}`]),
+    ...labels.flatMap((label) => [
+      '--label',
+      `${label}:docker://${JOB_IMAGE}?platform=${platform}`,
+    ]),
   ];
 }
 

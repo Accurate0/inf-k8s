@@ -53,6 +53,7 @@ test('each runner runs one-job for its handle with every label mapped to the job
       config: '/Users/me/.config/ortzi/ci/config.yml',
       dockerConfig: '/tmp/pull',
     },
+    'linux/arm64',
   );
   assert.equal(args.includes('secret'), false, 'the token goes through a file, not argv');
   assert.deepEqual(args.slice(0, 4), ['run', '--detach', '--name', 'ortzi-ci-41']);
@@ -67,15 +68,15 @@ test('each runner runs one-job for its handle with every label mapped to the job
     '--uuid',
     'u-41',
     '--token-url',
-    'file:///data/token',
+    'file:///secrets/token',
     '--handle',
     'h1',
     '--label',
-    `docker:docker://${JOB_IMAGE}`,
+    `docker:docker://${JOB_IMAGE}?platform=linux/arm64`,
     '--label',
-    `multiarch:docker://${JOB_IMAGE}`,
+    `multiarch:docker://${JOB_IMAGE}?platform=linux/arm64`,
   ]);
-  assert.ok(args.includes('/Users/me/.config/ortzi/ci/41:/data:ro'));
+  assert.ok(args.includes('/Users/me/.config/ortzi/ci/41:/secrets:ro'));
   assert.ok(args.includes('/tmp/pull:/docker:ro'));
 });
 

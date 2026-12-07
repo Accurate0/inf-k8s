@@ -117,6 +117,12 @@ function ciRun(options: Options): number {
   fs.write(`${DIR}/config.yml`, CONFIG);
 
   const host = capture('hostname', ['-s']).trim() || 'local';
+  // jobs run as docker's own platform; without it the runner defaults to emulated amd64
+  const platform = capture('docker', [
+    'version',
+    '--format',
+    '{{.Server.Os}}/{{.Server.Arch}}',
+  ]).trim();
   let dockerConfig = { dir: '', at: 0 };
   const freshDockerConfig = () => {
     if (Date.now() - dockerConfig.at > PULL_CONFIG_TTL_MS) {
@@ -212,7 +218,7 @@ function ciRun(options: Options): number {
   }
 
   console.log(
-    `serving ${options.labels.join(', ')} with up to ${options.slots} job(s) at once${options.watch ? ', until stopped' : ''}`,
+    `serving ${options.labels.join(', ')} on ${platform} with up to ${options.slots} job(s) at once${options.watch ? ', until stopped' : ''}`,
   );
 
   for (;;) {
@@ -237,11 +243,17 @@ function ciRun(options: Options): number {
       fs.write(`${DIR}/${runner.id}/token`, runner.token);
       const started = exec(
         'docker',
-        dockerRunArgs(runner, job, options.labels, {
-          dir: `${hostDir}/${runner.id}`,
-          config: `${hostDir}/config.yml`,
-          dockerConfig: freshDockerConfig(),
-        }),
+        dockerRunArgs(
+          runner,
+          job,
+          options.labels,
+          {
+            dir: `${hostDir}/${runner.id}`,
+            config: `${hostDir}/config.yml`,
+            dockerConfig: freshDockerConfig(),
+          },
+          platform,
+        ),
         { stdout: 'null', stderr: 'piped', check: false },
       );
       if (!started.ok) {
