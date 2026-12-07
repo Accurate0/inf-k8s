@@ -1,4 +1,4 @@
-import { capture, env, fs, pullConfig, run as exec, runAll } from '@ortzi/host';
+import { capture, env, fs, pullConfig, run as exec } from '@ortzi/host';
 import { cli, graphql, UsageError } from '@ortzi/kit';
 import {
   CONFIG,
@@ -126,16 +126,30 @@ function ciRun(options: Options): number {
     return dockerConfig.dir;
   };
 
-  // pull both up front so the first jobs start as fast as the fleet's would
-  console.log('pulling the runner and job images');
-  runAll([
-    { program: 'docker', args: ['pull', '--quiet', RUNNER_IMAGE], options: { stdout: 'null' } },
-    {
-      program: 'docker',
-      args: ['--config', freshDockerConfig(), 'pull', '--quiet', JOB_IMAGE],
-      options: { stdout: 'null' },
-    },
-  ]);
+  // pull up front so the first jobs start as fast as the fleet's would; the job image is ~3GB
+  // --config swaps out the whole docker config, current context included, so pin the endpoint
+  const dockerHost = capture('docker', [
+    'context',
+    'inspect',
+    '--format',
+    '{{.Endpoints.docker.Host}}',
+  ]).trim();
+  for (const [image, config] of [
+    [RUNNER_IMAGE, []],
+    [JOB_IMAGE, ['--config', freshDockerConfig()]],
+  ] as const) {
+    const present = exec('docker', ['image', 'inspect', image], {
+      stdout: 'null',
+      stderr: 'null',
+      check: false,
+    }).ok;
+    if (!present) {
+      console.log(`pulling ${image}`);
+      exec('docker', [...config, 'pull', image], {
+        env: dockerHost ? { DOCKER_HOST: dockerHost } : {},
+      });
+    }
+  }
 
   // handles we started a runner for, until its container is reaped
   const claimed = new Map<string, string>();
