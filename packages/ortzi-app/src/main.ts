@@ -26,8 +26,10 @@ definition (run from the root of the k8s repo):
   fmt [file...]            put every app.yaml (or the given files) in canonical key order and style
   list                     list apps and what they declare
   graph [app]              print how apps depend on each other, as mermaid (--format dot for graphviz)
-  publish [app...]         push the kustomize build of each app with an artifact and manifests to its oci
-                           repo (default: all of them), then push kubernetes/ as the
+  publish [app...]         pin each named app's release: latest images to the newest release flux
+                           resolves (rescanning the registry), commit and push that as deploy <app>,
+                           then push the kustomize build of each app with an artifact and manifests
+                           to its oci repo (default: all of them) and kubernetes/ as the
                            platform/apps.yaml cluster artifact; unchanged pushes are skipped
 
 app repos (run from the root of the repo an app's repository names):
@@ -128,9 +130,9 @@ export const run = cli({
     render: (_ctx, values) => render(values.check, values.commit, values.changed, values.force),
     diff: (_ctx, _values, rest) => diff(rest[0]),
     fmt: (_ctx, values, rest) => fmt(rest.length ? rest : appPaths(), values.check),
-    publish: (_ctx, values, rest) =>
+    publish: (ctx, values, rest) =>
       inK8sRepo()
-        ? publish(rest)
+        ? publish(rest, () => ctx.kube())
         : publishImages(rest[0], rest.slice(1), values.platform as string),
     supergraph: (_ctx, values, rest) =>
       rest[0] === 'check'
