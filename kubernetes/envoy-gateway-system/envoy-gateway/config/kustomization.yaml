@@ -20,6 +20,7 @@ resources:
   - public/backend.policy.yaml
   - public/gateway.yaml
   - public/extension.policy.yaml
+  - public/real-ip.patchpolicy.yaml
   - public/client-policy
   - public/client-policy-git
   - public/client-policy-photos

@@ -8,7 +8,6 @@ spec:
     - group: gateway.networking.k8s.io
       kind: Gateway
       name: public-gateway
-  mergeType: "StrategicMerge"
   loadBalancer:
     type: RoundRobin
     zoneAware:
@@ -29,12 +28,20 @@ spec:
   rateLimit:
     type: Local
     local:
+      # keyed on the client ip envoy resolved from x-forwarded-for, not x-real-ip,
+      # which is only set by the router after this filter runs
       rules:
         - clientSelectors:
-            - headers:
-                - name: x-real-ip
-                  invert: false
-                  type: Distinct
+            - sourceCIDR:
+                type: Distinct
+                value: 0.0.0.0/0
+          limit:
+            requests: 100
+            unit: Second
+        - clientSelectors:
+            - sourceCIDR:
+                type: Distinct
+                value: "::/0"
           limit:
             requests: 100
             unit: Second

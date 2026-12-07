@@ -57,6 +57,9 @@ spec:
   headers:
     disableRateLimitHeaders: true
     enableEnvoyHeaders: false
+    # early mutation runs before xff client ip detection, so this is the cloudflare edge;
+    # it only stops clients spoofing x-real-ip. real-ip.patchpolicy.yaml sets the real
+    # client ip at the router, which overrides it
     earlyRequestHeaders:
       set:
         - name: "x-real-ip"

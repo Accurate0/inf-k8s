@@ -36,6 +36,7 @@ spec:
       envoyGateway:
         extensionApis:
           enableLua: true
+          enableEnvoyPatchPolicy: true
     deployment:
       replicas: 1
       envoyGateway:

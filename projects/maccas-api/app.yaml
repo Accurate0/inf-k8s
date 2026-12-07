@@ -43,7 +43,7 @@ resources:
       - {gateway: public-gateway, hosts: [maccas.one], dns: {provider: cloudflare, proxied: true}}
     backend: {name: maccas-web, port: 3000}
     paths: [/]
-    ratelimit: {requests: 5, per: Second, header: x-real-ip}
+    ratelimit: {requests: 5, per: Second}
   - name: refresh
     type: alerts
     rules:

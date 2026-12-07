@@ -49,7 +49,7 @@ resources:
       - {gateway: public-gateway, hosts: [home.anurag.sh], dns: {provider: cloudflare, proxied: false}}
     backend: {name: home-gateway, port: 80}
     paths: [/v1]
-    ratelimit: {requests: 5, per: Second, header: x-real-ip}
+    ratelimit: {requests: 5, per: Second}
   - name: home-gateway
     type: oidc
     secretName: kanidm-home-gateway-oidc

@@ -1,0 +1,87 @@
+# yaml-language-server: $schema=https://k8s-schemas.anurag.sh/gateway.envoyproxy.io/envoypatchpolicy_v1alpha1.json
+# sets x-real-ip to the client ip envoy resolved from x-forwarded-for (trusting the
+# cloudflare cidrs in client-policy). route config headers are added by the router,
+# after client ip detection; earlyRequestHeaders run before it and only see the
+# cloudflare edge. one entry per https listener on public-gateway: add new listeners here
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyPatchPolicy
+metadata:
+  name: public-gateway-real-ip
+spec:
+  # gateways are merged, so patch policies target the class
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: GatewayClass
+    name: envoy-gateway
+  type: JSONPatch
+  jsonPatches:
+    - type: type.googleapis.com/envoy.config.route.v3.RouteConfiguration
+      name: envoy-gateway-system/public-gateway/anurag-id-au-https
+      operation:
+        op: add
+        path: /request_headers_to_add
+        value:
+          - header:
+              key: x-real-ip
+              value: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
+            append_action: OVERWRITE_IF_EXISTS_OR_ADD
+    - type: type.googleapis.com/envoy.config.route.v3.RouteConfiguration
+      name: envoy-gateway-system/public-gateway/wildcard-anurag-sh-https
+      operation:
+        op: add
+        path: /request_headers_to_add
+        value:
+          - header:
+              key: x-real-ip
+              value: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
+            append_action: OVERWRITE_IF_EXISTS_OR_ADD
+    - type: type.googleapis.com/envoy.config.route.v3.RouteConfiguration
+      name: envoy-gateway-system/public-gateway/git-anurag-sh-https
+      operation:
+        op: add
+        path: /request_headers_to_add
+        value:
+          - header:
+              key: x-real-ip
+              value: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
+            append_action: OVERWRITE_IF_EXISTS_OR_ADD
+    - type: type.googleapis.com/envoy.config.route.v3.RouteConfiguration
+      name: envoy-gateway-system/public-gateway/photos-anurag-sh-https
+      operation:
+        op: add
+        path: /request_headers_to_add
+        value:
+          - header:
+              key: x-real-ip
+              value: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
+            append_action: OVERWRITE_IF_EXISTS_OR_ADD
+    - type: type.googleapis.com/envoy.config.route.v3.RouteConfiguration
+      name: envoy-gateway-system/public-gateway/anurag-sh-https
+      operation:
+        op: add
+        path: /request_headers_to_add
+        value:
+          - header:
+              key: x-real-ip
+              value: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
+            append_action: OVERWRITE_IF_EXISTS_OR_ADD
+    - type: type.googleapis.com/envoy.config.route.v3.RouteConfiguration
+      name: envoy-gateway-system/public-gateway/wildcard-maccas-one-https
+      operation:
+        op: add
+        path: /request_headers_to_add
+        value:
+          - header:
+              key: x-real-ip
+              value: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
+            append_action: OVERWRITE_IF_EXISTS_OR_ADD
+    - type: type.googleapis.com/envoy.config.route.v3.RouteConfiguration
+      name: envoy-gateway-system/public-gateway/maccas-one-https
+      operation:
+        op: add
+        path: /request_headers_to_add
+        value:
+          - header:
+              key: x-real-ip
+              value: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
+            append_action: OVERWRITE_IF_EXISTS_OR_ADD

@@ -34,7 +34,7 @@ resources:
       - {gateway: public-gateway, hosts: [bom.anurag.sh], dns: {provider: cloudflare, proxied: true}}
     backend: {name: bom-api, port: 8000}
     paths: [/radar/, /satellite/]
-    ratelimit: {requests: 20, per: Second, header: x-real-ip}
+    ratelimit: {requests: 20, per: Second}
 workloads:
   - name: bom
     image: registry.anurag.sh/containers/bom
