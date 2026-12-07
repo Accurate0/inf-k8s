@@ -149,22 +149,23 @@ async function ciRun(options: Options): Promise<number> {
     '--format',
     '{{.Endpoints.docker.Host}}',
   ]).trim();
-  for (const [image, config] of [
-    [RUNNER_IMAGE, []],
-    [JOB_IMAGE, ['--config', freshDockerConfig()]],
-  ] as const) {
-    const present = exec('docker', ['image', 'inspect', image], {
-      stdout: 'null',
-      stderr: 'null',
-      check: false,
-    }).ok;
-    if (!present) {
-      console.log(`pulling ${image}`);
-      exec('docker', [...config, 'pull', image], {
-        env: dockerHost ? { DOCKER_HOST: dockerHost } : {},
-      });
-    }
+  const pull = (args: string[]) =>
+    exec('docker', args, { env: dockerHost ? { DOCKER_HOST: dockerHost } : {} });
+  // the runner itself runs as docker's own platform
+  const runnerPresent = exec('docker', ['image', 'inspect', RUNNER_IMAGE], {
+    stdout: 'null',
+    stderr: 'null',
+    check: false,
+  }).ok;
+  if (!runnerPresent) {
+    console.log(`pulling ${RUNNER_IMAGE}`);
+    pull(['pull', RUNNER_IMAGE]);
   }
+  // jobs run as the platform they're served for, so pull that variant every time: one pulled for
+  // another platform counts as present but lacks these layers, and creating the job then fails.
+  // layers already here are skipped
+  console.log(`pulling ${JOB_IMAGE} for ${platform}`);
+  pull(['--config', freshDockerConfig(), 'pull', '--platform', platform, JOB_IMAGE]);
 
   const tty = stdinIsTerminal();
   const c = color(tty);
