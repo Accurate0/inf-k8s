@@ -334,16 +334,6 @@ test('rejects unknown workload fields', () => {
   assert.throws(() => short({ strategy: {} }), /strategy/);
 });
 
-test('rejects a build image no workload runs', () => {
-  const build = (image: string) => ({
-    build: { ci: 'forgejo', image },
-    workloads: [{ name: 'foo', image: 'i' }],
-  });
-  checkRefs(build('i'));
-
-  assert.throws(() => checkRefs(build('j')), /build.image j/);
-});
-
 test('one ports list fills the container and the service', () => {
   const app = validate(
     {

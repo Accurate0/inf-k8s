@@ -1,15 +1,18 @@
 import { capture, dockerLogin, fs, run, signImage } from '@ortzi/host';
 import type { App, Target } from '../core/types';
 import { buildArgs, localTag, METADATA } from '../ci/docker';
+import { inRepoBuild } from '../ci/builds';
 
 export interface BuildOptions {
   platform: string;
 }
 
 export function buildApp(app: App, target: Target, options: BuildOptions): number {
-  const build = app.build;
+  const build = inRepoBuild(app);
   if (!build) {
-    throw new Error(`${app.name} has no build block`);
+    throw new Error(
+      `${app.name} has no build in this repo; use ortzi app publish from its repository`,
+    );
   }
   const dir = `${target.location}/${app.name}`;
   const project = build.image.split('/')[1];

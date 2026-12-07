@@ -1,6 +1,4 @@
-import { fs } from '@ortzi/host';
 import { cli, Kube, parseMinutes, UsageError } from '@ortzi/kit';
-import { IMAGES_FILE } from './ci/images';
 import { listApps } from './cluster/flux';
 import { doctor } from './commands/doctor';
 import { diff } from './commands/diff';
@@ -18,7 +16,7 @@ import { rollback } from './commands/rollback';
 import { version } from './commands/version';
 import { status } from './commands/status';
 import { supergraph, supergraphCheck } from './commands/supergraph';
-import { appPaths, discover, loadApp, requireApp } from './repo/discover';
+import { appPaths, discover, inK8sRepo, loadApp, requireApp } from './repo/discover';
 
 const USAGE = `usage: ortzi app <command> [flags]
 
@@ -32,10 +30,12 @@ definition (run from the root of the k8s repo):
                            repo (default: all of them), then push kubernetes/ as the
                            platform/apps.yaml cluster artifact; unchanged pushes are skipped
 
-app repos (run from the root of a repo with .ortzi/images.yaml):
-  publish [image...]       on a clean main, build each image (default: all of them) for --platform,
-                           push it tagged <sha>, latest and the v1.0.<n>-<short sha> release tag
-                           flux deploys (<n> counts commits touching its context), and sign it
+app repos (run from the root of the repo an app's repository names):
+  publish <app> [image...] on a clean main, build each of the app's builds (default: all of them)
+                           from its app.yaml on k8s main for --platform, with secrets read from
+                           OpenBao; push it tagged <sha>, latest and the v1.0.<n>-<short sha>
+                           release tag flux deploys (<n> counts commits touching its context), and
+                           sign it
   version [--path P]...    print v1.0.<commits touching the paths>-<short sha>; paths use workflow
                            on.push.paths syntax (!x excludes), default the whole repo
   supergraph               fetch every subgraph resource's federation sdl and compose the supergraph,
@@ -129,7 +129,9 @@ export const run = cli({
     diff: (_ctx, _values, rest) => diff(rest[0]),
     fmt: (_ctx, values, rest) => fmt(rest.length ? rest : appPaths(), values.check),
     publish: (_ctx, values, rest) =>
-      fs.exists(IMAGES_FILE) ? publishImages(rest, values.platform as string) : publish(rest),
+      inK8sRepo()
+        ? publish(rest)
+        : publishImages(rest[0], rest.slice(1), values.platform as string),
     supergraph: (_ctx, values, rest) =>
       rest[0] === 'check'
         ? supergraphCheck(discover(), rest[1], values.schema, values.documents)

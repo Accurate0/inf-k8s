@@ -47,10 +47,11 @@ export interface Export {
 
 export interface Build {
   image: string;
-  ci: 'github' | 'forgejo';
+  ci?: 'github' | 'forgejo';
   context?: string;
   dockerfile?: string;
   args?: Record<string, string>;
+  secrets?: Record<string, { secret: string; key: string }>;
   paths?: string[];
   test?: {
     run: string;
@@ -98,7 +99,7 @@ export interface App {
   sources?: Source[];
   artifact?: Artifact;
   overrides?: { flux?: FluxOverrides };
-  build?: Build;
+  builds?: Build[];
   ci?: Ci;
   workflows?: AppWorkflow[];
   network: { ingress: string[]; policy?: boolean };

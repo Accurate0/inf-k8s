@@ -19,8 +19,11 @@ import {
   type World,
 } from '../render/render';
 
-const LOCATIONS = ['projects', 'platform-services', 'selfhosted'];
+export const LOCATIONS = ['projects', 'platform-services', 'selfhosted'];
 export const VERSIONS = 'platform/versions.yaml';
+export const APPS_BUNDLE = 'platform/apps.yaml';
+
+export const inK8sRepo = () => fs.exists(APPS_BUNDLE);
 const PLATFORM_EXPORTS = 'platform/exports';
 const GATEWAYS = 'kubernetes/envoy-gateway-system/envoy-gateway/config';
 

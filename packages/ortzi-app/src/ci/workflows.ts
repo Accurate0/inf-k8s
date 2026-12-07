@@ -3,8 +3,9 @@ import type { App, AppWorkflow, Build, Target } from '../core/types.ts';
 import { appNamespace } from '../core/app.ts';
 import { envResource, openbaoPath, workflowResources } from './ci.ts';
 import { HEADER } from '../core/generated.ts';
+import { inRepoBuild } from './builds.ts';
 
-export const ciProvider = (app: App) => (app.build as Build).ci;
+export const ciProvider = (app: App) => (inRepoBuild(app) as Build).ci;
 
 export const workflowPath = (app: App) => `.${ciProvider(app)}/workflows/app-${app.name}.yaml`;
 
@@ -16,7 +17,7 @@ export const triggerPaths = (app: App, target: Target) => {
     `!${dir}/manifests/**`,
     `!${dir}/app.yaml`,
     `!${dir}/image.values.yaml`,
-    ...((app.build as Build).paths ?? []),
+    ...((inRepoBuild(app) as Build).paths ?? []),
     workflowPath(app),
   ];
 };
@@ -26,7 +27,7 @@ export function renderWorkflow(app: App, target: Target, actions: ActionVersions
     return renderForgejoWorkflow(app, target, actions);
   }
 
-  const build = app.build as Build;
+  const build = inRepoBuild(app) as Build;
   const dir = `${target.location}/${app.name}`;
   const context = build.context ?? dir;
   const args = Object.entries(build.args ?? {}).map(([k, v]) => `${k}=${v}`);
@@ -101,7 +102,7 @@ const SETUP_ORTZI = 'https://git.anurag.sh/anurag/workflows/setup-ortzi@main';
 const ON_MAIN = "github.ref == 'refs/heads/main'";
 
 function renderForgejoWorkflow(app: App, target: Target, actions: ActionVersions): string {
-  const build = app.build as Build;
+  const build = inRepoBuild(app) as Build;
   const ACTIONS = {
     checkout: pinned(actions, 'actions/checkout'),
     buildx: pinned(actions, 'docker/setup-buildx-action'),

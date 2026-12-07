@@ -7,14 +7,10 @@ import { exportPort } from '../components/workload/services.ts';
 import { refsFor } from '../components/workload/refs.ts';
 import { needsKustomization } from './manifests.ts';
 import { ciProvider } from '../ci/workflows.ts';
+import { buildRefs, inRepoBuild, validateBuilds } from '../ci/builds.ts';
 import { validateCi, workflowRefs } from '../ci/ci.ts';
 import { APP_SCHEMA } from './schema.ts';
-import {
-  appWorkloads,
-  workloadImages,
-  workloadRefs,
-  workloads,
-} from '../components/workload/workload.ts';
+import { appWorkloads, workloadRefs, workloads } from '../components/workload/workload.ts';
 import { isValueResource, RESOURCES, resourceProvider, SOURCES } from '../components/registry.ts';
 
 const resourcesOf = (app: App, type: ResourceType) => declared(app, type) as never[];
@@ -103,6 +99,7 @@ export function validate(raw: unknown, where: string): App {
   }
 
   validateCi(app, fail);
+  validateBuilds(app, fail);
 
   const kustomized = needsKustomization(app);
   for (const provider of SOURCES) {
@@ -121,7 +118,7 @@ export function validate(raw: unknown, where: string): App {
     }
   }
 
-  if (app.artifact && app.build && ciProvider(app) !== 'forgejo') {
+  if (app.artifact && inRepoBuild(app) && ciProvider(app) !== 'forgejo') {
     fail('artifact: image updates must run on forgejo ci to republish the artifact');
   }
 
@@ -180,6 +177,7 @@ export function validateResources(world: World) {
     const uses = [
       ...workloadRefs(app),
       ...workflowRefs(app),
+      ...buildRefs(app),
       ...RESOURCES.flatMap(
         (provider) => provider.uses?.(app, resourcesOf(app, provider.type)) ?? [],
       ),
@@ -198,10 +196,6 @@ export function validateResources(world: World) {
 
     for (const provider of RESOURCES) {
       provider.check?.(app, resourcesOf(app, provider.type), { world, external, refs, uses, fail });
-    }
-
-    if (app.build && !workloadImages(app).includes(app.build.image)) {
-      fail(`build.image ${app.build.image} is not used by any workload`);
     }
 
     workloads.check(app, refs);

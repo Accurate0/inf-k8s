@@ -1,6 +1,7 @@
 import { fs, run as exec } from '@ortzi/host';
 import { UsageError } from '@ortzi/kit';
 import { parse } from 'yaml';
+import { inRepoBuild } from '../ci/builds';
 import {
   type App,
   imageValuesPath,
@@ -47,7 +48,7 @@ export function staleFiles(only?: string, force = false): { path: string; wanted
       }
     }
 
-    if (app.build) {
+    if (inRepoBuild(app)) {
       const workflow = workflowPath(app);
       const rendered = renderWorkflow(app, target, actions);
       if (force || !fs.exists(workflow) || !isCurrent(fs.readText(workflow), rendered)) {
@@ -120,7 +121,7 @@ function clusterTree(): ClusterTree {
 
 function staleWorkflows(apps: App[]): string[] {
   const wanted = new Set([
-    ...apps.filter((app) => app.build).map(workflowPath),
+    ...apps.filter((app) => inRepoBuild(app)).map(workflowPath),
     ...apps.flatMap(appWorkflowPaths),
   ]);
   return ['.github/workflows', '.forgejo/workflows'].flatMap((dir) =>

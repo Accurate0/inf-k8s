@@ -4,9 +4,7 @@ import { parse } from 'yaml';
 import { publishArtifact, publishCluster } from '../render/hydrate';
 import { appPath, CLUSTER_ROOT } from '../render/flux-objects';
 import { planApp } from '../render/plan';
-import { discover, VERSIONS, worldOf } from '../repo/discover';
-
-const APPS_BUNDLE = 'platform/apps.yaml';
+import { APPS_BUNDLE, discover, VERSIONS, worldOf } from '../repo/discover';
 
 export function publish(names: string[]): number {
   const versions = parse(fs.readText(VERSIONS)).charts;

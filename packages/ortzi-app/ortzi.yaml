@@ -8,7 +8,7 @@ auth:
   token_env: GRAPH_TOKEN
   lazy: true
 permissions:
-  exec: [diff, docker, git, helm, kustomize, kubeconform, printenv]
+  exec: [diff, docker, git, helm, kustomize, kubeconform, ortzi]
   fs: [.]
   kube: [get, patch]
   http: [raw.githubusercontent.com, git.anurag.sh, k8s-schemas.anurag.sh, graph.ortzi.cloud]

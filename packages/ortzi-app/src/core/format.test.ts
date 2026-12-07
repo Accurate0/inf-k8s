@@ -118,11 +118,11 @@ network:
   ingress: []
 workloads:
   - {name: foo, image: foo, env: {A: "1"}, overrides: {strategy: {type: Recreate}}}
-build:
-  image: foo
-  test:
-    run: cargo test
-    db: {image: "postgres:18", databaseName: foo}
+builds:
+  - image: foo
+    test:
+      run: cargo test
+      db: {image: "postgres:18", databaseName: foo}
 sources:
   - {type: manifests, path: .}
 `;
@@ -140,13 +140,13 @@ workloads:
     overrides:
       strategy:
         type: Recreate
-build:
-  image: foo
-  test:
-    run: cargo test
-    db:
-      image: "postgres:18"
-      databaseName: foo
+builds:
+  - image: foo
+    test:
+      run: cargo test
+      db:
+        image: "postgres:18"
+        databaseName: foo
 sources:
   - type: manifests
     path: .

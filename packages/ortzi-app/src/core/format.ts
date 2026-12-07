@@ -26,7 +26,7 @@ const TOP = [
   'exports',
   'resources',
   'workloads',
-  'build',
+  'builds',
   'sources',
   'artifact',
 ];
@@ -61,8 +61,8 @@ const WORKLOAD = [
 
 const REQUESTS = ['cpu', 'memory', 'memoryLimit'];
 
-// renovate's regex managers read sources and build.test.db line by line
-const BLOCK_ITEMS = new Set(['workloads', 'sidecars', 'initContainers', 'sources']);
+// renovate's regex managers read sources and builds[].test.db line by line
+const BLOCK_ITEMS = new Set(['workloads', 'sidecars', 'initContainers', 'sources', 'builds']);
 const BLOCK_VALUES = new Set(['env', 'db']);
 const RAW = 'overrides';
 
@@ -140,7 +140,11 @@ function flowSafe(node: unknown): boolean {
       !node.comment &&
       !node.commentBefore &&
       (node.items as unknown[]).every((item) =>
-        isPair(item) ? flowSafe(item.key) && flowSafe(item.value) : flowSafe(item),
+        isPair(item)
+          ? flowSafe(item.key) &&
+            flowSafe(item.value) &&
+            !(isCollection(item.value) && BLOCK_VALUES.has(keyOf(item)))
+          : flowSafe(item),
       )
     );
   }

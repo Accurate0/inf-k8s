@@ -635,7 +635,7 @@ test('routes, oidc clients and builds spell out what used to be defaulted', () =
     );
   }
   assert.throws(
-    () => validate({ ...base, build: { image: 'foo' } }, 'x'),
-    /build requires property "ci"/,
+    () => validate({ ...base, builds: [{ image: 'foo' }] }, 'x'),
+    /builds: foo is not used by any workload/,
   );
 });

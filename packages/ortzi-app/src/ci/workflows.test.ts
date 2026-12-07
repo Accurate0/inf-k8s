@@ -6,18 +6,20 @@ import { type App, renderWorkflow, workflowPath, validate } from '../render/rend
 test('generates a workflow from the build block', () => {
   const app: App = {
     name: 'foo',
-    build: {
-      ci: 'github',
-      image: 'ghcr.io/accurate0/foo',
-      context: '.',
-      args: { BINARY_NAME: 'foo' },
-      paths: ['crates/x/**'],
-      test: {
-        run: 'cargo test',
-        db: { image: 'postgres:17', databaseName: 'foo' },
-        packages: ['a', 'b'],
+    builds: [
+      {
+        ci: 'github',
+        image: 'ghcr.io/accurate0/foo',
+        context: '.',
+        args: { BINARY_NAME: 'foo' },
+        paths: ['crates/x/**'],
+        test: {
+          run: 'cargo test',
+          db: { image: 'postgres:17', databaseName: 'foo' },
+          packages: ['a', 'b'],
+        },
       },
-    },
+    ],
     network: { ingress: [] },
   };
   const workflow = parse(renderWorkflow(app, { location: 'projects', hasManifests: false }));
@@ -41,12 +43,14 @@ test('generates a workflow from the build block', () => {
 test('generates a forgejo workflow that pushes to the build image registry', () => {
   const app: App = {
     name: 'foo',
-    build: {
-      ci: 'forgejo',
-      image: 'registry.anurag.sh/containers/foo',
-      ci: 'forgejo',
-      test: { run: 'cargo test', db: { image: 'postgres:17', databaseName: 'foo' } },
-    },
+    builds: [
+      {
+        ci: 'forgejo',
+        image: 'registry.anurag.sh/containers/foo',
+        ci: 'forgejo',
+        test: { run: 'cargo test', db: { image: 'postgres:17', databaseName: 'foo' } },
+      },
+    ],
     network: { ingress: [] },
   };
   const actions = {
@@ -96,12 +100,14 @@ test('installs the rust toolchain and caches by the app lockfile', () => {
   const app = {
     name: 'foo',
     workloads: [{ name: 'foo', image: 'registry.anurag.sh/containers/foo' }],
-    build: {
-      ci: 'forgejo',
-      image: 'registry.anurag.sh/containers/foo',
-      ci: 'forgejo',
-      test: { run: 'cargo test', toolchain: { rust: '1.99.1' }, setup: 'echo extra' },
-    },
+    builds: [
+      {
+        ci: 'forgejo',
+        image: 'registry.anurag.sh/containers/foo',
+        ci: 'forgejo',
+        test: { run: 'cargo test', toolchain: { rust: '1.99.1' }, setup: 'echo extra' },
+      },
+    ],
     network: { ingress: [] },
   };
   const actions = {
@@ -125,7 +131,7 @@ test('installs the rust toolchain and caches by the app lockfile', () => {
       validate(
         {
           ...app,
-          build: { ci: 'forgejo', ...app.build, test: { run: 'x', toolchain: { rust: '1.99' } } },
+          builds: [{ ...app.builds[0], test: { run: 'x', toolchain: { rust: '1.99' } } }],
         },
         'x',
       ),
@@ -137,11 +143,13 @@ test('the release tag flux deploys is added only after build and test pass', () 
   const app: App = {
     name: 'foo',
     workloads: [{ name: 'foo', image: 'registry.anurag.sh/containers/foo', release: 'latest' }],
-    build: {
-      ci: 'forgejo',
-      image: 'registry.anurag.sh/containers/foo',
-      test: { run: 'cargo test' },
-    },
+    builds: [
+      {
+        ci: 'forgejo',
+        image: 'registry.anurag.sh/containers/foo',
+        test: { run: 'cargo test' },
+      },
+    ],
     network: { ingress: [] },
   };
   const actions = {
@@ -180,11 +188,13 @@ test('installs node and pnpm for a typescript service', () => {
   const app = {
     name: 'bridge',
     workloads: [{ name: 'bridge', image: 'registry.anurag.sh/containers/bridge' }],
-    build: {
-      ci: 'forgejo',
-      image: 'registry.anurag.sh/containers/bridge',
-      test: { run: 'pnpm test', toolchain: { node: '26.12.1' } },
-    },
+    builds: [
+      {
+        ci: 'forgejo',
+        image: 'registry.anurag.sh/containers/bridge',
+        test: { run: 'pnpm test', toolchain: { node: '26.12.1' } },
+      },
+    ],
     network: { ingress: [] },
   };
   const actions = {

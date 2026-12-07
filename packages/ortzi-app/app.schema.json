@@ -2398,98 +2398,122 @@
         }
       }
     },
-    "build": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "image",
-        "ci"
-      ],
-      "properties": {
-        "image": {
-          "type": "string"
-        },
-        "ci": {
-          "type": "string",
-          "enum": [
-            "github",
-            "forgejo"
-          ],
-          "description": "Where the image is built and pushed from: github, or forgejo, which pushes with a short-lived robot from `ortzi registry login` and cosign-signs the image with `ortzi registry sign`."
-        },
-        "context": {
-          "type": "string",
-          "description": "Defaults to the app directory."
-        },
-        "dockerfile": {
-          "type": "string",
-          "description": "Defaults to <app directory>/Dockerfile."
-        },
-        "args": {
-          "type": "object",
-          "additionalProperties": {
+    "builds": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The app's images. An app in this repo has one, built by its generated ci workflow. An app with a repository builds each with `ortzi app publish <app>` from that repo, locally or in its ci, tagged with the v1.0.<n>-<sha> release tag flux deploys.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "image"
+        ],
+        "properties": {
+          "image": {
             "type": "string"
-          }
-        },
-        "paths": {
-          "type": "array",
-          "description": "Extra paths that trigger a build.",
-          "items": {
-            "type": "string"
-          }
-        },
-        "test": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "run"
-          ],
-          "properties": {
-            "run": {
-              "type": "string",
-              "description": "Runs in the app directory."
-            },
-            "db": {
+          },
+          "ci": {
+            "type": "string",
+            "enum": [
+              "github",
+              "forgejo"
+            ],
+            "description": "In-repo apps only, required there: where the image is built and pushed from: github, or forgejo, which pushes with a short-lived robot from `ortzi registry login` and cosign-signs the image with `ortzi registry sign`."
+          },
+          "context": {
+            "type": "string",
+            "description": "Defaults to the app directory in this repo; required for an app with a repository, relative to its root. The release tag counts the commits touching it."
+          },
+          "dockerfile": {
+            "type": "string",
+            "description": "Defaults to <context>/Dockerfile, or <app directory>/Dockerfile in this repo."
+          },
+          "args": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "secrets": {
+            "type": "object",
+            "description": "Apps with a repository only: buildkit secret id → a key of a secret resource, read from OpenBao with `ortzi secrets`. The resource must be in ci.secrets.resources.",
+            "additionalProperties": {
               "type": "object",
               "additionalProperties": false,
               "required": [
-                "image"
+                "secret",
+                "key"
               ],
               "properties": {
-                "image": {
-                  "type": "string",
-                  "description": "Postgres image, pinned by digest."
+                "secret": {
+                  "type": "string"
                 },
-                "databaseName": {
-                  "type": "string",
-                  "description": "Defaults to postgres."
+                "key": {
+                  "type": "string"
                 }
               }
-            },
-            "packages": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "setup": {
-              "type": "string",
-              "description": "Extra shell run before the tests, after packages and the toolchain are installed."
-            },
-            "toolchain": {
-              "type": "object",
-              "additionalProperties": false,
-              "minProperties": 1,
-              "properties": {
-                "rust": {
-                  "type": "string",
-                  "pattern": "^\\d+\\.\\d+\\.\\d+$",
-                  "description": "Rust toolchain installed with rustup before the tests, e.g. 1.99.1."
-                },
-                "node": {
-                  "type": "string",
-                  "pattern": "^\\d+\\.\\d+\\.\\d+$",
-                  "description": "Node.js release installed from nodejs.org, with pnpm, before the tests, e.g. 26.12.1."
+            }
+          },
+          "paths": {
+            "type": "array",
+            "description": "In-repo apps only: extra paths that trigger a build.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "test": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "run"
+            ],
+            "properties": {
+              "run": {
+                "type": "string",
+                "description": "Runs in the app directory."
+              },
+              "db": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "image"
+                ],
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "description": "Postgres image, pinned by digest."
+                  },
+                  "databaseName": {
+                    "type": "string",
+                    "description": "Defaults to postgres."
+                  }
+                }
+              },
+              "packages": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "setup": {
+                "type": "string",
+                "description": "Extra shell run before the tests, after packages and the toolchain are installed."
+              },
+              "toolchain": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "rust": {
+                    "type": "string",
+                    "pattern": "^\\d+\\.\\d+\\.\\d+$",
+                    "description": "Rust toolchain installed with rustup before the tests, e.g. 1.99.1."
+                  },
+                  "node": {
+                    "type": "string",
+                    "pattern": "^\\d+\\.\\d+\\.\\d+$",
+                    "description": "Node.js release installed from nodejs.org, with pnpm, before the tests, e.g. 26.12.1."
+                  }
                 }
               }
             }
