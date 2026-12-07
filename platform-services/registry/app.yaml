@@ -194,7 +194,7 @@ sources:
   - type: helm
     chart: harbor
     repo: https://helm.goharbor.io
-    version: 1.19.4
+    version: 1.19.5
     values: harbor.values.yaml
   - type: manifests
     path: .
