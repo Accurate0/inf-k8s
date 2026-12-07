@@ -41,7 +41,8 @@ flags:
   --labels A,B       runs-on labels to serve (default ubuntu-latest,default,docker,multiarch)
   --drain            exit once the queue is empty instead of waiting for more jobs
   --interval SECS    how often to check the queue (default 2)
-  --platform P       platform jobs run as (default linux/amd64, like the fleet)`;
+  --platform P       platform jobs run as: linux/amd64 like the fleet (default), native for
+                     docker's own (e.g. linux/arm64 on Apple silicon), or any docker platform`;
 
 const DIR = '~/.config/ortzi/ci';
 const PULL_CONFIG_TTL_MS = 30 * 60_000;
@@ -126,7 +127,11 @@ async function ciRun(options: Options): Promise<number> {
   const host = capture('hostname', ['-s']).trim() || 'local';
   // workflows assume the fleet's amd64 (ortzi itself has no arm64 build); Apple silicon runs
   // these through Rosetta
-  const platform = options.platform;
+  // native: whatever docker runs without emulation, e.g. linux/arm64 on Apple silicon
+  const platform =
+    options.platform === 'native'
+      ? capture('docker', ['version', '--format', '{{.Server.Os}}/{{.Server.Arch}}']).trim()
+      : options.platform;
   let dockerConfig = { dir: '', at: 0 };
   const freshDockerConfig = () => {
     if (Date.now() - dockerConfig.at > PULL_CONFIG_TTL_MS) {
