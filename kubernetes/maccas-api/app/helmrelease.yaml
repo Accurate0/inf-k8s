@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-12-06T14:41:08.371Z
+# generated at 2026-12-07T13:27:28.728Z
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/helm.toolkit.fluxcd.io/helmrelease_v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -408,6 +408,9 @@ spec:
       - name: migration
         managedSecrets:
           - secretName: maccas-migration-managed-secrets
+      - name: npm
+        managedSecrets:
+          - secretName: maccas-npm-secrets
       - name: resource-images
         managedSecrets:
           - secretName: images-bucket-secrets

@@ -119,6 +119,13 @@ workloads:
       OTEL_TRACING_URL: {resource: traces}
     envFrom:
       - {database: spotify}
+builds:
+  - image: registry.anurag.sh/containers/spotify
+    context: .
+    args: {BINARY_NAME: spotify-server}
+  - image: registry.anurag.sh/containers/spotify-web
+    context: .
+    dockerfile: web/Dockerfile
 artifact:
   repo: oci://registry.anurag.sh/manifests/spotify
   tag: main

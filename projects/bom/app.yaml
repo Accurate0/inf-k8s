@@ -59,6 +59,10 @@ workloads:
       - {secret: bom}
       - {database: bom}
     service: {name: bom-api}
+builds:
+  - image: registry.anurag.sh/containers/bom
+    context: .
+    args: {BINARY_NAME: bom}
 artifact:
   repo: oci://registry.anurag.sh/manifests/bom
   tag: main

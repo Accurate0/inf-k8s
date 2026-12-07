@@ -176,20 +176,19 @@ workloads:
           labelSelector:
             matchLabels:
               app: registry
-build:
-  image: registry.anurag.sh/containers/registry
-  ci: forgejo
-  context: .
-  paths: [crates/subgraph/**]
-  args:
-    BINARY_NAME: registry
-  test:
-    run: cargo test --workspace
-    packages: [build-essential, pkg-config]
-    toolchain: {rust: 1.99.1}
-    db:
-      image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
-      databaseName: registry
+builds:
+  - image: registry.anurag.sh/containers/registry
+    ci: forgejo
+    context: .
+    paths: [crates/subgraph/**]
+    args: {BINARY_NAME: registry}
+    test:
+      run: cargo test --workspace
+      packages: [build-essential, pkg-config]
+      toolchain: {rust: 1.99.1}
+      db:
+        image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+        databaseName: registry
 sources:
   - type: helm
     chart: harbor

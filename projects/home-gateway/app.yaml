@@ -154,6 +154,13 @@ workloads:
                     operator: In
                     values:
                       - perth
+builds:
+  - image: registry.anurag.sh/containers/home-gateway
+    context: .
+    args: {BINARY_NAME: home-gateway}
+  - image: registry.anurag.sh/containers/home-gateway-web
+    context: .
+    dockerfile: web/Dockerfile
 sources:
   - type: git
     repo: https://github.com/Accurate0/home-gateway.git

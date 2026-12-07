@@ -109,17 +109,16 @@ workloads:
         rollingUpdate:
           maxUnavailable: 0
           maxSurge: 1
-build:
-  image: registry.anurag.sh/containers/janitor-bot
-  ci: forgejo
-  context: .
-  paths: [crates/subgraph/**, platform-services/registry/api/**]
-  args:
-    BINARY_NAME: janitor-bot
-  test:
-    run: cargo test
-    packages: [build-essential, pkg-config, protobuf-compiler, libprotobuf-dev]
-    toolchain: {rust: 1.99.1}
+builds:
+  - image: registry.anurag.sh/containers/janitor-bot
+    ci: forgejo
+    context: .
+    paths: [crates/subgraph/**, platform-services/registry/api/**]
+    args: {BINARY_NAME: janitor-bot}
+    test:
+      run: cargo test
+      packages: [build-essential, pkg-config, protobuf-compiler, libprotobuf-dev]
+      toolchain: {rust: 1.99.1}
 sources:
   - type: manifests
     path: .

@@ -28,11 +28,10 @@ workloads:
     envFrom:
       - {secretRef: {name: kanidm-sync-managed-secrets}}
     serviceAccount: kanidm-sync
-build:
-  image: registry.anurag.sh/containers/kanidm-sync
-  ci: forgejo
-  args:
-    BINARY_NAME: kanidm-sync
+builds:
+  - image: registry.anurag.sh/containers/kanidm-sync
+    ci: forgejo
+    args: {BINARY_NAME: kanidm-sync}
 sources:
   - type: manifests
     path: .

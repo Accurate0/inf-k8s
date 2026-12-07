@@ -33,6 +33,32 @@
         "name": "maccas-api/resource-images",
         "data_json": "{\"S3_BUCKET\":\"${cloudflare_r2_bucket.maccas-api-images.name}\",\"S3_ENDPOINT\":\"https://${var.cloudflare_account_id}.r2.cloudflarestorage.com\",\"S3_REGION\":\"auto\",\"S3_ACCESS_KEY_ID\":\"${cloudflare_account_token.maccas-api-images.id}\",\"S3_SECRET_ACCESS_KEY\":\"${sha256(cloudflare_account_token.maccas-api-images.value)}\"}"
       }
+    },
+    "vault_policy": {
+      "maccas-api-ci": {
+        "name": "maccas-api-ci",
+        "policy": "path \"${var.kv_mount}/data/maccas-api/npm\" {\n  capabilities = [\"read\"]\n}\n"
+      }
+    },
+    "vault_jwt_auth_backend_role": {
+      "maccas-api-ci": {
+        "backend": "${var.forgejo_auth_path}",
+        "role_name": "maccas-api",
+        "role_type": "jwt",
+        "bound_audiences": [
+          "openbao-cli"
+        ],
+        "bound_claims": {
+          "repository": "anurag/maccas-api",
+          "ref": "refs/heads/main"
+        },
+        "user_claim": "sub",
+        "token_policies": [
+          "${vault_policy.maccas-api-ci.name}"
+        ],
+        "token_ttl": 900,
+        "token_max_ttl": 3600
+      }
     }
   }
 }

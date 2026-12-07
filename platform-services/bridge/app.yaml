@@ -135,12 +135,10 @@ workloads:
       - {secret: bridge}
     serviceAccount: bridge
     service: {name: bridge}
-build:
-  image: registry.anurag.sh/containers/bridge
-  ci: forgejo
-  test:
-    run: pnpm install --frozen-lockfile && pnpm check && pnpm test
-    toolchain: {node: 26.12.1}
+builds:
+  - image: registry.anurag.sh/containers/bridge
+    ci: forgejo
+    test: {run: pnpm install --frozen-lockfile && pnpm check && pnpm test, toolchain: {node: 26.12.1}}
 sources:
   - type: manifests
     path: .

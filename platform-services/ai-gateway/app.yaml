@@ -100,20 +100,19 @@ workloads:
           labelSelector:
             matchLabels:
               app: ai-gateway
-build:
-  image: registry.anurag.sh/containers/ai-gateway
-  ci: forgejo
-  context: .
-  args:
-    BINARY_NAME: ai-gateway
-  paths: [crates/subgraph/**]
-  test:
-    run: cargo test
-    db:
-      image: timescale/timescaledb:latest-pg17@sha256:844aeb5302947ea03687b2d36e385632095b1aaf5c13ecea5380b25856ea33bc
-      databaseName: ai_gateway
-    packages: [build-essential, pkg-config, protobuf-compiler, libprotobuf-dev]
-    toolchain: {rust: 1.99.1}
+builds:
+  - image: registry.anurag.sh/containers/ai-gateway
+    ci: forgejo
+    context: .
+    args: {BINARY_NAME: ai-gateway}
+    paths: [crates/subgraph/**]
+    test:
+      run: cargo test
+      db:
+        image: timescale/timescaledb:latest-pg17@sha256:844aeb5302947ea03687b2d36e385632095b1aaf5c13ecea5380b25856ea33bc
+        databaseName: ai_gateway
+      packages: [build-essential, pkg-config, protobuf-compiler, libprotobuf-dev]
+      toolchain: {rust: 1.99.1}
 sources:
   - type: manifests
     path: .

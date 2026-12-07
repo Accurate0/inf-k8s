@@ -11,6 +11,7 @@ resources:
   - {name: common, type: secret, secretName: maccas-common-managed-secrets}
   - {name: web, type: secret, secretName: maccas-web-managed-secrets}
   - {name: migration, type: secret, secretName: maccas-migration-managed-secrets}
+  - {name: npm, type: secret, secretName: maccas-npm-secrets}
   - {name: cache, type: cache}
   - {name: images, type: bucket, provider: r2, bucket: maccas-images, secretName: images-bucket-secrets}
   - {name: llm, type: app, app: ai-gateway, export: api, path: /v1}
@@ -182,6 +183,31 @@ workloads:
           - {secret: common}
           - {secret: api}
     service: {name: maccas-recommendations}
+builds:
+  - image: registry.anurag.sh/containers/maccas-api
+    context: .
+    args: {BINARY_NAME: api}
+  - image: registry.anurag.sh/containers/maccas-scheduler
+    context: .
+    args: {BINARY_NAME: scheduler}
+  - image: registry.anurag.sh/containers/maccas-migration
+    context: .
+    args: {BINARY_NAME: migration}
+  - image: registry.anurag.sh/containers/maccas-recommendations
+    context: .
+    args: {BINARY_NAME: recommendations}
+  - image: registry.anurag.sh/containers/maccas-clustering
+    context: clustering
+    args: {BINARY_NAME: clustering}
+  - image: registry.anurag.sh/containers/maccas-web
+    context: web
+    args: {BINARY_NAME: web}
+    secrets:
+      node_auth_token: {secret: npm, key: NPM_TOKEN}
 artifact:
   repo: oci://registry.anurag.sh/manifests/maccas-api
   tag: main
+ci:
+  secrets:
+    repos: [anurag/maccas-api]
+    resources: [npm]
