@@ -191,7 +191,7 @@ async function ciRun(options: Options): Promise<number> {
           (job) => job.handle && !claimed.has(job.handle) && !starting.has(job.handle),
         ).length,
         counts,
-        checkedAt,
+        interval: options.interval,
         now,
         width: columns,
       },

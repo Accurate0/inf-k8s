@@ -24,7 +24,8 @@ export interface View {
   active: Active[];
   waiting: number;
   counts: { ran: number; taken: number; failed: number };
-  checkedAt: number;
+  /** seconds between queue checks */
+  interval: number;
   now: number;
   width: number;
 }
@@ -65,9 +66,8 @@ export function render(view: View, c: Paint): string[] {
   ];
 
   if (!active.length) {
-    const ago = duration(now - view.checkedAt);
     lines.push(
-      `${c.hex('#a78bfa')(spinner(now))} ${c.gray(`waiting for jobs · checked ${ago} ago · ctrl-c to stop`)}`,
+      `${c.hex('#a78bfa')(spinner(now))} ${c.gray(`waiting for jobs · checking every ${view.interval}s · ctrl-c to stop`)}`,
     );
     return lines;
   }

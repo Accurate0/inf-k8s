@@ -10,7 +10,7 @@ const base: View = {
   active: [],
   waiting: 0,
   counts: { ran: 3, taken: 1, failed: 0 },
-  checkedAt: 1_000,
+  interval: 2,
   now: 3_000,
   width: 80,
 };
@@ -23,14 +23,14 @@ test('runs are named by repository and number', () => {
   assert.equal(runOf(''), '');
 });
 
-test('idle view shows the slots, counts and when the queue was checked', () => {
+test('idle view shows the slots, counts and how often the queue is checked', () => {
   const lines = render(base, plain);
   assert.match(lines[0]!, /ortzi ci {2}linux\/amd64 · docker, ubuntu-latest/);
   assert.match(
     lines[1]!,
     /□□□□ 0\/4 {2}│ {2}✓ 3 {2}│ {2}· 1 elsewhere {2}│ {2}✗ 0 {2}│ {2}queue empty/,
   );
-  assert.match(lines.at(-1)!, /waiting for jobs · checked 2s ago/);
+  assert.match(lines.at(-1)!, /waiting for jobs · checking every 2s · ctrl-c to stop/);
 });
 
 test('busy view lists jobs oldest first, clipped to the width, with elapsed time', () => {
