@@ -20,7 +20,6 @@ resources:
   - public/backend.policy.yaml
   - public/gateway.yaml
   - public/extension.policy.yaml
-  - public/real-ip.patchpolicy.yaml
   - public/client-policy
   - public/client-policy-git
   - public/client-policy-photos
@@ -31,5 +30,10 @@ configMapGenerator:
   - name: block-user-agents-lua
     files:
       - lua=public/block-user-agents.lua
+    options:
+      disableNameSuffixHash: true
+  - name: real-ip-lua
+    files:
+      - lua=public/real-ip.lua
     options:
       disableNameSuffixHash: true

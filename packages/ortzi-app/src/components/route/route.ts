@@ -318,8 +318,7 @@ function dnsAnnotations(dns: RouteDns): Record<string, string> {
   };
 }
 
-// without a header, key on the client ip envoy resolved from x-forwarded-for; a header
-// such as x-real-ip is only set by the router, after the rate limit filter has run
+// without a header, key on the client ip envoy resolved from x-forwarded-for
 const CLIENT_CIDRS = ['0.0.0.0/0', '::/0'];
 
 function ratelimitRules({ requests, per, header }: RouteRatelimit) {

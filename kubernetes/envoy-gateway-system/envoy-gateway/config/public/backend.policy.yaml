@@ -28,8 +28,7 @@ spec:
   rateLimit:
     type: Local
     local:
-      # keyed on the client ip envoy resolved from x-forwarded-for, not x-real-ip,
-      # which is only set by the router after this filter runs
+      # keyed on the client ip envoy resolved from x-forwarded-for
       rules:
         - clientSelectors:
             - sourceCIDR:

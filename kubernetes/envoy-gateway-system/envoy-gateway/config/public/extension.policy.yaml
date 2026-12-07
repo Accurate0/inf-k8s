@@ -9,6 +9,12 @@ spec:
       kind: Gateway
       name: public-gateway
   lua:
+    # sets x-real-ip to the client ip envoy resolved from x-forwarded-for
+    - type: ValueRef
+      valueRef:
+        group: ""
+        kind: ConfigMap
+        name: real-ip-lua
     - type: ValueRef
       valueRef:
         group: ""
