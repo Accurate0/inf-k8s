@@ -1,4 +1,4 @@
 images:
   registry.anurag.sh/containers/anurag-sh:
-    tag: v1.0.58-6645c05 # {"$imagepolicy": "flux-system:anurag-sh-anurag-sh:tag"}
-    digest: sha256:649253d21d756bb7ae997ca720e1ef0454c0c9451ab1ce715f20c7f0635c2dc5 # {"$imagepolicy": "flux-system:anurag-sh-anurag-sh:digest"}
+    tag: v1.0.59-2492885 # {"$imagepolicy": "flux-system:anurag-sh-anurag-sh:tag"}
+    digest: sha256:a3e191cc49d2b76d7cb6e40f84286a0251a5d662e39b5aaa6b601d543c33cde8 # {"$imagepolicy": "flux-system:anurag-sh-anurag-sh:digest"}
