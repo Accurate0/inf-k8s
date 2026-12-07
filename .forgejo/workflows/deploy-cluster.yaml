@@ -9,6 +9,9 @@ on:
       - "**/kustomization.yaml"
       - "**/image.values.yaml"
       - kubernetes/**
+      - terraform/apps/**
+      - .forgejo/workflows/app-*.yaml
+      - .github/workflows/app-*.yaml
       - platform-services/graph/supergraph/**
       - selfhosted/*/*.values.yaml
       - charts/**
@@ -111,21 +114,56 @@ jobs:
           .forgejo/scripts/retry.sh 3 30 ortzi app supergraph
           if [ -n "$(git status --porcelain -- platform-services/graph/supergraph)" ]; then
             git add -A -- platform-services/graph/supergraph
-            git commit --quiet -m "chore(supergraph): update graph [skip ci]"
+            git commit --quiet -m "chore(supergraph): update graph"
           fi
           export START="$(git rev-parse HEAD)"
           .forgejo/scripts/retry.sh 3 30 bash -c 'ortzi app render --commit || { git reset --quiet --hard "$START"; git clean -fdq; exit 1; }'
-      - name: Publish and push
+
+      - name: Authenticate origin
         env:
           RECONCILER_TOKEN: ${{ secrets.RECONCILER_TOKEN }}
+        run: git remote set-url origin "$(git remote get-url origin | sed "s#://#://reconciler:${RECONCILER_TOKEN}@#")"
+
+      - name: Push renders
+        id: push
         run: |
-          if [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ]; then
-            .forgejo/scripts/retry.sh 3 30 ortzi app publish
+          if [ "$(git rev-parse HEAD)" = "${{ github.sha }}" ]; then
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
             exit
           fi
-          git remote set-url origin "$(git remote get-url origin | sed "s#://#://reconciler:${RECONCILER_TOKEN}@#")"
-          .forgejo/scripts/retry.sh 5 15 bash -c 'git pull --rebase origin main || { git rebase --abort; exit 1; }; ortzi app publish && git push origin HEAD:main'
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+          if git log -1 --format=%s "${{ github.sha }}" | grep -q '^chore(render):' \
+            && git log --format=%s "${{ github.sha }}..HEAD" | grep -q '^chore(render):'; then
+            echo "render did not converge: ${{ github.sha }} was itself a render commit" >&2
+            git log --oneline "${{ github.sha }}..HEAD" >&2
+            exit 1
+          fi
+
+          if ! git push origin HEAD:main; then
+            git fetch --quiet origin main
+            if [ "$(git rev-parse origin/main)" = "${{ github.sha }}" ]; then
+              exit 1
+            fi
+            echo "main moved past ${{ github.sha }}; the newer run renders it"
+          fi
+
+      - name: Publish
+        id: publish
+        if: steps.push.outputs.pushed == 'false'
+        run: |
+          git fetch --quiet origin main
+          tip="$(git rev-parse origin/main)"
+          if [ "$tip" != "${{ github.sha }}" ]; then
+            echo "superseded by $tip; its run publishes"
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            exit
+          fi
+          .forgejo/scripts/retry.sh 3 30 ortzi app publish
+          echo "published=true" >> "$GITHUB_OUTPUT"
+
       - name: Publish scopes
+        if: steps.publish.outputs.published == 'true'
         run: |
           scopes=platform-services/graph/supergraph/scopes.json
           if [ ! -f "$scopes" ]; then

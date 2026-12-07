@@ -62,26 +62,37 @@ test('sorts apps and puts shared files last', () => {
   ]);
 });
 
-test('skips ci on every commit when only app directories changed', () => {
-  const commits = planCommits(['projects/a/application.yaml', 'projects/b/application.yaml'], []);
+test('attributes flux output under kubernetes/ to its app', () => {
+  const namespaced = {
+    name: 'harbor',
+    namespace: { name: 'registry' },
+    resources: [],
+  } as unknown as App;
 
-  assert.deepEqual(
-    commits.map((commit) => commit.message),
-    ['chore(render): update a [skip ci]', 'chore(render): update b [skip ci]'],
+  const commits = planCommits(
+    [
+      'kubernetes/registry/app/helmrelease.yaml',
+      'kubernetes/registry/harbor/app/helmrelease.yaml',
+      'kubernetes/registry-extra/ks.yaml',
+    ],
+    [app('registry'), namespaced],
   );
+
+  assert.deepEqual(commits, [
+    {
+      message: 'chore(render): update harbor',
+      paths: ['kubernetes/registry/harbor/app/helmrelease.yaml'],
+    },
+    {
+      message: 'chore(render): update registry',
+      paths: ['kubernetes/registry/app/helmrelease.yaml'],
+    },
+    {
+      message: 'chore(render): update shared generated files',
+      paths: ['kubernetes/registry-extra/ks.yaml'],
+    },
+  ]);
 });
-
-for (const path of [
-  '.github/workflows/app-b.yaml',
-  'terraform/apps/b.tf.json',
-  'kubernetes/cnpg-system/cloudnative-pg-cluster/config/postgres.yaml',
-]) {
-  test(`keeps ci on every commit when ${path} changed`, () => {
-    const commits = planCommits(['projects/a/application.yaml', path], []);
-
-    assert.ok(commits.every((commit) => !commit.message.includes('[skip ci]')));
-  });
-}
 
 test('plans nothing for no paths', () => {
   assert.deepEqual(planCommits([], []), []);
