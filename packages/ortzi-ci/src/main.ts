@@ -1,7 +1,8 @@
-import { capture, env, fs, pullConfig, run as exec } from '@ortzi/host';
+import { capture, env, fs, pullConfig, run as exec, runAll } from '@ortzi/host';
 import { cli, graphql, UsageError } from '@ortzi/kit';
 import {
   CONFIG,
+  JOB_IMAGE,
   type Container,
   dockerRunArgs,
   outcome,
@@ -22,10 +23,10 @@ after it, so nothing stays registered. Exits once the queue is empty and every j
 started here has finished.
 
 flags:
-  --slots N          jobs to run at once (default 4)
+  --slots N          jobs to run at once (default 8)
   --labels A,B       runs-on labels to serve (default ubuntu-latest,default,docker,multiarch)
   --watch            keep waiting for jobs instead of exiting when the queue is empty
-  --interval SECS    how often to check the queue (default 5)`;
+  --interval SECS    how often to check the queue (default 2)`;
 
 const DIR = '~/.config/ortzi/ci';
 const PULL_CONFIG_TTL_MS = 30 * 60_000;
@@ -125,8 +126,16 @@ function ciRun(options: Options): number {
     return dockerConfig.dir;
   };
 
-  console.log(`pulling ${RUNNER_IMAGE}`);
-  exec('docker', ['pull', '--quiet', RUNNER_IMAGE], { stdout: 'null' });
+  // pull both up front so the first jobs start as fast as the fleet's would
+  console.log('pulling the runner and job images');
+  runAll([
+    { program: 'docker', args: ['pull', '--quiet', RUNNER_IMAGE], options: { stdout: 'null' } },
+    {
+      program: 'docker',
+      args: ['--config', freshDockerConfig(), 'pull', '--quiet', JOB_IMAGE],
+      options: { stdout: 'null' },
+    },
+  ]);
 
   // handles we started a runner for, until its container is reaped
   const claimed = new Map<string, string>();
@@ -259,10 +268,10 @@ export const run = cli({
         throw new UsageError((e as Error).message);
       }
       return ciRun({
-        slots: positive(values.slots, 4, '--slots'),
+        slots: positive(values.slots, 8, '--slots'),
         labels,
         watch: values.watch ?? false,
-        interval: positive(values.interval, 5, '--interval'),
+        interval: positive(values.interval, 2, '--interval'),
       });
     },
   },

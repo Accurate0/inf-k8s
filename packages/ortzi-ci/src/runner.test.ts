@@ -27,8 +27,8 @@ test('labels default to the fleet runners and are validated', () => {
   assert.throws(() => parseLabels('docker:host'), /characters/);
 });
 
-test('only unclaimed jobs with a handle start, up to the free slots', () => {
-  const queued = [job('1'), job('2', null), job('3'), job('4'), job('5')];
+test('only unclaimed jobs with a handle start, oldest first, up to the free slots', () => {
+  const queued = [job('4'), job('2', null), job('3'), job('1'), job('5')];
   assert.deepEqual(
     toStart(queued, new Set(['h3']), 2).map((j) => j.id),
     ['1', '4'],

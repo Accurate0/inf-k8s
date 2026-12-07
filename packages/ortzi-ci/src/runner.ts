@@ -67,9 +67,12 @@ export function parseLabels(value: string | undefined): string[] {
   return labels;
 }
 
-/** The queued jobs to start runners for now: ones not already handed a runner, up to the free slots. */
+/** The queued jobs to start runners for now: unclaimed ones, oldest first, up to the free slots. */
 export function toStart(queued: QueuedJob[], claimed: Set<string>, free: number): QueuedJob[] {
-  return queued.filter((job) => job.handle && !claimed.has(job.handle)).slice(0, Math.max(free, 0));
+  return queued
+    .filter((job) => job.handle && !claimed.has(job.handle))
+    .sort((a, b) => Number(a.id) - Number(b.id))
+    .slice(0, Math.max(free, 0));
 }
 
 export interface RunnerMounts {
