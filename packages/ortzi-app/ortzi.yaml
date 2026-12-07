@@ -1,14 +1,14 @@
 package:
   name: app
   description: define apps in app.yaml, render them to flux, roll back what's deployed
-  version: 0.108.0
+  version: 0.109.0
   completions: cobra
 auth:
   client_id: graph
   token_env: GRAPH_TOKEN
   lazy: true
 permissions:
-  exec: [diff, docker, git, helm, kustomize, kubeconform]
+  exec: [diff, docker, git, helm, kustomize, kubeconform, printenv]
   fs: [.]
   kube: [get, patch]
   http: [raw.githubusercontent.com, git.anurag.sh, k8s-schemas.anurag.sh, graph.ortzi.cloud]

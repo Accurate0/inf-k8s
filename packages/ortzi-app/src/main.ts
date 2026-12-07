@@ -1,4 +1,6 @@
+import { fs } from '@ortzi/host';
 import { cli, Kube, parseMinutes, UsageError } from '@ortzi/kit';
+import { IMAGES_FILE } from './ci/images';
 import { listApps } from './cluster/flux';
 import { doctor } from './commands/doctor';
 import { diff } from './commands/diff';
@@ -10,6 +12,7 @@ import { list } from './commands/list';
 import { autosync, heal } from './commands/policy';
 import { buildApp } from './commands/build';
 import { publish } from './commands/publish';
+import { publishImages } from './commands/publish-images';
 import { render } from './commands/render';
 import { rollback } from './commands/rollback';
 import { version } from './commands/version';
@@ -28,6 +31,11 @@ definition (run from the root of the k8s repo):
   publish [app...]         push the kustomize build of each app with an artifact and manifests to its oci
                            repo (default: all of them), then push kubernetes/ as the
                            platform/apps.yaml cluster artifact; unchanged pushes are skipped
+
+app repos (run from the root of a repo with .ortzi/images.yaml):
+  publish [image...]       on a clean main, build each image (default: all of them) for --platform,
+                           push it tagged <sha>, latest and the v1.0.<n>-<short sha> release tag
+                           flux deploys (<n> counts commits touching its context), and sign it
   version [--path P]...    print v1.0.<commits touching the paths>-<short sha>; paths use workflow
                            on.push.paths syntax (!x excludes), default the whole repo
   supergraph               fetch every subgraph resource's federation sdl and compose the supergraph,
@@ -62,7 +70,7 @@ flags:
   --latest         status: also compare against ghcr's latest tag
   --image IMAGE    rollback: only this image
   --path P         version: count commits touching P (repeatable)
-  --platform P     build: target platform (default linux/amd64)
+  --platform P     build, publish: target platform (default linux/amd64)
   --schema F       supergraph check: the candidate subgraph sdl
   --documents F    supergraph check: the candidate persisted documents manifest
   --yes            apply; writes are a dry run without this
@@ -120,7 +128,8 @@ export const run = cli({
     render: (_ctx, values) => render(values.check, values.commit, values.changed, values.force),
     diff: (_ctx, _values, rest) => diff(rest[0]),
     fmt: (_ctx, values, rest) => fmt(rest.length ? rest : appPaths(), values.check),
-    publish: (_ctx, _values, rest) => publish(rest),
+    publish: (_ctx, values, rest) =>
+      fs.exists(IMAGES_FILE) ? publishImages(rest, values.platform as string) : publish(rest),
     supergraph: (_ctx, values, rest) =>
       rest[0] === 'check'
         ? supergraphCheck(discover(), rest[1], values.schema, values.documents)
