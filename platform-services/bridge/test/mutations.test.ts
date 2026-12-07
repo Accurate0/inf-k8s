@@ -184,6 +184,17 @@ test('queued jobs are the waiting ones for the labels', async () => {
   }
 });
 
+test('an empty queue is an empty list, though forgejo sends null', async () => {
+  const s = await stack();
+  try {
+    const { body } = await s.post(READ, 'query { forgejoWorkflowQueuedJobs(labels: ["empty"]) { id } }');
+    assert.equal(body.errors, undefined, JSON.stringify(body.errors));
+    assert.deepEqual(body.data.forgejoWorkflowQueuedJobs, []);
+  } finally {
+    await s.close();
+  }
+});
+
 test('runners register as ephemeral and are deleted by id', async () => {
   const s = await stack();
   const scopes = `${READ} forgejo:runner:write`;

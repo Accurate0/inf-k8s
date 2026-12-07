@@ -673,6 +673,7 @@ export const FORGEJO_ROUTES = {
     { id: 9001, name: 'build', handle: 'h-9001', run_id: 3703, repo_id: 1, runs_on: ['docker'], status: 'waiting', html_url: 'https://git/jobs/9001' },
     { id: 9002, name: 'test', handle: 'h-9002', run_id: 3703, repo_id: 1, runs_on: ['docker'], status: 'running' },
   ],
+  '/admin/actions/runners/jobs?labels=empty': 'null',
   '/admin/actions/runners': { id: 41, uuid: '6f1c1b1e-2f5a-4d63-9a64-0d1f6b7d3e11', token: 'runner-token' },
   '/admin/actions/runners/41': {},
   '/actions/workflows/app-graph.yaml/dispatches': { id: 3703, run_number: 2682, jobs: ['run'] },

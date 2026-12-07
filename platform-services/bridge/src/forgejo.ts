@@ -299,8 +299,8 @@ export class Forgejo {
     if (!response.ok) {
       throw new Error(`forgejo queued jobs returned ${response.status}`);
     }
-    // the endpoint returns running jobs too
-    return ((await response.json()) as ForgejoQueuedJobJson[]).filter(
+    // the endpoint returns running jobs too, and null rather than [] when there are none
+    return (((await response.json()) as ForgejoQueuedJobJson[] | null) ?? []).filter(
       (job) => job.status === 'waiting',
     );
   }
