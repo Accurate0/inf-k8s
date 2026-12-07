@@ -970,6 +970,9 @@ export function resolvers(sources: Sources): Resolvers {
           handle: job.handle || null,
           runsOn: job.runs_on ?? [],
           url: job.html_url ?? null,
+          runId: job.run_id,
+          // owner/repo from https://host/owner/repo/actions/runs/...
+          repository: /^https?:\/\/[^/]+\/([^/]+\/[^/]+)\/actions\//.exec(job.html_url ?? '')?.[1],
         })),
       _entities: (_, { representations }: { representations: Representation[] }) =>
         Promise.all(representations.map(entity)),
@@ -1374,6 +1377,11 @@ export function resolvers(sources: Sources): Resolvers {
       url: ({ repository, json }: CommitModel) =>
         json.html_url ?? `${forgejo.publicUrl}/${repository}/commit/${json.sha}`,
       workflowRuns: ({ repository, json }: CommitModel) => runsOf(repository, json.sha),
+    },
+
+    ForgejoWorkflowQueuedJob: {
+      run: (job: { repository?: string; runId: number }) =>
+        job.repository ? freshRun(job.repository, job.runId) : null,
     },
 
     ForgejoWorkflowRun: {

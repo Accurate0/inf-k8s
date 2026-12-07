@@ -16,6 +16,7 @@ import {
   type Container,
   CONTAINER_PREFIX,
   dockerRunArgs,
+  jobLabel,
   JOB_IMAGE,
   outcome,
   PS_FORMAT,
@@ -63,14 +64,28 @@ function positive(value: string | undefined, fallback: number, flag: string): nu
   return n;
 }
 
+// bridge versions before run existed reject the field; drop it once and carry on without
+let withRun = true;
+
 async function queued(labels: string[]): Promise<QueuedJob[]> {
-  const data = await graphqlAsync<{ forgejoWorkflowQueuedJobs: QueuedJob[] | null }>(
-    `query ($labels: [String!]) {
-      forgejoWorkflowQueuedJobs(labels: $labels) { id name handle runsOn url }
-    }`,
-    { labels },
-  );
-  return data.forgejoWorkflowQueuedJobs ?? [];
+  const ask = () =>
+    graphqlAsync<{ forgejoWorkflowQueuedJobs: QueuedJob[] | null }>(
+      `query ($labels: [String!]) {
+        forgejoWorkflowQueuedJobs(labels: $labels) {
+          id name handle runsOn url ${withRun ? 'run { workflow title }' : ''}
+        }
+      }`,
+      { labels },
+    );
+  try {
+    return (await ask()).forgejoWorkflowQueuedJobs ?? [];
+  } catch (e) {
+    if (!withRun || !/Cannot query field "run"/.test((e as Error).message)) {
+      throw e;
+    }
+    withRun = false;
+    return (await ask()).forgejoWorkflowQueuedJobs ?? [];
+  }
 }
 
 async function register(name: string): Promise<Registration> {
@@ -176,7 +191,7 @@ async function ciRun(options: Options): Promise<number> {
       })),
       ...[...starting.values()].map((job) => ({
         runner: '',
-        job: `${job.name} (starting)`,
+        job: `${jobLabel(job)} (starting)`,
         url: job.url ?? '',
         startedAt: job.startedAt,
       })),
@@ -303,7 +318,7 @@ async function ciRun(options: Options): Promise<number> {
       if (!started.ok) {
         counts.failed += 1;
         claimed.delete(job.handle!);
-        log(`${c.red('✗')} ${job.name}: docker run failed: ${started.stderr.trim()}`);
+        log(`${c.red('✗')} ${jobLabel(job)}: docker run failed: ${started.stderr.trim()}`);
         const problem = await unregister(runner.id);
         if (problem) {
           log(c.yellow(problem));
@@ -316,16 +331,16 @@ async function ciRun(options: Options): Promise<number> {
         name,
         state: 'running',
         runner: runner.id,
-        job: job.name,
+        job: jobLabel(job),
         url: job.url ?? '',
         startedAt: Date.now(),
       });
       if (!tty) {
-        console.log(`▶ ${job.name} on ${runner.name}${job.url ? `  ${job.url}` : ''}`);
+        console.log(`▶ ${jobLabel(job)} on ${runner.name}${job.url ? `  ${job.url}` : ''}`);
       }
     } catch (e) {
       counts.failed += 1;
-      log(`${c.red('✗')} ${job.name}: ${(e as Error).message}`);
+      log(`${c.red('✗')} ${jobLabel(job)}: ${(e as Error).message}`);
     } finally {
       starting.delete(job.handle!);
     }

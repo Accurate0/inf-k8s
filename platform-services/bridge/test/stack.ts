@@ -670,7 +670,7 @@ export const FORGEJO_ROUTES = {
   '/actions/runs/3703/rerun': {},
   '/actions/runs/3703/cancel': {},
   '/admin/actions/runners/jobs?labels=docker%2Cubuntu-latest': [
-    { id: 9001, name: 'build', handle: 'h-9001', run_id: 3703, repo_id: 1, runs_on: ['docker'], status: 'waiting', html_url: 'https://git/jobs/9001' },
+    { id: 9001, name: 'build', handle: 'h-9001', run_id: 3703, repo_id: 1, runs_on: ['docker'], status: 'waiting', html_url: 'https://git/anurag/k8s/actions/runs/2682/jobs/0' },
     { id: 9002, name: 'test', handle: 'h-9002', run_id: 3703, repo_id: 1, runs_on: ['docker'], status: 'running' },
   ],
   '/admin/actions/runners/jobs?labels=empty': 'null',

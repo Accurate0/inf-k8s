@@ -17,6 +17,13 @@ export interface QueuedJob {
   handle?: string | null;
   runsOn: string[];
   url?: string | null;
+  run?: { workflow: string; title: string } | null;
+}
+
+/** `app-graph › build`: job names alone are mostly build and test. */
+export function jobLabel(job: QueuedJob): string {
+  const workflow = job.run?.workflow.replace(/\.ya?ml$/, '');
+  return workflow ? `${workflow} › ${job.name}` : job.name;
 }
 
 export interface Registration {
@@ -100,7 +107,7 @@ export function dockerRunArgs(
     '--label',
     `${LABEL_RUNNER}=${runner.id}`,
     '--label',
-    `${LABEL_JOB}=${job.name}`,
+    `${LABEL_JOB}=${jobLabel(job)}`,
     '--label',
     `${LABEL_URL}=${job.url ?? ''}`,
     '--user',

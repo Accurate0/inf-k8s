@@ -642,6 +642,10 @@ type ForgejoWorkflowQueuedJob @requiresScopes(scopes: [["forgejo:run:read"]]) {
 	handle: String
 	runsOn: [String!]!
 	url: String
+	"""
+	The run the job belongs to, for its workflow and title; null if Forgejo has no record of it.
+	"""
+	run: ForgejoWorkflowRun @cost(weight: 5)
 }
 
 """

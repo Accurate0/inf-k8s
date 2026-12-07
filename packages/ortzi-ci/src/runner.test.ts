@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   DEFAULT_LABELS,
   dockerRunArgs,
+  jobLabel,
   JOB_IMAGE,
   outcome,
   parseLabels,
@@ -99,6 +100,14 @@ test('docker ps rows keep only our containers, job names with commas intact', ()
     },
     { name: 'ortzi-ci-42', state: 'running', runner: '42', job: 'lint', url: '' },
   ]);
+});
+
+test('jobs are labelled with their workflow when the run is known', () => {
+  assert.equal(
+    jobLabel({ ...job('1'), run: { workflow: 'app-graph.yaml', title: 't' } }),
+    'app-graph › job 1',
+  );
+  assert.equal(jobLabel(job('1')), 'job 1');
 });
 
 test('a runner whose job went elsewhere is told apart from one that failed', () => {

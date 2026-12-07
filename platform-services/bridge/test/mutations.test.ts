@@ -173,11 +173,18 @@ test('queued jobs are the waiting ones for the labels', async () => {
   try {
     const { body } = await s.post(
       READ,
-      'query { forgejoWorkflowQueuedJobs(labels: ["docker", "ubuntu-latest"]) { id name handle runsOn url } }',
+      'query { forgejoWorkflowQueuedJobs(labels: ["docker", "ubuntu-latest"]) { id name handle runsOn url run { workflow title number } } }',
     );
     assert.equal(body.errors, undefined, JSON.stringify(body.errors));
     assert.deepEqual(body.data.forgejoWorkflowQueuedJobs, [
-      { id: '9001', name: 'build', handle: 'h-9001', runsOn: ['docker'], url: 'https://git/jobs/9001' },
+      {
+        id: '9001',
+        name: 'build',
+        handle: 'h-9001',
+        runsOn: ['docker'],
+        url: 'https://git/anurag/k8s/actions/runs/2682/jobs/0',
+        run: { workflow: 'app-graph.yaml', title: 'graph: me plugin', number: 2682 },
+      },
     ]);
   } finally {
     await s.close();
