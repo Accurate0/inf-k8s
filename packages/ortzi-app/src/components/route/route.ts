@@ -30,7 +30,7 @@ export type RouteDns = { provider: 'cloudflare'; proxied: boolean } | { provider
 export interface RouteRatelimit {
   requests: number;
   per: string;
-  header: string;
+  header?: string;
 }
 
 export interface RouteLoadBalancer {
@@ -226,7 +226,7 @@ const schema: Schema = {
     ratelimit: {
       type: 'object',
       additionalProperties: false,
-      required: ['requests', 'per', 'header'],
+      required: ['requests', 'per'],
       properties: {
         requests: {
           type: 'integer',
@@ -237,7 +237,8 @@ const schema: Schema = {
         },
         header: {
           type: 'string',
-          description: 'Limit each distinct value of this request header.',
+          description:
+            'Limit each distinct value of this request header. Omit to limit each client IP the gateway detects.',
         },
       },
     },
@@ -317,14 +318,27 @@ function dnsAnnotations(dns: RouteDns): Record<string, string> {
   };
 }
 
+// without a header, key on the client ip envoy resolved from x-forwarded-for; a header
+// such as x-real-ip is only set by the router, after the rate limit filter has run
+const CLIENT_CIDRS = ['0.0.0.0/0', '::/0'];
+
 function ratelimitRules({ requests, per, header }: RouteRatelimit) {
+  const limit = { requests, unit: per };
+  if (header) {
+    return {
+      rules: [
+        {
+          clientSelectors: [{ headers: [{ name: header, invert: false, type: 'Distinct' }] }],
+          limit,
+        },
+      ],
+    };
+  }
   return {
-    rules: [
-      {
-        clientSelectors: [{ headers: [{ name: header, invert: false, type: 'Distinct' }] }],
-        limit: { requests, unit: per },
-      },
-    ],
+    rules: CLIENT_CIDRS.map((value) => ({
+      clientSelectors: [{ sourceCIDR: { type: 'Distinct', value } }],
+      limit,
+    })),
   };
 }
 

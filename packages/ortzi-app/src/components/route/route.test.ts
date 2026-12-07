@@ -504,6 +504,46 @@ test('ratelimit renders a distinct header rule', () => {
   );
 });
 
+test('ratelimit without a header limits each client ip', () => {
+  const app = validate(
+    {
+      name: 'foo',
+      network: { ingress: [] },
+      resources: [
+        {
+          name: 'foo',
+          type: 'route',
+          gateways: [{ gateway: 'public-gateway', hosts: ['foo.example.com'] }],
+          paths: ['/'],
+          auth: { mode: 'none', reason: 'public' },
+          backend: { name: 'foo', port: 80 },
+          ratelimit: { requests: 5, per: 'Second' },
+        },
+      ],
+    },
+    'x',
+  );
+  const source = planApp(app, versions, target, { platform, apps: [], readValues }).sources.find(
+    (s) => s.type === 'chart' && s.chart === 'k8s-http-routes',
+  );
+
+  assert.deepEqual(
+    (source as { values: { routes: { ratelimit: unknown }[] } }).values.routes[0].ratelimit,
+    {
+      rules: [
+        {
+          clientSelectors: [{ sourceCIDR: { type: 'Distinct', value: '0.0.0.0/0' } }],
+          limit: { requests: 5, unit: 'Second' },
+        },
+        {
+          clientSelectors: [{ sourceCIDR: { type: 'Distinct', value: '::/0' } }],
+          limit: { requests: 5, unit: 'Second' },
+        },
+      ],
+    },
+  );
+});
+
 test('route loadBalancer renders to envoy and checks headers', () => {
   const app = (loadBalancer: Record<string, unknown>) => ({
     name: 'foo',

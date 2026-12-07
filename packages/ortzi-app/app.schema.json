@@ -1678,8 +1678,7 @@
                 "additionalProperties": false,
                 "required": [
                   "requests",
-                  "per",
-                  "header"
+                  "per"
                 ],
                 "properties": {
                   "requests": {
@@ -1696,7 +1695,7 @@
                   },
                   "header": {
                     "type": "string",
-                    "description": "Limit each distinct value of this request header."
+                    "description": "Limit each distinct value of this request header. Omit to limit each client IP the gateway detects."
                   }
                 }
               },
