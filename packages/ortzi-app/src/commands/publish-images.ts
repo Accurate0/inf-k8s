@@ -8,7 +8,8 @@ import { validate } from '../render/render';
 import { LOCATIONS } from '../repo/discover';
 import { currentReleaseTag } from './version';
 
-const K8S_RAW = 'https://git.anurag.sh/anurag/k8s/raw/branch/main';
+// the api skips the bot check that /raw/branch/ serves to non-browsers
+const K8S_RAW = 'https://git.anurag.sh/api/v1/repos/anurag/k8s/raw';
 const RELEASE_BRANCH = 'main';
 
 const repoName = (url: string) =>
@@ -20,9 +21,12 @@ const repoName = (url: string) =>
 
 function fetchApp(name: string): App {
   for (const location of LOCATIONS) {
-    const url = `${K8S_RAW}/${location}/${name}/app.yaml`;
+    const url = `${K8S_RAW}/${location}/${name}/app.yaml?ref=main`;
     const response = httpSend({ url, timeoutMs: 10000 });
     if (response.status === 200) {
+      if (response.body.trimStart().startsWith('<')) {
+        throw new Error(`${url}: got an html page instead of app.yaml`);
+      }
       return validate(parse(response.body), url);
     }
     if (response.status !== 404) {
