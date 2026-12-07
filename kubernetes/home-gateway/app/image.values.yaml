@@ -3,5 +3,5 @@ images:
     tag: v1.0.1039-a9e25e5 # {"$imagepolicy": "flux-system:home-gateway-home-gateway:tag"}
     digest: sha256:fb5b8c170bc8a93b89dba1835e87cade99f2d429b3e548ec659e535192ed913b # {"$imagepolicy": "flux-system:home-gateway-home-gateway:digest"}
   registry.anurag.sh/containers/home-gateway-web:
-    tag: v1.0.1038-060f1a2 # {"$imagepolicy": "flux-system:home-gateway-home-gateway-web:tag"}
-    digest: sha256:3dd03e3cae07d77613fd2017b3e061eedeba838dab9b07365d20538dd669f97a # {"$imagepolicy": "flux-system:home-gateway-home-gateway-web:digest"}
+    tag: v1.0.1041-6b70296 # {"$imagepolicy": "flux-system:home-gateway-home-gateway-web:tag"}
+    digest: sha256:e18d4665f90e26be02a6832ec6cbdfa9e1f896297afe77f6bc8b02ef7237aefc # {"$imagepolicy": "flux-system:home-gateway-home-gateway-web:digest"}
