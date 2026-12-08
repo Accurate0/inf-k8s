@@ -655,6 +655,10 @@ spec:
               storage: 10Gi
     vmagent:
       spec:
+        extraArgs:
+          promscrape.streamParse: "true"
+          # k3s serves the whole server process on the kubelet and apiserver ports
+          promscrape.maxScrapeSize: 64MiB
         resources:
           requests:
             cpu: 50m
