@@ -33,7 +33,7 @@ impl Reconcile for KanidmGroup {
         };
 
         if existing.as_ref().is_some_and(is_builtin) {
-            if !spec.members.is_empty() || spec.entry_managed_by.is_some() {
+            if !spec.members.is_empty() || spec.entry_managed_by.is_some() || spec.posix.is_some() {
                 return Err(Error::Kanidm(format!(
                     "{name} is a builtin group; only accountPolicy can be managed"
                 )));
@@ -69,6 +69,33 @@ impl Reconcile for KanidmGroup {
                 .idm_group_set_members(name, &members)
                 .await
                 .map_err(kanidm_err)?;
+        }
+
+        if let Some(posix) = &spec.posix {
+            let entry = kanidm
+                .idm_group_get(name)
+                .await
+                .map_err(kanidm_err)?
+                .ok_or_else(|| Error::Kanidm(format!("group {name} not found")))?;
+
+            let is_posix = entry
+                .attrs
+                .get("class")
+                .is_some_and(|classes| classes.iter().any(|c| c == "posixgroup"));
+            let gid_ok = posix.gid_number.is_none_or(|gid| {
+                entry
+                    .attrs
+                    .get("gidnumber")
+                    .is_some_and(|v| v.contains(&gid.to_string()))
+            });
+
+            if !is_posix || !gid_ok {
+                tracing::info!("updating posix attributes of group {name}");
+                kanidm
+                    .idm_group_unix_extend(name, posix.gid_number)
+                    .await
+                    .map_err(kanidm_err)?;
+            }
         }
 
         policy.apply(spec.account_policy.as_ref()).await

@@ -297,6 +297,16 @@ spec:
               name:
                 description: The kanidm group name (authoritative key).
                 type: string
+              posix:
+                description: Make this a posix group. Removing it later leaves the group posix.
+                nullable: true
+                properties:
+                  gidNumber:
+                    format: uint32
+                    minimum: 0.0
+                    nullable: true
+                    type: integer
+                type: object
             required:
             - name
             type: object
@@ -392,6 +402,33 @@ spec:
               name:
                 description: The kanidm person account name (authoritative key).
                 type: string
+              posix:
+                description: Make this a posix account. Removing it later leaves the account posix.
+                nullable: true
+                properties:
+                  gidNumber:
+                    format: uint32
+                    minimum: 0.0
+                    nullable: true
+                    type: integer
+                  loginShell:
+                    nullable: true
+                    type: string
+                type: object
+              sshPublicKeys:
+                default: []
+                description: 'SSH public keys. Authoritative: keys not listed here are removed.'
+                items:
+                  properties:
+                    key:
+                      type: string
+                    tag:
+                      type: string
+                  required:
+                  - key
+                  - tag
+                  type: object
+                type: array
             required:
             - displayName
             - name

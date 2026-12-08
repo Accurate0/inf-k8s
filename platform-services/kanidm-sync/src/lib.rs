@@ -184,6 +184,16 @@ pub struct KanidmGroupSpec {
     /// omitted, any policy already on the group is left untouched.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub account_policy: Option<AccountPolicy>,
+    /// Make this a posix group. Removing it later leaves the group posix.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub posix: Option<PosixGroup>,
+}
+
+#[derive(Deserialize, Serialize, Clone, Debug, JsonSchema, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PosixGroup {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gid_number: Option<u32>,
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug, JsonSchema, Default)]
@@ -251,6 +261,28 @@ pub struct KanidmUserSpec {
     /// Email addresses associated with this account.
     #[serde(default)]
     pub mail: Vec<String>,
+    /// Make this a posix account. Removing it later leaves the account posix.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub posix: Option<PosixAccount>,
+    /// SSH public keys. Authoritative: keys not listed here are removed.
+    #[serde(default)]
+    pub ssh_public_keys: Vec<SshPublicKey>,
+}
+
+#[derive(Deserialize, Serialize, Clone, Debug, JsonSchema, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PosixAccount {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gid_number: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub login_shell: Option<String>,
+}
+
+#[derive(Deserialize, Serialize, Clone, Debug, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SshPublicKey {
+    pub tag: String,
+    pub key: String,
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug, JsonSchema, Default)]
