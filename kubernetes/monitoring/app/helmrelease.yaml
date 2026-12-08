@@ -907,6 +907,16 @@ spec:
           cpu: 10m
           memory: 32Mi
     grafana:
+      # longhorn volume; k8s-pve-1 cannot attach longhorn
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: NotIn
+                    values:
+                      - k8s-pve-1
       envFromSecret: monitoring-managed-secrets
       resources:
         requests:
