@@ -822,6 +822,14 @@ spec:
             uid: prometheus
             access: proxy
             isDefault: true
+      # same uid as the existing grafana db row, or provisioning fails with "data source not found"
+      alertmanager:
+        datasources:
+          - name: Alertmanager
+            uid: alertmanager
+            access: proxy
+            jsonData:
+              implementation: prometheus
       extra:
         - name: Tempo
           type: tempo
