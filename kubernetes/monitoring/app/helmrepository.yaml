@@ -13,28 +13,6 @@ spec:
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:
-  name: monitoring-loki
-  namespace: flux-system
-  annotations:
-    event.toolkit.fluxcd.io/app: monitoring
-spec:
-  interval: 1h
-  url: https://grafana.github.io/helm-charts
----
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: HelmRepository
-metadata:
-  name: monitoring-alloy
-  namespace: flux-system
-  annotations:
-    event.toolkit.fluxcd.io/app: monitoring
-spec:
-  interval: 1h
-  url: https://grafana.github.io/helm-charts
----
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: HelmRepository
-metadata:
   name: monitoring-victoria-metrics
   namespace: flux-system
   annotations:
