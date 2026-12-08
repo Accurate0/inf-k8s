@@ -653,6 +653,28 @@ spec:
           resources:
             requests:
               storage: 10Gi
+    vlsingle:
+      enabled: true
+      spec:
+        retentionPeriod: 14d
+        resources:
+          requests:
+            cpu: 50m
+            memory: 256Mi
+        nodeSelector:
+          kubernetes.io/hostname: k8s-pve-1
+        tolerations:
+          - key: inf-k8s.net/architecture
+            operator: Equal
+            value: arm64
+            effect: NoSchedule
+        storage:
+          storageClassName: local-path
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 30Gi
     vmagent:
       spec:
         extraArgs:
@@ -720,7 +742,7 @@ spec:
       spec:
         extraArgs:
           http.pathPrefix: /
-          external.url: https://prometheus.ortzi.cloud
+          external.url: https://grafana.ortzi.cloud
         resources:
           requests:
             cpu: 10m
@@ -830,6 +852,20 @@ spec:
             access: proxy
             jsonData:
               implementation: prometheus
+      victorialogs:
+        datasources:
+          - name: VictoriaLogs
+            type: victoriametrics-logs-datasource
+            uid: logs
+            access: proxy
+            plugin: true
+            jsonData:
+              derivedFields:
+                - name: TraceID
+                  matcherType: regex
+                  matcherRegex: '"unique_id":"(\w+)"'
+                  url: "$${__value.raw}"
+                  datasourceUid: tempo
       extra:
         - name: Tempo
           type: tempo
@@ -929,6 +965,8 @@ spec:
                     operator: NotIn
                     values:
                       - k8s-pve-1
+      plugins:
+        - victoriametrics-logs-datasource
       envFromSecret: monitoring-managed-secrets
       resources:
         requests:
@@ -1023,3 +1061,59 @@ spec:
       persistence:
         enabled: true
         existingClaim: monitoring-grafana
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: monitoring-logs-collector
+  namespace: flux-system
+  annotations:
+    event.toolkit.fluxcd.io/app: monitoring
+spec:
+  interval: 1h
+  releaseName: monitoring-logs-collector
+  targetNamespace: monitoring
+  storageNamespace: monitoring
+  chart:
+    spec:
+      chart: victoria-logs-collector
+      version: 0.3.10
+      sourceRef:
+        kind: HelmRepository
+        name: monitoring-victoria-metrics
+        namespace: flux-system
+  dependsOn:
+    - name: monitoring-victoria-metrics
+  maxHistory: 3
+  install:
+    strategy:
+      name: RetryOnFailure
+  upgrade:
+    cleanupOnFail: true
+    strategy:
+      name: RemediateOnFailure
+    remediation:
+      retries: 2
+  rollback:
+    cleanupOnFail: true
+  driftDetection:
+    mode: warn
+  values:
+    fullnameOverride: monitoring-logs-collector
+    remoteWrite:
+      - url: http://vlsingle-monitoring-vm.monitoring.svc.cluster.local:9428
+    collector:
+      # over half of all log volume, and kubectl logs covers it
+      excludeFilter: kubernetes.pod_namespace:=longhorn-system kubernetes.container_name:=longhorn-manager
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+    tolerations:
+      - key: inf-k8s.net/architecture
+        operator: Equal
+        value: arm64
+        effect: NoSchedule
+    podMonitor:
+      enabled: true
+      vm: true
