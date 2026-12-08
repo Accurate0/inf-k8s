@@ -60,7 +60,7 @@ export const grafanaLogs = (namespace: string, pod?: string) =>
 export const grafanaLogQuery = (expr: string) => explore(expr, 'loki');
 
 export const prometheusQuery = (expr: string) =>
-  `${PROMETHEUS}/query?g0.expr=${encodeURIComponent(expr)}&g0.tab=table`;
+  `${PROMETHEUS}/vmui/#/?g0.expr=${encodeURIComponent(expr)}`;
 
 export const grafanaMetrics = (namespace: string, pod?: string) =>
   explore(

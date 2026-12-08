@@ -7,4 +7,4 @@ exports:
     url: http://monitoring-loki.monitoring.svc.cluster.local:3100
   - name: metrics
     type: platform
-    url: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+    url: http://vmsingle-monitoring-vm.monitoring.svc.cluster.local:8428

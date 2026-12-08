@@ -139,8 +139,8 @@ spec:
           - backendRefs:
               - group: ''
                 kind: Service
-                name: monitoring-kube-prometheus-prometheus
-                port: 9090
+                name: vmsingle-monitoring-vm
+                port: 8428
                 weight: 1
             matches:
               - path:
@@ -156,7 +156,7 @@ spec:
           - backendRefs:
               - group: ''
                 kind: Service
-                name: monitoring-kube-prometheus-alertmanager
+                name: vmalertmanager-monitoring-vm
                 port: 9093
                 weight: 1
             matches:
@@ -173,7 +173,7 @@ spec:
           - backendRefs:
               - group: ''
                 kind: Service
-                name: monitoring-grafana
+                name: monitoring-vm-grafana
                 port: 80
                 weight: 1
             matches:
@@ -322,7 +322,7 @@ spec:
               - span-metrics
       metricsGenerator:
         enabled: true
-        remoteWriteUrl: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/write
+        remoteWriteUrl: http://vmsingle-monitoring-vm.monitoring.svc.cluster.local:8428/api/v1/write
         processor:
           service_graphs:
             wait: 30s
@@ -396,7 +396,7 @@ spec:
         retention_enabled: true
         delete_request_store: s3
       rulerConfig:
-        alertmanager_url: http://monitoring-kube-prometheus-alertmanager.monitoring.svc.cluster.local:9093
+        alertmanager_url: http://vmalertmanager-monitoring-vm.monitoring.svc.cluster.local:9093
         enable_alertmanager_v2: true
         enable_api: true
         external_url: https://grafana.ortzi.cloud
@@ -557,22 +557,22 @@ spec:
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: monitoring-kube-prometheus-stack
+  name: monitoring-victoria-metrics
   namespace: flux-system
   annotations:
     event.toolkit.fluxcd.io/app: monitoring
 spec:
   interval: 1h
-  releaseName: monitoring
+  releaseName: monitoring-vm
   targetNamespace: monitoring
   storageNamespace: monitoring
   chart:
     spec:
-      chart: kube-prometheus-stack
-      version: 91.9.0
+      chart: victoria-metrics-k8s-stack
+      version: 0.100.0
       sourceRef:
         kind: HelmRepository
-        name: monitoring-kube-prometheus-stack
+        name: monitoring-victoria-metrics
         namespace: flux-system
   maxHistory: 3
   install:
@@ -591,13 +591,23 @@ spec:
   driftDetection:
     mode: warn
   values:
+    fullnameOverride: monitoring-vm
+    victoria-metrics-operator:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 64Mi
     defaultRules:
-      disabled:
-        KubeJobFailed: true
+      rules:
+        # replaced by the jobs rule below
+        KubeJobFailed:
+          enabled: false
         # nodes are co-located and fail together, so n-1 headroom is meaningless
-        KubeMemoryOvercommit: true
-        KubeCPUOvercommit: true
-    additionalPrometheusRulesMap:
+        KubeMemoryOvercommit:
+          enabled: false
+        KubeCPUOvercommit:
+          enabled: false
+    extraRules:
       jobs:
         groups:
           - name: jobs
@@ -622,49 +632,41 @@ spec:
                   summary: Job failed to complete.
                   description: Job {{ $labels.namespace }}/{{ $labels.job_name }} failed to complete and no later run of its CronJob has succeeded.
                   runbook_url: https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubejobfailed
-    prometheus:
-      ingress:
-        enabled: false
-        ingressClassName: nginx
-        annotations:
-          cert-manager.io/cluster-issuer: letsencrypt-prod
-        hosts:
-          - prometheus.ortzi.cloud
-        tls:
-          - secretName: prometheus-inf-k8s-tls
-            hosts:
-              - prometheus.ortzi.cloud
-      prometheusSpec:
+    vmsingle:
+      spec:
+        retentionPeriod: 14d
         resources:
           requests:
-            cpu: 100m
-            memory: 3Gi
-        otlp:
-          promoteResourceAttributes:
-            - service.instance.id
-            - service.name
-            - service.namespace
-            - service.version
-            - cloud.availability_zone
-            - cloud.region
-            - container.name
-            - deployment.environment
-            - deployment.environment.name
-            - k8s.cluster.name
-            - k8s.container.name
-            - k8s.cronjob.name
-            - k8s.daemonset.name
-            - k8s.deployment.name
-            - k8s.job.name
-            - k8s.namespace.name
-            - k8s.pod.name
-            - k8s.replicaset.name
-            - k8s.statefulset.name
-        tsdb:
-          outOfOrderTimeWindow: 30m
-        enableOTLPReceiver: true
-        enableRemoteWriteReceiver: true
-        additionalScrapeConfigs:
+            cpu: 50m
+            memory: 512Mi
+        nodeSelector:
+          kubernetes.io/hostname: k8s-pve-1
+        tolerations:
+          - key: inf-k8s.net/architecture
+            operator: Equal
+            value: arm64
+            effect: NoSchedule
+        storage:
+          storageClassName: local-path
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 10Gi
+    vmagent:
+      spec:
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+        nodeSelector:
+          kubernetes.io/hostname: k8s-pve-1
+        tolerations:
+          - key: inf-k8s.net/architecture
+            operator: Equal
+            value: arm64
+            effect: NoSchedule
+        inlineScrapeConfig: |
           - job_name: haproxy-metrics
             static_configs:
               - targets:
@@ -690,14 +692,14 @@ spec:
                 labels:
                   instance: pve-node-3
           - job_name: pve-api
-            metrics_path: "/pve"
+            metrics_path: /pve
             params:
               module:
                 - default
               cluster:
-                - '1'
+                - "1"
               node:
-                - '1'
+                - "1"
             static_configs:
               - targets:
                   - 10.0.2.249
@@ -710,10 +712,15 @@ spec:
                 target_label: instance
               - target_label: __address__
                 replacement: 10.0.2.249:9221
-        podMonitorSelectorNilUsesHelmValues: false
-        probeSelectorNilUsesHelmValues: false
-        ruleSelectorNilUsesHelmValues: false
-        serviceMonitorSelectorNilUsesHelmValues: false
+    vmalert:
+      spec:
+        extraArgs:
+          http.pathPrefix: /
+          external.url: https://prometheus.ortzi.cloud
+        resources:
+          requests:
+            cpu: 10m
+            memory: 48Mi
         nodeSelector:
           kubernetes.io/hostname: k8s-pve-1
         tolerations:
@@ -721,56 +728,11 @@ spec:
             operator: Equal
             value: arm64
             effect: NoSchedule
-        externalUrl: https://prometheus.ortzi.cloud
-        retention: 2d
-        retentionSize: 10GB
-        storageSpec:
-          volumeClaimTemplate:
-            spec:
-              storageClassName: local-path
-              accessModes:
-                - ReadWriteOnce
-              resources:
-                requests:
-                  storage: 10Gi
-    prometheusOperator:
-      resources:
-        requests:
-          cpu: 10m
-          memory: 80Mi
-      prometheusConfigReloader:
-        resources:
-          requests:
-            cpu: 10m
-            memory: 32Mi
-    kube-state-metrics:
-      resources:
-        requests:
-          cpu: 10m
-          memory: 64Mi
-    prometheus-node-exporter:
-      resources:
-        requests:
-          cpu: 10m
-          memory: 80Mi
-    kubeEtcd:
-      enabled: true
-      endpoints:
-        - 10.0.2.188
-      service:
-        enabled: true
-        port: 2381
-        targetPort: 2381
-    kubeScheduler:
-      enabled: false
-    kubeControllerManager:
-      enabled: false
-    kubeProxy:
-      enabled: false
     alertmanager:
-      enabled: true
-      alertmanagerSpec:
-        externalUrl: https://alertmanager.ortzi.cloud
+      monzoTemplate:
+        enabled: false
+      spec:
+        externalURL: https://alertmanager.ortzi.cloud
         resources:
           requests:
             memory: 64Mi
@@ -799,7 +761,6 @@ spec:
           {{- if eq .Status "firing" }} ({{ or .CommonLabels.severity "unknown" }}){{ else }} resolved{{ end }}
           {{- if gt (len .Alerts) 1 }} ×{{ len .Alerts }}{{ end }}
           {{- end }}
-
           {{ define "ortzi.discord.message" -}}
           {{ range .Alerts -}}
           {{ if eq .Status "firing" }}**{{ or .Annotations.summary .Labels.alertname }}**{{ else }}~~{{ or .Annotations.summary .Labels.alertname }}~~{{ end }}
@@ -812,12 +773,9 @@ spec:
           {{- with (or .Labels.app .Labels.namespace) }} · [Console](https://ortzi.cloud/apps/{{ . }}) · [Logs](https://ortzi.cloud/apps/{{ . }}/logs){{ end }}
           {{- with .GeneratorURL }} · [Query]({{ . }}){{ end }}
           {{- with .Annotations.runbook_url }} · [Runbook]({{ . }}){{ end }}
-
           {{ end -}}
           {{- end }}
       config:
-        templates:
-          - /etc/alertmanager/config/*.tmpl
         route:
           receiver: discord
           group_by:
@@ -840,7 +798,7 @@ spec:
           - name: blackhole
           - name: discord
             discord_configs:
-              - webhook_url_file: /etc/alertmanager/secrets/alertmanager-discord/DISCORD_WEBHOOK_URL
+              - webhook_url_file: /etc/vm/secrets/alertmanager-discord/DISCORD_WEBHOOK_URL
                 send_resolved: true
                 title: '{{ template "ortzi.discord.title" . }}'
                 message: '{{ template "ortzi.discord.message" . }}'
@@ -852,34 +810,15 @@ spec:
             equal:
               - alertname
               - namespace
-    grafana:
-      envFromSecret: monitoring-managed-secrets
-      resources:
-        requests:
-          cpu: 30m
-          memory: 640Mi
-      sidecar:
-        resources:
-          requests:
-            cpu: 10m
-            memory: 96Mi
-        dashboards:
-          enabled: true
-          label: inf-k8s.net/grafana-dashboard
-          labelValue: 'true'
-          searchNamespace: ALL
-      envValueFrom:
-        GF_AUTH_GENERIC_OAUTH_CLIENT_ID:
-          secretKeyRef:
-            name: kanidm-grafana-oidc
-            key: clientId
-        GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET:
-          secretKeyRef:
-            name: kanidm-grafana-oidc
-            key: clientSecret
-      deploymentStrategy:
-        type: Recreate
-      additionalDataSources:
+    defaultDatasources:
+      victoriametrics:
+        datasources:
+          - name: Prometheus
+            type: prometheus
+            uid: prometheus
+            access: proxy
+            isDefault: true
+      extra:
         - name: Tempo
           type: tempo
           uid: tempo
@@ -912,6 +851,88 @@ spec:
                 matcherRegex: '"unique_id":"(\w+)"'
                 url: "$${__value.raw}"
                 datasourceUid: tempo
+    kubelet:
+      vmScrape:
+        spec:
+          metricRelabelConfigs:
+            - action: labeldrop
+              regex: (uid)
+            - action: labeldrop
+              regex: (id|name)
+            # k3s serves the whole embedded server's metrics on the kubelet port; the apiserver/etcd ones come from their own jobs
+            - action: drop
+              source_labels: [__name__]
+              regex: (apiserver|etcd|workqueue|rest_client|aggregator|apiextensions|authentication|authenticated|authorization|watch_cache|kubernetes_feature|registered_metrics|field_validation|flowcontrol|grpc|cardinality_enforcement|node_authorizer|pod_security|serviceaccount|kube_apiserver|endpoint_slice|replicaset_controller|ttl_after_finished|garbagecollector|node_collector|job_controller|cronjob_controller|ephemeral_volume|persistentvolume|attachdetach|leader_election|service_controller|root_ca|resourceclaim|storage_count|scheduler)_.*
+    kubeApiServer:
+      vmScrape:
+        spec:
+          endpoints:
+            - bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+              port: https
+              scheme: https
+              tlsConfig:
+                caFile: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+                serverName: kubernetes
+              metricRelabelConfigs:
+                - action: drop
+                  source_labels: [__name__]
+                  regex: (apiserver_watch_events_dispatch_duration_seconds_bucket|apiserver_request_body_size_bytes_bucket|apiserver_watch_list_duration_seconds_bucket|apiserver_storage_list_duration_seconds_bucket|apiserver_watch_cache_.*_bucket|apiserver_response_sizes_bucket|etcd_request_duration_seconds_bucket)
+    kubeEtcd:
+      enabled: true
+      endpoints:
+        - 10.0.2.188
+      service:
+        enabled: true
+        port: 2381
+        targetPort: 2381
+      vmScrape:
+        spec:
+          endpoints:
+            - port: http-metrics
+              scheme: http
+    kubeScheduler:
+      enabled: false
+    kubeControllerManager:
+      enabled: false
+    kubeProxy:
+      enabled: false
+    kube-state-metrics:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 64Mi
+    prometheus-node-exporter:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+    grafana:
+      envFromSecret: monitoring-managed-secrets
+      resources:
+        requests:
+          cpu: 30m
+          memory: 640Mi
+      sidecar:
+        resources:
+          requests:
+            cpu: 10m
+            memory: 96Mi
+        dashboards:
+          enabled: true
+          label: inf-k8s.net/grafana-dashboard
+          labelValue: 'true'
+          searchNamespace: ALL
+      envValueFrom:
+        GF_AUTH_GENERIC_OAUTH_CLIENT_ID:
+          secretKeyRef:
+            name: kanidm-grafana-oidc
+            key: clientId
+        GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET:
+          secretKeyRef:
+            name: kanidm-grafana-oidc
+            key: clientSecret
+      deploymentStrategy:
+        type: Recreate
       grafana.ini:
         auth:
           disable_login_form: true
@@ -979,18 +1000,4 @@ spec:
             token: ''
       persistence:
         enabled: true
-        storageClassName: longhorn-single
-        size: 1Gi
-        annotations:
-          helm.sh/resource-policy: keep
-      ingress:
-        enabled: false
-        ingressClassName: nginx
-        annotations:
-          cert-manager.io/cluster-issuer: letsencrypt-prod
-        hosts:
-          - grafana.ortzi.cloud
-        tls:
-          - secretName: grafana-inf-k8s-tls
-            hosts:
-              - grafana.ortzi.cloud
+        existingClaim: monitoring-grafana
