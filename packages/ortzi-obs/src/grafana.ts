@@ -15,7 +15,7 @@ export class Grafana {
     this.base = base.replace(/\/+$/, '');
   }
 
-  get<T>(path: string, query: Query = []): T {
+  text(path: string, query: Query = []): string {
     const url = `${this.base}${path}${query.length ? `?${encode(query)}` : ''}`;
     const response = httpSend({
       url,
@@ -26,8 +26,13 @@ export class Grafana {
       throw new Error(`grafana returned ${response.status}: ${response.body.trim()}`);
     }
 
+    return response.body;
+  }
+
+  get<T>(path: string, query: Query = []): T {
+    const body = this.text(path, query);
     try {
-      return JSON.parse(response.body) as T;
+      return JSON.parse(body) as T;
     } catch {
       throw new Error(`unexpected response from ${path}`);
     }
@@ -35,5 +40,9 @@ export class Grafana {
 
   datasource<T>(uid: string, path: string, query: Query): T {
     return this.get(`/api/datasources/proxy/uid/${uid}${path}`, query);
+  }
+
+  datasourceText(uid: string, path: string, query: Query): string {
+    return this.text(`/api/datasources/proxy/uid/${uid}${path}`, query);
   }
 }

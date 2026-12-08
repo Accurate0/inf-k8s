@@ -8,6 +8,7 @@ export interface Alert {
 
 export interface Rule {
   type?: string;
+  datasourceType?: string;
   name: string;
   query: string;
   duration?: number;

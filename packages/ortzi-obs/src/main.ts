@@ -3,7 +3,7 @@ import { UsageError, cli, columns } from '@ortzi/kit';
 import * as alerts from './alerts';
 import { parseDuration } from './duration';
 import { Grafana } from './grafana';
-import * as loki from './loki';
+import * as logs from './logs';
 import * as prometheus from './prometheus';
 import * as tempo from './tempo';
 
@@ -12,7 +12,7 @@ const DEFAULT_GRAFANA = 'https://grafana.ortzi.cloud';
 const USAGE = `usage: ortzi obs <command> [flags]
 
 commands:
-  logs [LOGQL]             query Loki; built from --ns/--app/--pod/--grep when LOGQL is omitted
+  logs [LOGSQL]            query VictoriaLogs; built from --ns/--app/--pod/--grep when LOGSQL is omitted
   metrics PROMQL           query Prometheus
   traces TRACEID|TRACEQL   show a trace's spans, or search Tempo with TraceQL
   alerts [APP]             pending and firing alerts, for one app or the whole cluster
@@ -59,15 +59,13 @@ function fetchLogs(
   end: bigint,
   limit: number,
   direction: 'backward' | 'forward',
-): loki.Entry[] {
-  const response = grafana.datasource<loki.Response>('loki', '/loki/api/v1/query_range', [
-    ['query', query],
-    ['start', start.toString()],
-    ['end', end.toString()],
-    ['limit', String(limit)],
-    ['direction', direction],
+): logs.Entry[] {
+  const body = grafana.datasourceText('logs', '/select/logsql/query', [
+    ['query', logs.windowed(query, limit, direction)],
+    ['start', logs.rfc3339(start)],
+    ['end', logs.rfc3339(end)],
   ]);
-  return loki.flatten(response);
+  return logs.parse(body);
 }
 
 function parseLimit(value: string | undefined): number {
@@ -123,20 +121,20 @@ export const run = cli({
       return 0;
     },
     logs: (ctx, values, [query]) => {
-      const logql = loki.buildQuery({ ...values, query });
+      const logsql = logs.buildQuery({ ...values, query });
       const since = BigInt(parseDuration(values.since ?? '1h')) * 1_000_000n;
       const limit = parseLimit(values.limit);
       const grafana = ctx.grafana();
 
       const end = nowNs();
-      const entries = fetchLogs(grafana, logql, end - since, end, limit, 'backward');
+      const entries = fetchLogs(grafana, logsql, end - since, end, limit, 'backward');
       if (values.json) {
-        console.log(loki.toJson(entries));
+        console.log(logs.toJson(entries));
         return 0;
       }
 
       for (const entry of entries) {
-        console.log(loki.formatEntry(entry));
+        console.log(logs.formatEntry(entry));
       }
       if (!values.follow) {
         return 0;
@@ -145,9 +143,9 @@ export const run = cli({
       let last = entries.at(-1)?.ts ?? end;
       for (;;) {
         exec('sleep', ['2']);
-        const fresh = fetchLogs(grafana, logql, last + 1n, nowNs(), 5000, 'forward');
+        const fresh = fetchLogs(grafana, logsql, last + 1n, nowNs(), 5000, 'forward');
         for (const entry of fresh) {
-          console.log(loki.formatEntry(entry));
+          console.log(logs.formatEntry(entry));
         }
         last = fresh.at(-1)?.ts ?? last;
       }
@@ -204,7 +202,7 @@ export const run = cli({
 
       const rows = traces.map((t) => [
         t.traceID,
-        t.startTimeUnixNano ? loki.stamp(BigInt(t.startTimeUnixNano)) : '-',
+        t.startTimeUnixNano ? logs.stamp(BigInt(t.startTimeUnixNano)) : '-',
         t.durationMs === undefined ? '-' : `${t.durationMs}ms`,
         `${t.rootServiceName ?? '-'}: ${t.rootTraceName ?? '-'}`,
       ]);
@@ -220,22 +218,14 @@ export const run = cli({
       }
 
       const grafana = ctx.grafana();
+      // straight from vmalert: vmsingle's proxy hides the log rules from grafana's requests
+      const rules = alerts.alertingRules(
+        grafana.datasource<alerts.RulesResponse>('vmalert', '/api/v1/rules', [['type', 'alert']]),
+      );
       const found = alerts.rows(
         [
-          {
-            source: 'metrics',
-            rules: alerts.alertingRules(
-              grafana.datasource<alerts.RulesResponse>('prometheus', '/api/v1/rules', [
-                ['type', 'alert'],
-              ]),
-            ),
-          },
-          {
-            source: 'logs',
-            rules: alerts.alertingRules(
-              grafana.datasource<alerts.RulesResponse>('loki', '/prometheus/api/v1/rules', []),
-            ),
-          },
+          { source: 'metrics', rules: rules.filter((rule) => rule.datasourceType !== 'vlogs') },
+          { source: 'logs', rules: rules.filter((rule) => rule.datasourceType === 'vlogs') },
         ],
         scope,
       );
