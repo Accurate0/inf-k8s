@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT-0
+---
+- name: Restart kanidm-unixd
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: restarted
+  loop:
+    - kanidm-unixd
+    - kanidm-unixd-tasks
+
+- name: Restart SSH
+  ansible.builtin.service:
+    name: ssh
+    state: restarted

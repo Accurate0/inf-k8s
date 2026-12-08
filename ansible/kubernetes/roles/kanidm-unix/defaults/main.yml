@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT-0
+---
+kanidm_unix_uri: https://idm.anurag.sh
+kanidm_unix_version: "1.11"
+kanidm_unix_login_group: server_admins

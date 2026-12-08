@@ -46,3 +46,15 @@
     - role: edge-proxy
       vars:
         edge_proxy_trusted_ips: "{{ lookup('ansible.builtin.env', 'EDGE_PROXY_TRUSTED_IP') }}"
+
+- name: Kanidm unix logins
+  hosts:
+    - control
+    - agent
+    - proxy
+  become: true
+  gather_facts: false
+  tags: [kanidm-unix]
+
+  roles:
+    - role: kanidm-unix

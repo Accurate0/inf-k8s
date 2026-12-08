@@ -10,7 +10,7 @@ ansible/
 ├── inventory.yaml
 ├── group_vars/all.yml
 ├── playbooks/
-│   ├── cluster.yaml       # full provision: base → tailscale → k3s → proxy
+│   ├── cluster.yaml       # full provision: base → tailscale → k3s → proxy → kanidm-unix
 │   ├── k3s-upgrade.yaml   # rolling k3s channel/version bump
 │   ├── edge-proxy.yaml    # re-apply HAProxy edge
 │   └── upgrade-all.yaml   # apt safe-upgrade across all hosts
@@ -19,10 +19,13 @@ ansible/
     ├── tailscale/   # install + join (toggle with tailscale_install / tailscale_join_network)
     ├── firewall/    # nftables: https, cni, tailscale, binarylane vpc
     ├── k3s/         # preflight → multipathd (longhorn) → install → config
-    └── edge-proxy/  # HAProxy + sshd port config for the edge node
+    ├── edge-proxy/  # HAProxy + sshd port config for the edge node
+    └── kanidm-unix/ # kanidm-unixd: ssh as kanidm users in server_admins (NOPASSWD sudo)
 ```
 
 `base` is run on every host. `k3s` and `firewall` apply to cluster nodes; `proxy` only to the edge.
+
+`kanidm-unix` lets kanidm users in `server_admins` ssh in with the keys stored in kanidm. Kanidm runs in the cluster, so on a fresh bootstrap the role finds idm.anurag.sh unreachable, prints a skip message and does nothing; re-run `cluster.yaml --tags kanidm-unix` once kanidm is up. `janitor` + `instance_key` is untouched and stays the break-glass login.
 
 ## Environment variables
 

@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MIT-0
+---
+- name: Check kanidm is reachable
+  ansible.builtin.uri:
+    url: "{{ kanidm_unix_uri }}/status"
+    return_content: true
+    timeout: 5
+  register: kanidm_unix_status
+  failed_when: false
+  changed_when: false
+  check_mode: false
+
+- name: Decide whether kanidm is available
+  ansible.builtin.set_fact:
+    kanidm_unix_available: "{{ kanidm_unix_status.status | default(-1) == 200 and kanidm_unix_status.content | default('') | trim == 'true' }}"
+
+- name: Skip kanidm-unix
+  ansible.builtin.debug:
+    msg: >-
+      Kanidm at {{ kanidm_unix_uri }} not reachable
+      ({{ kanidm_unix_status.status | default('-') }}: {{ kanidm_unix_status.msg | default('') }});
+      skipping kanidm-unix, janitor/instance_key only. Re-run once kanidm is up.
+  when: not kanidm_unix_available
+
+- name: Install kanidm-unix
+  ansible.builtin.include_tasks: install.yml
+  when: kanidm_unix_available

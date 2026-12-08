@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: MIT-0
+---
+- name: Get release name
+  ansible.builtin.shell:
+    cmd: source /etc/os-release && echo "$VERSION_CODENAME"
+    executable: /bin/bash
+  register: kanidm_unix_release
+  changed_when: false
+  check_mode: false
+
+- name: Ensure /etc/apt/keyrings exists
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Add kanidm apt key
+  ansible.builtin.get_url:
+    url: https://kanidm.github.io/kanidm_ppa/kanidm_ppa.asc
+    dest: /etc/apt/keyrings/kanidm_ppa.asc
+    mode: "0644"
+
+- name: Add kanidm apt source
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/kanidm_ppa.list
+    mode: "0644"
+    content: |
+      deb [arch=amd64,arm64 signed-by=/etc/apt/keyrings/kanidm_ppa.asc] https://kanidm.github.io/kanidm_ppa {{ kanidm_unix_release.stdout }} stable
+
+- name: Pin kanidm to the server's release
+  ansible.builtin.copy:
+    dest: /etc/apt/preferences.d/kanidm
+    mode: "0644"
+    content: |
+      Package: kanidm-unixd libnss-kanidm libpam-kanidm
+      Pin: version {{ kanidm_unix_version }}.*
+      Pin-Priority: 1001
+
+- name: Install kanidm-unixd
+  ansible.builtin.apt:
+    name: kanidm-unixd
+    state: latest
+    update_cache: true
+    dpkg_options: force-confdef,force-confold
+
+- name: Configure kanidm client
+  ansible.builtin.copy:
+    dest: /etc/kanidm/config
+    mode: "0644"
+    content: |
+      uri = "{{ kanidm_unix_uri }}"
+      verify_ca = true
+  notify: Restart kanidm-unixd
+
+- name: Configure kanidm-unixd
+  ansible.builtin.template:
+    src: unixd.j2
+    dest: /etc/kanidm/unixd
+    mode: "0644"
+  notify: Restart kanidm-unixd
+
+- name: Enable kanidm-unixd
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - kanidm-unixd
+    - kanidm-unixd-tasks
+
+- name: Resolve kanidm users and groups through nss
+  ansible.builtin.replace:
+    path: /etc/nsswitch.conf
+    regexp: '^({{ item }}:(?:(?!\bkanidm\b).)*?)[ \t]*$'
+    replace: '\1 kanidm'
+  loop:
+    - passwd
+    - group
+
+- name: Enable kanidm in PAM
+  ansible.builtin.command: pam-auth-update --enable kanidm
+  changed_when: false
+
+- name: Look up ssh keys from kanidm
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/10-kanidm.conf
+    mode: "0644"
+    content: |
+      AuthorizedKeysCommand /usr/sbin/kanidm_ssh_authorizedkeys %u
+      AuthorizedKeysCommandUser nobody
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Restart SSH
+
+- name: Passwordless sudo for {{ kanidm_unix_login_group }}
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/kanidm-{{ kanidm_unix_login_group | replace('_', '-') }}
+    mode: "0440"
+    content: |
+      %{{ kanidm_unix_login_group }} ALL=(ALL) NOPASSWD: ALL
+    validate: visudo -cf %s
