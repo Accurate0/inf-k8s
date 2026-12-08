@@ -51,12 +51,15 @@ export function startRun(): Run {
 }
 
 export function getRun(id: string, logLines?: number): Run | undefined {
-  const jobs = logLines === undefined ? '' : 'jobs { name status logTail(lines: $lines) }';
+  const withLogs = logLines !== undefined;
+  const params = withLogs ? '$id: ID!, $lines: Int!' : '$id: ID!';
+  const jobs = withLogs ? 'jobs { name status logTail(lines: $lines) }' : '';
+
   const data = graphql<{ node: Run | null }>(
-    `query ($id: ID!, $lines: Int!) {
+    `query (${params}) {
       node(id: $id) { ... on ForgejoWorkflowRun { ${RUN_FIELDS} ${jobs} } }
     }`,
-    { id, lines: logLines ?? 0 },
+    withLogs ? { id, lines: logLines } : { id },
   );
   return data.node ?? undefined;
 }
