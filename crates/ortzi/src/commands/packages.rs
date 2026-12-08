@@ -739,15 +739,11 @@ pub fn list() -> anyhow::Result<()> {
         "dependency of",
     ]);
     for (name, package) in &installed.packages {
-        let dependents: Vec<&str> = if package.requested {
-            Vec::new()
-        } else {
-            installed
-                .dependents(name)
-                .into_iter()
-                .map(|(d, _)| d)
-                .collect()
-        };
+        let dependents: Vec<&str> = installed
+            .dependents(name)
+            .into_iter()
+            .map(|(d, _)| d)
+            .collect();
         table.add_row([
             name.as_str(),
             &package.version,
