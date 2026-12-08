@@ -973,6 +973,9 @@ spec:
                       - k8s-pve-1
       plugins:
         - victoriametrics-logs-datasource
+      # the sidecar's live datasource reload needs basic auth, which is off, so restart instead
+      annotations:
+        configmap.reloader.stakater.com/reload: monitoring-vm-grafana-ds
       envFromSecret: monitoring-managed-secrets
       resources:
         requests:
