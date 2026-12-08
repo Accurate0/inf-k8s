@@ -115,7 +115,7 @@ jobs:
     if: >-
       inputs.deploy && !cancelled() && needs.build.result == 'success'
       && (needs.test.result == 'success' || needs.test.result == 'skipped')
-    uses: Accurate0/workflows/.github/workflows/deploy-app-k8s-v2.yaml@af34ae41d0d8d3ede8f73cca41326bf28c3699e0 # main
+    uses: Accurate0/workflows/.github/workflows/deploy-app-k8s-v2.yaml@54fcadc211757d331e798e27294a297fb47ab23c # main
     with:
       service-name: ${{ inputs.service }}
       images: ${{ inputs.image }}
