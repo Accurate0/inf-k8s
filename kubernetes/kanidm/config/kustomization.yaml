@@ -15,6 +15,7 @@ resources:
   - groups/all-accounts.yaml
   - groups/platform-admins.yaml
   - groups/bom-users.yaml
+  - groups/server-admins.yaml
   - users/anurag.yaml
 
 configMapGenerator:

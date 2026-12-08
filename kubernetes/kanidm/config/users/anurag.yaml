@@ -11,3 +11,8 @@ spec:
   mail:
     - contact@anurag.sh
     - hey@anurag.sh
+  posix:
+    loginShell: /bin/bash
+  sshPublicKeys:
+    - tag: id_ed25519
+      key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII3M47AFz0H8lGJf+VgoyRn+vw9gQ87JMuuTR97In5NH hey@anurag.sh
