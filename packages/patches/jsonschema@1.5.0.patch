@@ -1,0 +1,24 @@
+diff --git a/lib/helpers.js b/lib/helpers.js
+index 239eb19c2652288c566ccd64259bf8451cfa94aa..30ee60f1a2ea6582c8509f60d86991862fc92b27 100644
+--- a/lib/helpers.js
++++ b/lib/helpers.js
+@@ -396,7 +396,19 @@ exports.isSchema = function isSchema(val){
+  * @param string
+  * @returns {string}
+  */
++// URL is a pure-JS polyfill under QuickJS; validation resolves the same few pairs for every node
++var resolvedUrls = new Map();
+ var resolveUrl = exports.resolveUrl = function resolveUrl(from, to) {
++  const key = from + '\0' + to;
++  let resolved = resolvedUrls.get(key);
++  if (resolved === undefined) {
++    resolved = resolveUrlUncached(from, to);
++    resolvedUrls.set(key, resolved);
++  }
++  return resolved;
++}
++
++function resolveUrlUncached(from, to) {
+   const resolvedUrl = new URL(to, new URL(from, 'resolve://'));
+   if (resolvedUrl.protocol === 'resolve:') {
+     const { pathname, search, hash } = resolvedUrl;

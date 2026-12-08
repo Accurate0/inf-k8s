@@ -20,3 +20,6 @@ allowBuilds:
 overrides:
   "@bytecodealliance/jco": 1.38.0
   "@bytecodealliance/preview2-shim": 0.29.0
+
+patchedDependencies:
+  jsonschema@1.5.0: patches/jsonschema@1.5.0.patch
