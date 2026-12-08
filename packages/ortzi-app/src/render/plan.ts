@@ -168,7 +168,13 @@ export const chartValues = (source: PlatformChart) => ({
   ...(source.retain ? { retainAnnotations: RETAIN } : {}),
 });
 
-export function helmTemplates(plan: Plan): { args: string[]; values: string }[] {
+export interface HelmTemplate {
+  args: string[];
+  values: string;
+  remote?: string[];
+}
+
+export function helmTemplates(plan: Plan): HelmTemplate[] {
   return plan.sources.flatMap((source) => {
     const template =
       source.type === 'chart'
@@ -194,6 +200,7 @@ export function helmTemplates(plan: Plan): { args: string[]; values: string }[] 
           '-',
         ],
         values: JSON.stringify(template.values),
+        ...(template.remote && { remote: template.location }),
       },
     ];
   });

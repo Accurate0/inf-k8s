@@ -107,6 +107,11 @@ jobs:
           path: .cache/kubeconform
           key: kubeconform-schemas-${{ steps.schemas.outputs.version }}
           restore-keys: kubeconform-schemas-
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .cache/helm-charts
+          key: helm-charts-${{ hashFiles('platform-services/*/app.yaml', 'projects/*/app.yaml', 'selfhosted/*/app.yaml') }}
+          restore-keys: helm-charts-
       - name: Render and commit
         run: |
           git config user.name "reconciler[bot]"

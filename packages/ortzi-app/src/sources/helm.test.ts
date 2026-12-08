@@ -79,7 +79,12 @@ test('helm templates pull upstream charts', () => {
     target,
     { platform, apps: [], readValues },
   );
-  const [, oci, https] = helmTemplates(plan).map(({ args }) => args);
+  const templates = helmTemplates(plan);
+  const [, oci, https] = templates.map(({ args }) => args);
+
+  assert.equal(templates[0]!.remote, undefined);
+  assert.deepEqual(templates[1]!.remote, oci.slice(2, 5));
+  assert.deepEqual(templates[2]!.remote, https.slice(2, 7));
 
   assert.deepEqual(oci.slice(1, 5), ['foo', release.repo, '--version', '1.0.0']);
   assert.deepEqual(https.slice(1, 7), [

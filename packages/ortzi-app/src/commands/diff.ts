@@ -1,8 +1,8 @@
 import { fs, run as exec } from '@ortzi/host';
-import { staleFiles } from './render';
+import { loadWorkspace, staleFiles } from './render';
 
 export function diff(only?: string): number {
-  const stale = staleFiles(only);
+  const stale = staleFiles(loadWorkspace(), only);
   for (const { path, wanted } of stale) {
     const old = fs.exists(path) ? path : '/dev/null';
     exec('diff', ['-u', '-L', `a/${path}`, '-L', `b/${path}`, old, '-'], {

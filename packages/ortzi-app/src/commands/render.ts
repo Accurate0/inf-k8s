@@ -3,6 +3,7 @@ import { UsageError } from '@ortzi/kit';
 import { parse } from 'yaml';
 import { inRepoBuild } from '../ci/builds';
 import {
+  type ActionVersions,
   type App,
   imageValuesPath,
   legacyImageValuesPath,
@@ -20,29 +21,59 @@ import {
 import { renderOutputs } from '../outputs';
 import { type ClusterTree, renderFluxIndex } from '../outputs/flux-index';
 import { CLUSTER_ROOT } from '../render/flux-objects';
-import { planApp } from '../render/plan';
+import { type Plan, planApp } from '../render/plan';
 import { generatedFiles } from '../render/files';
 import { type RenderedOutput, validateManifests } from '../render/validate';
 import { appTerraformPath, renderAppTerraform, TERRAFORM_APPS } from '../ci/terraform';
 import { changedScope, parseStatus } from '../repo/changed';
 import { planCommits } from '../repo/commits';
 import { discover, VERSIONS, worldOf } from '../repo/discover';
+import type { Versions, World } from '../core/types';
 
-export function staleFiles(only?: string, force = false): { path: string; wanted: string }[] {
-  const { charts: versions, actions, tools = {} } = parse(fs.readText(VERSIONS));
-  const stale = [];
+type Found = ReturnType<typeof discover>[number];
+
+export interface Workspace {
+  config: { charts: Versions; actions: ActionVersions; tools?: Record<string, string> };
+  apps: Found[];
+  world: World;
+  plans: Plan[];
+  outputs: (index: number) => [string, string][];
+}
+
+export function loadWorkspace(): Workspace {
+  const config = parse(fs.readText(VERSIONS));
   const apps = discover();
   const world = worldOf(apps.map(({ app }) => app));
+  const plans = apps.map(({ app, target }) => planApp(app, config.charts, target, world));
+
+  const outputs: [string, string][][] = [];
+  return {
+    config,
+    apps,
+    world,
+    plans,
+    outputs: (index) => (outputs[index] ??= renderOutputs(plans[index]!, apps[index]!.app)),
+  };
+}
+
+export function staleFiles(
+  workspace: Workspace,
+  only?: string,
+  force = false,
+): { path: string; wanted: string }[] {
+  const { config, apps, world, plans } = workspace;
+  const { actions, tools = {} } = config;
+  const stale = [];
 
   if (only && !apps.some(({ app }) => app.name === only)) {
     throw new Error(`no app named ${only}`);
   }
 
-  for (const { app, target } of apps) {
+  for (const [index, { app, target }] of apps.entries()) {
     if (only && app.name !== only) {
       continue;
     }
-    for (const [path, wanted] of renderOutputs(planApp(app, versions, target, world), app)) {
+    for (const [path, wanted] of workspace.outputs(index)) {
       if (force || !fs.exists(path) || !isCurrent(fs.readText(path), wanted)) {
         stale.push({ path, wanted: stamped(wanted, new Date()) });
       }
@@ -86,7 +117,6 @@ export function staleFiles(only?: string, force = false): { path: string; wanted
     }
   }
 
-  const plans = apps.map(({ app, target }) => planApp(app, versions, target, world));
   // every app renders flux objects, so every app's namespace needs its index, artifact or not
   for (const [path, wanted] of renderFluxIndex(plans, clusterTree())) {
     if (force || !fs.exists(path) || !isCurrent(fs.readText(path), wanted)) {
@@ -170,8 +200,8 @@ function changedPaths(generated: Map<string, RenderedOutput>): string[] {
 }
 
 // image.values.yaml moved from the app dir to kubernetes/; carry the live tags across once
-function migrateImageValues(check: boolean): string[] {
-  return discover().flatMap(({ app, target }) => {
+function migrateImageValues(apps: Found[], check: boolean): string[] {
+  return apps.flatMap(({ app, target }) => {
     const legacy = legacyImageValuesPath(app, target);
     if (!fs.exists(legacy)) {
       return [];
@@ -201,25 +231,21 @@ export function render(check: boolean, commit: boolean, changed: boolean, force:
     throw new UsageError('--force and --changed cannot be used together');
   }
 
-  const migrated = migrateImageValues(check);
-
-  const versions = parse(fs.readText(VERSIONS)).charts;
-  const apps = discover();
+  const workspace = loadWorkspace();
+  const { apps, world } = workspace;
+  const migrated = migrateImageValues(apps, check);
   for (const { app } of apps) {
     for (const warning of passthroughWarnings(app)) {
       console.error(`warning: ${warning}`);
     }
   }
 
-  const world = worldOf(apps.map(({ app }) => app));
   const generated = new Map(
-    apps.flatMap(({ app, target }) => {
-      const plan = planApp(app, versions, target, world);
-      return renderOutputs(plan, app).map(([path, content]): [string, RenderedOutput] => [
-        path,
-        { content, plan },
-      ]);
-    }),
+    workspace.plans.flatMap((plan, index) =>
+      workspace
+        .outputs(index)
+        .map(([path, content]): [string, RenderedOutput] => [path, { content, plan }]),
+    ),
   );
 
   const failures = validateManifests(
@@ -234,7 +260,7 @@ export function render(check: boolean, commit: boolean, changed: boolean, force:
     return 1;
   }
 
-  const stale = staleFiles(undefined, force);
+  const stale = staleFiles(workspace, undefined, force);
   for (const { path, wanted } of stale) {
     console.log(`${check ? 'stale' : 'wrote'} ${path}`);
     if (!check) {

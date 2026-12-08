@@ -152,5 +152,5 @@ export interface SourceProvider<T extends SourceType = SourceType> {
   helmTemplate?(
     plan: Plan,
     source: SourceTypes[T]['plan'],
-  ): { release: string; location: string[]; values: Record<string, unknown> };
+  ): { release: string; location: string[]; values: Record<string, unknown>; remote?: boolean };
 }

@@ -139,5 +139,6 @@ export const helm: SourceProvider<'helm'> = {
     release: source.releaseName ?? plan.name,
     location: chartLocation(source),
     values: source.values ?? {},
+    remote: true,
   }),
 };
