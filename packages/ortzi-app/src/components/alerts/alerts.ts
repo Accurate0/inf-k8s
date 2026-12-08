@@ -89,7 +89,7 @@ const ruleSchema: Schema = {
       type: 'string',
     },
     query: {
-      oneOf: [expr('metrics', 'PromQL.'), expr('logs', 'LogQL.'), traces],
+      oneOf: [expr('metrics', 'PromQL.'), expr('logs', 'LogsQL.'), traces],
     },
   },
 };
@@ -156,18 +156,18 @@ export const alerts: ResourceProvider<'alerts'> = {
     }
 
     const prometheus = [];
-    const loki = [];
+    const logs = [];
     for (const alert of rules) {
       const { query } = alert;
       if (query.source === 'metrics') {
         prometheus.push(rule(alert, query.expr));
       } else if (query.source === 'logs') {
-        loki.push(rule(alert, query.expr));
+        logs.push(rule(alert, query.expr));
       } else {
         prometheus.push(rule(alert, tracesExpr(query)));
       }
     }
 
-    return { charts: [chart('k8s-alerts', { name: app.name, namespace, prometheus, loki })] };
+    return { charts: [chart('k8s-alerts', { name: app.name, namespace, prometheus, logs })] };
   },
 };

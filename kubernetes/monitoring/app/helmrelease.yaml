@@ -1105,6 +1105,12 @@ spec:
     collector:
       # over half of all log volume, and kubectl logs covers it
       excludeFilter: kubernetes.pod_namespace:=longhorn-system kubernetes.container_name:=longhorn-manager
+      msgField:
+        - message
+        - msg
+        - log
+        # 1password connect
+        - log_message
     resources:
       requests:
         cpu: 20m

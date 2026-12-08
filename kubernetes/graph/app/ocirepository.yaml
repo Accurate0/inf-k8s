@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-12-06T08:39:50.618Z
+# generated at 2026-12-08T10:05:14.161Z
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/source.toolkit.fluxcd.io/ocirepository_v1.json
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
@@ -120,7 +120,7 @@ spec:
   interval: 1h
   url: oci://registry.anurag.sh/charts/k8s-alerts
   ref:
-    tag: 0.1.0
+    tag: 0.2.0
   layerSelector:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy

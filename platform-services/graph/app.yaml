@@ -76,7 +76,7 @@ resources:
         summary: graph router panicked
         query:
           source: logs
-          expr: 'sum(count_over_time({namespace="graph", container="router"} |= "panicked" [5m])) > 0'
+          expr: '_time:5m kubernetes.pod_namespace:="graph" kubernetes.container_name:="router" "panicked" | stats count() panics | filter panics:>0'
 workloads:
   - name: router
     image: registry.anurag.sh/containers/graph-router

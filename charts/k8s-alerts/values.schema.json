@@ -3,7 +3,7 @@
   "title": "k8s-alerts values",
   "type": "object",
   "additionalProperties": false,
-  "required": ["name", "namespace", "prometheus", "loki"],
+  "required": ["name", "namespace", "prometheus", "logs"],
   "definitions": {
     "rule": {
       "type": "object",
@@ -11,7 +11,7 @@
       "required": ["alert", "expr", "for", "severity", "summary"],
       "properties": {
         "alert": { "type": "string" },
-        "expr": { "type": "string", "description": "PromQL for prometheus, LogQL for loki." },
+        "expr": { "type": "string", "description": "PromQL for prometheus, LogsQL for logs." },
         "for": { "type": "string" },
         "severity": { "enum": ["critical", "warning", "info"] },
         "summary": { "type": "string" },
@@ -24,6 +24,6 @@
     "name": { "type": "string" },
     "namespace": { "type": "string" },
     "prometheus": { "type": "array", "items": { "$ref": "#/definitions/rule" } },
-    "loki": { "type": "array", "items": { "$ref": "#/definitions/rule" } }
+    "logs": { "type": "array", "items": { "$ref": "#/definitions/rule" } }
   }
 }

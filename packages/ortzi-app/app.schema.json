@@ -2056,7 +2056,7 @@
                             "expr": {
                               "type": "string",
                               "minLength": 1,
-                              "description": "LogQL."
+                              "description": "LogsQL."
                             }
                           }
                         },

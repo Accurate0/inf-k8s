@@ -2,4 +2,4 @@
 name: example
 namespace: example
 prometheus: []
-loki: []
+logs: []

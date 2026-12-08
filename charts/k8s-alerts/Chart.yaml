@@ -1,6 +1,6 @@
 apiVersion: v2
 name: k8s-alerts
-description: Prometheus and Loki alert rules for an app
+description: Prometheus and VictoriaLogs alert rules for an app
 type: application
-version: 0.1.0
+version: 0.2.0
 appVersion: "0.1.0"

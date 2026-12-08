@@ -6,7 +6,7 @@ import { render, base, release, releaseValues } from '../../render/test-fixtures
 const alerts = (rules: Record<string, unknown>[]) =>
   validate({ ...base, resources: [{ name: 'api', type: 'alerts', rules }] }, 'test');
 
-test('routes metrics and traces to prometheus, logs to loki', () => {
+test('routes metrics and traces to prometheus, logs to victorialogs', () => {
   const app = alerts([
     {
       name: 'errors',
@@ -23,7 +23,7 @@ test('routes metrics and traces to prometheus, logs to loki', () => {
       summary: 's',
       query: {
         source: 'logs',
-        expr: 'sum(count_over_time({namespace="foo"} |= "panic" [5m])) > 0',
+        expr: '_time:5m kubernetes.pod_namespace:="foo" "panic" | stats count() panics | filter panics:>0',
       },
     },
     {
@@ -74,10 +74,10 @@ test('routes metrics and traces to prometheus, logs to loki', () => {
         summary: 's',
       },
     ],
-    loki: [
+    logs: [
       {
         alert: 'panics',
-        expr: 'sum(count_over_time({namespace="foo"} |= "panic" [5m])) > 0',
+        expr: '_time:5m kubernetes.pod_namespace:="foo" "panic" | stats count() panics | filter panics:>0',
         for: '0m',
         severity: 'warning',
         summary: 's',

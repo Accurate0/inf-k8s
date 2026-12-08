@@ -1,0 +1,13 @@
+{{- if .Values.logs }}
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: {{ .Values.name }}-log-alerts
+  namespace: {{ .Values.namespace }}
+spec:
+  groups:
+    - name: {{ .Values.namespace }}-{{ .Values.name }}-logs
+      type: vlogs
+      rules:
+        {{- include "k8s-alerts.rules" (dict "name" .Values.name "namespace" .Values.namespace "rules" .Values.logs) | trim | nindent 8 }}
+{{- end }}
