@@ -2,7 +2,7 @@ import type { AddressInfo } from 'node:net';
 import { Authenticator } from '../src/auth.ts';
 import { Forgejo } from '../src/forgejo.ts';
 import { Kubernetes, watched } from '../src/kubernetes.ts';
-import { Loki } from '../src/loki.ts';
+import { Logs } from '../src/logs.ts';
 import { Prometheus } from '../src/prometheus.ts';
 import { Proxmox, ProxmoxBackupServer } from '../src/proxmox.ts';
 import { resolvers } from '../src/resolvers.ts';
@@ -804,14 +804,17 @@ const PROMETHEUS_RULES = [
   },
 ];
 
-const LOKI_RULES = [
+const LOG_RULES = [
   {
-    name: 'graph-graph',
+    name: 'graph-graph-logs',
+    type: 'vlogs',
     rules: [
       {
+        type: 'alerting',
+        datasourceType: 'vlogs',
         name: 'router-panics',
         query:
-          'sum(count_over_time({namespace="graph", container="router"} |= "panicked" [5m])) > 0',
+          '_time:5m kubernetes.pod_namespace:="graph" kubernetes.container_name:="router" "panicked" | stats count() panics | filter panics:>0',
         duration: 0,
         labels: { app: 'graph', namespace: 'graph', severity: 'warning' },
         annotations: { summary: 'graph router panicked' },
@@ -849,32 +852,26 @@ export function monitoring() {
     queries.push(query);
 
     if (url.pathname === '/api/v1/rules') {
-      return respond({ data: { groups: PROMETHEUS_RULES } });
+      return respond({ data: { groups: [...PROMETHEUS_RULES, ...LOG_RULES] } });
     }
 
-    if (url.pathname === '/prometheus/api/v1/rules') {
-      return respond({ data: { groups: LOKI_RULES } });
-    }
-
-    if (url.pathname === '/loki/api/v1/query_range') {
-      return respond({
-        data: {
-          resultType: 'streams',
-          result: [
-            {
-              stream: { namespace: 'graph', pod: 'router-6f9c-x2k4q', container: 'router' },
-              values: [
-                ['1764077100000000000', 'error: old pod'],
-                ['1764077000000000000', 'error: oldest'],
-              ],
-            },
-            {
-              stream: { namespace: 'graph', pod: 'router-1', container: 'router' },
-              values: [['1764077200000000000', 'error: newest']],
-            },
-          ],
-        },
-      });
+    if (url.pathname === '/select/logsql/query') {
+      const entries = [
+        { _time: '2025-11-25T13:25:00Z', pod: 'router-6f9c-x2k4q', line: 'error: oldest' },
+        { _time: '2025-11-25T13:26:40.000000001Z', pod: 'router-1', line: 'error: newest' },
+        { _time: '2025-11-25T13:25:00.5Z', pod: 'router-6f9c-x2k4q', line: 'error: old pod' },
+      ];
+      return new Response(
+        entries
+          .map(({ _time, pod, line }) =>
+            JSON.stringify({
+              _time,
+              _msg: line,
+              _stream: `{kubernetes.container_name="router",kubernetes.pod_name="${pod}",kubernetes.pod_namespace="graph"}`,
+            }),
+          )
+          .join('\n'),
+      );
     }
 
     const node = (value: string) => [
@@ -1160,7 +1157,7 @@ export async function stack() {
         return forgejoFetch(input, init);
       }) as typeof fetch),
       prometheus: new Prometheus('https://prometheus', metrics.fetcher),
-      loki: new Loki('https://loki', metrics.fetcher),
+      logs: new Logs('https://logs', metrics.fetcher),
       proxmox: new Proxmox('https://pve:8006', {
         tokenId: 'console@pve!bridge',
         tokenSecret: 's',

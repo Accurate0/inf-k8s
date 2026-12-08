@@ -141,9 +141,9 @@ impl Api {
         let net = Allowlist::parse_cidr(&addr)?;
         let cidr = net.to_string();
 
-        let rules = state.loki.rules_for_ip(&addr, &window).await?;
-        let uris = state.loki.uris_for_ip(&addr, &window).await?;
-        let lines = state.loki.recent_lines(&addr, &window, 100).await?;
+        let rules = state.logs.rules_for_ip(&addr, &window).await?;
+        let uris = state.logs.uris_for_ip(&addr, &window).await?;
+        let lines = state.logs.recent_lines(&addr, &window, 100).await?;
         let protected = state.ctx.allowlist.entries().await;
         let strikes = state.engine.all_strikes().await.unwrap_or_default();
 

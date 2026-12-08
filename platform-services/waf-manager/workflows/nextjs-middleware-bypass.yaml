@@ -5,7 +5,7 @@ window: 6h
 duration: forever
 reason: "automatic: Next.js middleware bypass attempt (CVE-2025-29927)"
 candidates: |
-  topk({{limit}}, sum by (client_ip) (count_over_time({{selector}} |= `x-middleware-subrequest` {{parse}} {{re_client}} [{{window}}])))
+  _time:{{window}} {{selector}} "x-middleware-subrequest" {{re_client}} | stats by (client_ip) count() detections | sort by (detections desc) | limit {{limit}}
 when:
   type: rule_msg_matches
   patterns:

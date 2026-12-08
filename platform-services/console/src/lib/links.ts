@@ -43,21 +43,29 @@ export function registryRepository(repository: string): string | null {
   return `${REGISTRY}/harbor/projects/${encodeURIComponent(project)}/repositories/${encodeURIComponent(rest.join('/'))}`;
 }
 
-const explore = (query: string, datasource: string) =>
+const explore = (query: string, datasource: { type: string; uid: string }) =>
   `${GRAFANA}/explore?schemaVersion=1&panes=${encodeURIComponent(
     JSON.stringify({
       a: {
-        datasource,
-        queries: [{ refId: 'A', expr: query, datasource: { type: datasource, uid: datasource } }],
+        datasource: datasource.uid,
+        queries: [{ refId: 'A', expr: query, datasource }],
         range: { from: 'now-1h', to: 'now' },
       },
     }),
   )}`;
 
-export const grafanaLogs = (namespace: string, pod?: string) =>
-  explore(`{namespace="${namespace}"${pod ? `, pod=~"${pod}.*"` : ''}}`, 'loki');
+const LOGS = { type: 'victoriametrics-logs-datasource', uid: 'logs' };
+const METRICS = { type: 'prometheus', uid: 'prometheus' };
 
-export const grafanaLogQuery = (expr: string) => explore(expr, 'loki');
+export const grafanaLogs = (namespace: string, pod?: string) =>
+  explore(
+    `kubernetes.pod_namespace:=${JSON.stringify(namespace)}${
+      pod ? ` kubernetes.pod_name:${JSON.stringify(pod)}*` : ''
+    }`,
+    LOGS,
+  );
+
+export const grafanaLogQuery = (expr: string) => explore(expr, LOGS);
 
 export const prometheusQuery = (expr: string) =>
   `${PROMETHEUS}/vmui/#/?g0.expr=${encodeURIComponent(expr)}`;
@@ -67,7 +75,7 @@ export const grafanaMetrics = (namespace: string, pod?: string) =>
     `sum by (pod) (rate(container_cpu_usage_seconds_total{namespace="${namespace}"${
       pod ? `, pod=~"${pod}.*"` : ''
     }}[5m]))`,
-    'prometheus',
+    METRICS,
   );
 
 // k8s-secrets reads kv/<namespace>/<name>, or kv/<namespace> when the secret is named after it

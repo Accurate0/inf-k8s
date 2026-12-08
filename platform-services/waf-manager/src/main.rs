@@ -18,11 +18,11 @@ use waf_manager::controller::{
 };
 use waf_manager::metrics::Metrics;
 use waf_manager::{
-    Allowlist, Audit, Config, Enricher, Jwks, LeaderElector, Loki, ManualAllowlist, PolicyWriter,
+    Allowlist, Audit, Config, Enricher, Jwks, LeaderElector, Logs, ManualAllowlist, PolicyWriter,
     Result, Suppressions, WafBlock, WafPolicy, WorkflowEngine,
 };
 
-const DEFAULT_LOKI: &str = "http://monitoring-loki.monitoring.svc.cluster.local:3100";
+const DEFAULT_LOGS: &str = "http://vlsingle-monitoring-vm.monitoring.svc.cluster.local:9428";
 const DEFAULT_POLICY_NAMESPACE: &str = "envoy-gateway-system";
 const DB_MIN_CONNECTIONS: u32 = 0;
 const DB_MAX_CONNECTIONS: u32 = 10;
@@ -40,7 +40,7 @@ async fn main() -> Result<()> {
 
     let namespace = env("POD_NAMESPACE", "waf-manager");
     let policy_namespace = env("POLICY_NAMESPACE", DEFAULT_POLICY_NAMESPACE);
-    let loki_url = env("LOKI_URL", DEFAULT_LOKI);
+    let logs_url = env("LOGS_URL", DEFAULT_LOGS);
     let identity = env("POD_NAME", "waf-manager");
 
     let config = Config::load();
@@ -80,7 +80,7 @@ async fn main() -> Result<()> {
         config.defaults.max_blocklist_cidrs,
     ));
 
-    let loki = Arc::new(Loki::new(loki_url));
+    let logs = Arc::new(Logs::new(logs_url));
 
     let manual = ManualAllowlist::new(pool.clone(), allowlist.clone());
 
@@ -98,7 +98,7 @@ async fn main() -> Result<()> {
     );
     let engine = Arc::new(WorkflowEngine::new(
         config,
-        loki.clone(),
+        logs.clone(),
         ctx.clone(),
         suppressions,
         pool.clone(),
@@ -145,7 +145,7 @@ async fn main() -> Result<()> {
 
     let state = Arc::new(AppState {
         ctx: ctx.clone(),
-        loki,
+        logs,
         engine: engine.clone(),
         leadership: leadership.clone(),
         jwks,

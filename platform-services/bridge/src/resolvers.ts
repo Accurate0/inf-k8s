@@ -47,7 +47,7 @@ import { edgeResolvers, type Lookup } from './edge.ts';
 import { graphResolvers } from './graph.ts';
 import { infraResolvers } from './infra.ts';
 import { type Kubernetes, paths } from './kubernetes.ts';
-import { type Loki, podPattern } from './loki.ts';
+import { type Logs, podPattern } from './logs.ts';
 import { parseQuantity, type Prometheus } from './prometheus.ts';
 import type { Proxmox, ProxmoxBackupServer } from './proxmox.ts';
 import { type AlertRule, allAlerts, appAlerts, type AlertSource, type RawRule } from './rules.ts';
@@ -58,7 +58,7 @@ export interface Sources {
   kubernetes: Kubernetes;
   forgejo: Forgejo;
   prometheus: Prometheus;
-  loki: Loki;
+  logs: Logs;
   proxmox?: Proxmox;
   backups?: ProxmoxBackupServer;
   // the repository in-repo apps are built from, by their app-<name>.yaml workflow
@@ -241,7 +241,7 @@ const eventSeenAt = (event: KubeEvent) =>
   event.metadata.creationTimestamp;
 
 export function resolvers(sources: Sources): Resolvers {
-  const { kubernetes, forgejo, prometheus, loki } = sources;
+  const { kubernetes, forgejo, prometheus, logs } = sources;
   const registryHost = sources.registryHost ?? 'registry.anurag.sh';
   const debounceMs = sources.debounceMs ?? 1_000;
 
@@ -349,10 +349,11 @@ export function resolvers(sources: Sources): Resolvers {
   };
 
   const alertRules = async (): Promise<{ source: AlertSource; rules: RawRule[] }[]> => {
-    const [metrics, logs] = await Promise.all([prometheus.alertRules(), loki.alertRules()]);
+    // vmalert evaluates the log rules too, and tags each rule with its datasource
+    const rules = await prometheus.alertRules();
     return [
-      { source: 'PROMETHEUS', rules: metrics },
-      { source: 'LOKI', rules: logs },
+      { source: 'PROMETHEUS', rules: rules.filter((rule) => rule.datasourceType !== 'vlogs') },
+      { source: 'LOKI', rules: rules.filter((rule) => rule.datasourceType === 'vlogs') },
     ];
   };
 
@@ -1306,7 +1307,7 @@ export function resolvers(sources: Sources): Resolvers {
           limit: number;
         },
       ) =>
-        loki.search({
+        logs.search({
           ...args,
           namespace: workload.metadata.namespace ?? 'default',
           podPattern: podPattern(workload.kind, workload.metadata.name),

@@ -255,7 +255,7 @@ pub struct IpReport {
     pub enrichment: Option<Enrichment>,
     pub rules: Vec<RuleHit>,
     pub uris: Vec<UriHit>,
-    /// Recent raw log lines from Loki.
+    /// Recent raw log lines.
     pub lines: Vec<String>,
 }
 

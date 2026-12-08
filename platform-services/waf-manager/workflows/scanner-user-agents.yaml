@@ -6,7 +6,7 @@ duration: 7d
 reason: "automatic: self-identifying security scanner"
 signals:
   scanner_rules: |
-    sum(count_over_time({{selector}} {{prefilter}} {{parse}} {{re_client}} {{exact_client}} {{re_id}} | rule_id =~ `913\d+` [{{window}}]))
+    _time:{{window}} {{selector}} {{prefilter}} {{re_client}} {{exact_client}} {{re_id}} | filter rule_id:~`^913\d+$` | stats count() hits
 when:
   type: signal
   name: scanner_rules

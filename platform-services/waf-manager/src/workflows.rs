@@ -4,7 +4,7 @@ use crate::config::{
 use crate::controller::Context;
 use crate::crd::{WafBlock, WafBlockSpec};
 use crate::error::Result;
-use crate::loki::{Loki, RuleHit, UriHit};
+use crate::logs::{Logs, RuleHit, UriHit};
 use crate::metrics::Metrics;
 use ipnet::IpNet;
 use kube::api::{ListParams, PostParams};
@@ -145,7 +145,7 @@ pub struct WorkflowEngine {
 
 struct WorkflowEngineInner {
     config: Config,
-    loki: Arc<Loki>,
+    logs: Arc<Logs>,
     ctx: Arc<Context>,
     suppressions: crate::suppression::Suppressions,
     offenses: crate::offenses::Offenses,
@@ -155,7 +155,7 @@ struct WorkflowEngineInner {
 impl WorkflowEngine {
     pub fn new(
         config: Config,
-        loki: Arc<Loki>,
+        logs: Arc<Logs>,
         ctx: Arc<Context>,
         suppressions: crate::suppression::Suppressions,
         pool: PgPool,
@@ -166,7 +166,7 @@ impl WorkflowEngine {
         Self {
             inner: Arc::new(WorkflowEngineInner {
                 config,
-                loki,
+                logs,
                 ctx,
                 suppressions,
                 offenses,
@@ -412,7 +412,7 @@ impl WorkflowEngine {
                 .run_source(&source, &workflows, &blocked, &suppressed, now)
                 .await
             {
-                Metrics::record_loki_error();
+                Metrics::record_log_query_error();
                 tracing::warn!(window = %source.window, "workflow candidate source failed: {e}");
             }
         }
@@ -470,17 +470,17 @@ impl WorkflowEngine {
     ) -> Result<()> {
         let window = source.window;
         let candidates = match (&source.query, source.strategy) {
-            (Some(query), _) => self.inner.loki.candidates_from(query).await?,
+            (Some(query), _) => self.inner.logs.candidates_from(query).await?,
             (None, CandidateStrategy::Detections) => {
                 self.inner
-                    .loki
-                    .top_client_ips(&window.to_logql(), source.limit)
+                    .logs
+                    .top_client_ips(&window.to_logsql(), source.limit)
                     .await?
             }
             (None, CandidateStrategy::DistinctRules) => {
                 self.inner
-                    .loki
-                    .top_client_ips_by_distinct_rules(&window.to_logql(), source.limit)
+                    .logs
+                    .top_client_ips_by_distinct_rules(&window.to_logsql(), source.limit)
                     .await?
             }
         };
@@ -521,7 +521,7 @@ impl WorkflowEngine {
                     );
 
                     Metrics::record_workflow_error(&workflow.name);
-                    Metrics::record_loki_error();
+                    Metrics::record_log_query_error();
                     failed += 1;
                     break;
                 }
@@ -557,12 +557,12 @@ impl WorkflowEngine {
         window: Span,
     ) -> Result<()> {
         let needs = Needs::of(&workflow.matcher);
-        let window = window.to_logql();
+        let window = window.to_logsql();
 
         if needs.rules && facts.rules.is_none() {
             facts.rules = Some(
                 self.inner
-                    .loki
+                    .logs
                     .rules_for_ip(&facts.client_ip, &window)
                     .await?,
             );
@@ -571,7 +571,7 @@ impl WorkflowEngine {
         if needs.uris && facts.uris.is_none() {
             facts.uris = Some(
                 self.inner
-                    .loki
+                    .logs
                     .uris_for_ip(&facts.client_ip, &window)
                     .await?,
             );
@@ -609,7 +609,7 @@ impl WorkflowEngine {
                 continue;
             }
 
-            let value = self.inner.loki.scalar(&template.render(&vars)).await?;
+            let value = self.inner.logs.scalar(&template.render(&vars)).await?;
             facts.signals.insert(key, value);
         }
 
@@ -625,7 +625,7 @@ impl WorkflowEngine {
         client_ip: &str,
         limit: usize,
     ) -> Result<BTreeMap<&'a str, String>> {
-        let (prefilter, exact_client, sanitised) = Loki::client_filters(client_ip)?;
+        let (prefilter, exact_client, sanitised) = Logs::client_filters(client_ip)?;
         let mut vars = Self::base_vars(window, limit);
 
         vars.insert("client_ip", sanitised);
@@ -635,7 +635,7 @@ impl WorkflowEngine {
     }
 
     fn base_vars<'a>(window: &str, limit: usize) -> BTreeMap<&'a str, String> {
-        let mut vars: BTreeMap<&str, String> = Loki::fragments()
+        let mut vars: BTreeMap<&str, String> = Logs::fragments()
             .into_iter()
             .map(|(k, v)| (k, v.to_string()))
             .collect();
@@ -769,7 +769,7 @@ impl WorkflowEngine {
 
         for workflow in config.active_workflows().filter(|w| w.tier == tier) {
             let window = workflow.window(defaults);
-            let vars = Self::base_vars(&window.to_logql(), limit);
+            let vars = Self::base_vars(&window.to_logsql(), limit);
 
             let query = workflow.candidates.as_ref().and_then(|template| {
                 let missing = template.unresolved(&vars);

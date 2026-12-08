@@ -15,12 +15,12 @@ use waf_manager::crd::{WafBlock, WafBlockSpec};
 use waf_manager::metrics::Metrics;
 use waf_manager::workflows::WORKFLOW_AUTHOR_PREFIX;
 use waf_manager::{
-    Allowlist, Audit, Claims, Enricher, Error, Jwks, Loki, ManualAllowlist, WorkflowEngine,
+    Allowlist, Audit, Claims, Enricher, Error, Jwks, Logs, ManualAllowlist, WorkflowEngine,
 };
 
 pub struct AppState {
     pub ctx: Arc<Context>,
-    pub loki: Arc<Loki>,
+    pub logs: Arc<Logs>,
     pub engine: Arc<WorkflowEngine>,
     pub leadership: watch::Receiver<bool>,
     pub jwks: Option<Jwks>,
@@ -32,7 +32,7 @@ pub struct AppState {
 
 impl AppState {
     pub(crate) fn window(&self) -> String {
-        self.engine.config().defaults.window.to_logql()
+        self.engine.config().defaults.window.to_logsql()
     }
 
     pub(crate) fn window_label(&self) -> String {
@@ -109,10 +109,10 @@ impl Routes {
         AppError,
     > {
         let limit = state.engine.config().defaults.candidate_limit;
-        let candidates = match state.loki.top_client_ips(&state.window(), limit).await {
+        let candidates = match state.logs.top_client_ips(&state.window(), limit).await {
             Ok(c) => c,
             Err(e) => {
-                Metrics::record_loki_error();
+                Metrics::record_log_query_error();
                 return Err(e.into());
             }
         };

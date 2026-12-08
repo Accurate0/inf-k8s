@@ -1,4 +1,3 @@
-import { alertRules, type RawRule, type RuleGroups } from './rules.ts';
 import { type TracedFetch, tracedFetch } from './tracing.ts';
 
 export interface LogSearch {
@@ -18,13 +17,9 @@ export interface LogLine {
   line: string;
 }
 
-interface Stream {
-  stream: { pod?: string; container?: string };
-  values: [string, string][];
-}
+type Entry = Record<string, string | undefined>;
 
 const TIMEOUT_MS = 15_000;
-const RULES_TTL_MS = 15_000;
 const RETENTION_MINUTES = 14 * 24 * 60;
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
@@ -46,91 +41,104 @@ export function podPattern(kind: string, name: string): string {
   }
 }
 
-export function logQuery(search: LogSearch): string {
-  const selector = [
-    `namespace=${JSON.stringify(search.namespace)}`,
-    `pod=~${JSON.stringify(search.podPattern)}`,
+const MISSING_MSG = 'missing _msg field';
+
+// the packed fields of a line, without the bookkeeping ones
+const UNPACKED = String.raw`"(?:_time|_stream|_msg)":"(?:[^"\\]|\\.)*",?`;
+
+// logsql regex filters match anywhere in the value, so the pod pattern is anchored. lines
+// without a message are searched by their own fields, as loki searched their raw json
+export function logQuery(search: LogSearch, limit: number): string {
+  const filters = [
+    `_time:${clamp(search.sinceMinutes, 1, RETENTION_MINUTES)}m`,
+    `kubernetes.pod_namespace:=${JSON.stringify(search.namespace)}`,
+    `kubernetes.pod_name:~${JSON.stringify(`^(?:${search.podPattern})$`)}`,
   ];
   if (search.container) {
-    selector.push(`container=${JSON.stringify(search.container)}`);
+    filters.push(`kubernetes.container_name:=${JSON.stringify(search.container)}`);
   }
 
-  let query = `{${selector.join(', ')}}`;
-  if (search.contains) {
-    query += ` |= ${JSON.stringify(search.contains)}`;
+  const patterns = [search.contains && escapeRegex(search.contains), search.matches].filter(
+    (pattern): pattern is string => !!pattern,
+  );
+  const pipes = ['delete kubernetes.*, _stream_id, output_stream'];
+  if (patterns.length) {
+    pipes.push(
+      'pack_json as packed',
+      `replace_regexp (${JSON.stringify(UNPACKED)}, "") at packed`,
+      ...patterns.map(
+        (pattern) =>
+          `filter (!_msg:${JSON.stringify(MISSING_MSG)} _msg:~${JSON.stringify(pattern)}) or (_msg:${JSON.stringify(MISSING_MSG)} packed:~${JSON.stringify(pattern)})`,
+      ),
+      'delete packed',
+    );
   }
-  if (search.matches) {
-    query += ` |~ ${JSON.stringify(search.matches)}`;
-  }
-  return query;
+  pipes.push('sort by (_time desc)', `limit ${limit}`);
+
+  return [filters.join(' '), ...pipes].join(' | ');
 }
 
-export class Loki {
+// structured lines without a message field come back as fields, so show them as the json they were
+export function message(entry: Entry): string {
+  const msg = entry._msg ?? '';
+  if (!msg.startsWith(MISSING_MSG)) {
+    return msg;
+  }
+
+  const fields = Object.entries(entry).filter(
+    ([key]) => !key.startsWith('_') && !key.startsWith('kubernetes.') && key !== 'output_stream',
+  );
+  return JSON.stringify(Object.fromEntries(fields));
+}
+
+// pod and container come from the stream, since the per-line kubernetes fields are dropped
+export function streamField(stream: string, name: string): string {
+  const match = new RegExp(`kubernetes\\.${name}="((?:[^"\\\\]|\\\\.)*)"`).exec(stream);
+  return match ? JSON.parse(`"${match[1]}"`) : '';
+}
+
+// rfc3339 with up to nanosecond precision, as victorialogs writes _time
+export function nanos(time: string): bigint {
+  const match = /^(.*?)(?:\.(\d{1,9}))?Z$/.exec(time);
+  const ms = match ? Date.parse(`${match[1]}Z`) : Number.NaN;
+  if (!match || Number.isNaN(ms)) {
+    return 0n;
+  }
+
+  return BigInt(ms) * 1_000_000n + BigInt((match[2] ?? '').padEnd(9, '0'));
+}
+
+export class Logs {
   readonly #url: string;
   readonly #fetch: TracedFetch;
-  #rules?: { at: number; value: Promise<RawRule[]> };
 
   constructor(url: string, fetcher: typeof fetch = fetch) {
     this.#url = url.replace(/\/+$/, '');
-    this.#fetch = tracedFetch('loki', fetcher);
-  }
-
-  // the ruler's log alerting rules, in prometheus's rules format
-  alertRules(): Promise<RawRule[]> {
-    if (this.#rules && Date.now() - this.#rules.at < RULES_TTL_MS) {
-      return this.#rules.value;
-    }
-
-    const value = (async () => {
-      const response = await this.#fetch(`${this.#url}/prometheus/api/v1/rules`, {
-        template: '/prometheus/api/v1/rules',
-        headers: { accept: 'application/json' },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-      if (!response.ok) {
-        throw new Error(`loki rules returned ${response.status}`);
-      }
-
-      return alertRules((await response.json()) as RuleGroups);
-    })();
-    this.#rules = { at: Date.now(), value };
-    value.catch(() => {
-      this.#rules = undefined;
-    });
-    return value;
+    this.#fetch = tracedFetch('victorialogs', fetcher);
   }
 
   async search(search: LogSearch): Promise<LogLine[]> {
     const limit = clamp(search.limit, 1, 1000);
-    const end = BigInt(Date.now()) * 1_000_000n;
-    const start = end - BigInt(clamp(search.sinceMinutes, 1, RETENTION_MINUTES)) * 60_000_000_000n;
 
-    const query = new URLSearchParams({
-      query: logQuery(search),
-      start: String(start),
-      end: String(end),
-      limit: String(limit),
-      direction: 'backward',
-    });
-    const response = await this.#fetch(`${this.#url}/loki/api/v1/query_range?${query}`, {
-      template: '/loki/api/v1/query_range',
-      headers: { accept: 'application/json' },
+    const query = new URLSearchParams({ query: logQuery(search, limit) });
+    const response = await this.#fetch(`${this.#url}/select/logsql/query?${query}`, {
+      template: '/select/logsql/query',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!response.ok) {
-      throw new Error(`loki query_range returned ${response.status}`);
+      throw new Error(`victorialogs query returned ${response.status}`);
     }
 
-    const body = (await response.json()) as { data?: { result?: Stream[] } };
-    return (body.data?.result ?? [])
-      .flatMap(({ stream, values }) =>
-        values.map(([ns, line]) => ({
-          ns: BigInt(ns),
-          pod: stream.pod ?? '',
-          container: stream.container ?? '',
-          line,
-        })),
-      )
+    return (await response.text())
+      .split('\n')
+      .filter((line) => line.trim())
+      .map((line) => JSON.parse(line) as Entry)
+      .map((entry) => ({
+        ns: nanos(entry._time ?? ''),
+        pod: streamField(entry._stream ?? '', 'pod_name'),
+        container: streamField(entry._stream ?? '', 'container_name'),
+        line: message(entry),
+      }))
       .sort((a, b) => (a.ns === b.ns ? 0 : a.ns > b.ns ? -1 : 1))
       .slice(0, limit)
       .map(({ ns, pod, container, line }) => ({

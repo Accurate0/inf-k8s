@@ -130,8 +130,8 @@ export function AlertsPage() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Alerts</h1>
           <p className="mt-0.5 text-muted">
-            {all ? 'Every alert rule' : 'Rules with an alert pending or firing'} across Prometheus
-            and Loki · silence in <External href={ALERTMANAGER}>Alertmanager</External>
+            {all ? 'Every alert rule' : 'Rules with an alert pending or firing'} across metrics and
+            logs · silence in <External href={ALERTMANAGER}>Alertmanager</External>
           </p>
         </div>
         <div className="flex gap-2">

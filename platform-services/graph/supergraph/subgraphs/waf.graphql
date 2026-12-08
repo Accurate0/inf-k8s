@@ -198,7 +198,7 @@ type WafIpReport implements Node @key(fields: "id") {
 	rules: [WafRuleHit!]!
 	uris: [WafUriHit!]!
 	"""
-	Recent raw log lines from Loki.
+	Recent raw log lines.
 	"""
 	lines: [String!]!
 	id: ID!

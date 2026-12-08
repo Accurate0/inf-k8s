@@ -334,7 +334,7 @@ impl Span {
         Self(std::time::Duration::from_secs(secs))
     }
 
-    pub fn to_logql(self) -> String {
+    pub fn to_logsql(self) -> String {
         format!("{}s", self.0.as_secs())
     }
 
@@ -625,8 +625,8 @@ workflows: []
     }
 
     #[test]
-    fn windows_become_second_counts_for_logql() {
-        assert_eq!(Span::from_secs(3600).to_logql(), "3600s");
+    fn windows_become_second_counts_for_logsql() {
+        assert_eq!(Span::from_secs(3600).to_logsql(), "3600s");
     }
 
     #[test]
@@ -822,7 +822,7 @@ when:
     }
 
     #[test]
-    fn logql_label_format_templates_are_not_mistaken_for_placeholders() {
+    fn spaced_template_braces_are_not_mistaken_for_placeholders() {
         let template = Template(
             "{{access_selector}} | label_format path=`{{ .x_envoy_origin_path }}` {{typo}}".into(),
         );
@@ -836,7 +836,7 @@ when:
     #[test]
     fn every_baked_in_query_renders() {
         let config = Config::baked_in();
-        let vars: BTreeMap<&str, String> = crate::loki::Loki::fragments()
+        let vars: BTreeMap<&str, String> = crate::logs::Logs::fragments()
             .into_iter()
             .map(|(k, v)| (k, v.to_string()))
             .chain([

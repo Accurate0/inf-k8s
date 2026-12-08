@@ -882,7 +882,7 @@ spec:
             streamingEnabled:
               search: true
             tracesToLogsV2:
-              datasourceUid: loki
+              datasourceUid: logs
               spanStartTimeShift: "-1h"
               spanEndTimeShift: 1h
               filterByTraceID: false

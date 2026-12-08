@@ -5,10 +5,10 @@ window: 6h
 duration: 24h
 reason: "automatic: brute-forcing paths against the proxy"
 candidates: |
-  topk({{limit}}, sum by (client_ip) (count_over_time({{access_selector}} | response_code >= 400 | response_code < 500 {{re_xff}} [{{window}}])))
+  _time:{{window}} {{access_selector}} response_code:>=400 response_code:<500 {{re_xff}} | stats by (client_ip) count() detections | sort by (detections desc) | limit {{limit}}
 signals:
   distinct_paths: |
-    count(count by (path) (count_over_time({{access_selector}} {{prefilter}} | response_code >= 400 | response_code < 500 {{re_xff}} {{exact_client}} {{fmt_path}} [{{window}}])))
+    _time:{{window}} {{access_selector}} response_code:>=400 response_code:<500 {{re_xff}} {{exact_client}} {{fmt_path}} | stats count_uniq(path) paths
 when:
   all:
     - type: detections

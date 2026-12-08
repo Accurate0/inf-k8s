@@ -8,7 +8,7 @@ import {
   sameRepository,
   setterTags,
 } from '../src/flux.ts';
-import { logQuery, podPattern } from '../src/loki.ts';
+import { logQuery, message, nanos, podPattern, streamField } from '../src/logs.ts';
 import { parseQuantity } from '../src/prometheus.ts';
 import { startTracing } from '../src/tracing.ts';
 import { DIGEST, GRAPH_APP_YAML, READ as ALL, stack } from './stack.ts';
@@ -513,17 +513,60 @@ test("log queries match each controller's pod names and escape filters", () => {
   assert.ok(new RegExp(`^${pattern}$`).test('router-6f9c7d8b4-x2k4q'));
   assert.ok(!new RegExp(`^${pattern}$`).test('router-canary-6f9c7d8b4-x2k4q'));
 
-  assert.equal(
-    logQuery({
+  const query = logQuery(
+    {
       namespace: 'graph',
       podPattern: 'router-[0-9]+',
       container: 'router',
-      contains: 'say "hi"',
+      contains: 'say "hi".',
       matches: 'a\\d',
       sinceMinutes: 60,
       limit: 10,
+    },
+    10,
+  );
+  assert.ok(
+    query.startsWith(
+      '_time:60m kubernetes.pod_namespace:="graph" kubernetes.pod_name:~"^(?:router-[0-9]+)$" kubernetes.container_name:="router" | ',
+    ),
+  );
+  assert.ok(
+    query.includes(
+      '| filter (!_msg:"missing _msg field" _msg:~"say \\"hi\\"\\\\.") or (_msg:"missing _msg field" packed:~"say \\"hi\\"\\\\.") |',
+    ),
+  );
+  assert.ok(query.includes('packed:~"a\\\\d")'));
+  assert.ok(query.endsWith('| delete packed | sort by (_time desc) | limit 10'));
+  assert.ok(
+    !logQuery({ namespace: 'graph', podPattern: 'x', sinceMinutes: 5, limit: 1 }, 1).includes(
+      'pack_json',
+    ),
+  );
+
+  assert.equal(
+    streamField(
+      '{kubernetes.container_name="router",kubernetes.pod_name="router-1",kubernetes.pod_namespace="graph"}',
+      'pod_name',
+    ),
+    'router-1',
+  );
+  assert.equal(streamField('{}', 'pod_name'), '');
+
+  assert.equal(nanos('2025-11-25T13:25:00Z'), 1764077100000000000n);
+  assert.equal(nanos('2025-11-25T13:25:00.5Z'), 1764077100500000000n);
+  assert.equal(nanos('2025-11-25T13:25:00.000000001Z'), 1764077100000000001n);
+
+  assert.equal(message({ _msg: 'hello', level: 'info' }), 'hello');
+  assert.equal(
+    message({
+      _msg: 'missing _msg field; see https://docs.victoriametrics.com/victorialogs/keyconcepts/#message-field',
+      _time: '2025-11-25T13:25:00Z',
+      'kubernetes.pod_name': 'router-1',
+      output_stream: 'stdout',
+      level: 'INFO',
+      status_code: '200',
     }),
-    '{namespace="graph", pod=~"router-[0-9]+", container="router"} |= "say \\"hi\\"" |~ "a\\\\d"',
+    '{"level":"INFO","status_code":"200"}',
   );
 });
 
@@ -564,7 +607,7 @@ test('containers and workloads report usage against requests and limits', async 
   }
 });
 
-test('workload logs search loki newest first, including pods that are gone', async () => {
+test('workload logs search victorialogs newest first, including pods that are gone', async () => {
   const s = await stack();
   try {
     const query = `{ kubernetesWorkloads(namespace: "graph") {
@@ -583,15 +626,18 @@ test('workload logs search loki newest first, including pods that are gone', asy
         line: 'error: newest',
       },
       {
-        at: '2025-11-25T13:25:00.000Z',
+        at: '2025-11-25T13:25:00.500Z',
         pod: 'router-6f9c-x2k4q',
         container: 'router',
         line: 'error: old pod',
       },
     ]);
     assert.ok(
-      s.queries.includes(
-        '{namespace="graph", pod=~"router-[a-z0-9]{6,10}-[a-z0-9]{5}"} |= "error"',
+      s.queries.some(
+        (sent) =>
+          sent.startsWith(
+            '_time:60m kubernetes.pod_namespace:="graph" kubernetes.pod_name:~"^(?:router-[a-z0-9]{6,10}-[a-z0-9]{5})$" | ',
+          ) && sent.includes('_msg:~"error"'),
       ),
     );
 

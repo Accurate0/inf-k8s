@@ -58,8 +58,8 @@ impl Metrics {
         counter!("waf_manager_blocks_rejected_total", "reason" => reason).increment(1);
     }
 
-    pub fn record_loki_error() {
-        counter!("waf_manager_loki_errors_total").increment(1);
+    pub fn record_log_query_error() {
+        counter!("waf_manager_log_query_errors_total").increment(1);
     }
 
     pub fn record_workflow_block(workflow: &str, mode: &'static str) {

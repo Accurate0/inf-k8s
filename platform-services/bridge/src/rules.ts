@@ -37,6 +37,7 @@ interface RawAlert {
 
 export interface RawRule {
   type?: string;
+  datasourceType?: string;
   name: string;
   query: string;
   duration?: number;

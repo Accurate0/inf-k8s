@@ -24,8 +24,8 @@ pub enum Error {
     #[error("refusing to allowlist {0}: block {1} covers it, unblock it first")]
     AllowlistConflict(String, String),
 
-    #[error("unexpected response from loki: {0}")]
-    Loki(String),
+    #[error("unexpected response: {0}")]
+    Upstream(String),
 
     #[error("unauthorized: {0}")]
     Unauthorized(String),

@@ -112,7 +112,7 @@ workloads:
       POD_NAMESPACE: {field: metadata.namespace}
       POD_NAME: {field: metadata.name}
       DATABASE_URL: {database: waf-manager, key: DATABASE_URL}
-      LOKI_URL: {resource: logs}
+      LOGS_URL: {resource: logs}
       OTEL_TRACING_URL: {resource: traces}
       POLICY_NAMESPACE: envoy-gateway-system
       RESYNC_SECONDS: "300"

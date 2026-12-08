@@ -3,25 +3,20 @@ use ipnet::IpNet;
 use serde::Deserialize;
 use std::str::FromStr;
 
-const SELECTOR: &str =
-    r#"{namespace="envoy-gateway-system", container="envoy"} |= `coraza/config.go`"#;
+const SELECTOR: &str = r#"kubernetes.pod_namespace:="envoy-gateway-system" kubernetes.container_name:="envoy" caller:"coraza/config.go""#;
 
-const PARSE: &str = r"| json | __error__=`` | line_format `{{.msg}}`";
-const RE_CLIENT: &str = r#"| regexp `\[client "(?P<client_ip>[^"]*)"\]`"#;
-const RE_ID: &str = r#"| regexp `\[id "(?P<rule_id>\d+)"\]`"#;
-const RE_MSG: &str = r#"| regexp `\[msg "(?P<rule_msg>[^"]*)"\]`"#;
-const RE_URI: &str = r#"| regexp `\[uri "(?P<uri>[^"]*)"\]`"#;
+const RE_CLIENT: &str = r#"| extract_regexp `\[client "(?P<client_ip>[^"]*)"\]`"#;
+const RE_ID: &str = r#"| extract_regexp `\[id "(?P<rule_id>\d+)"\]`"#;
+const RE_MSG: &str = r#"| extract_regexp `\[msg "(?P<rule_msg>[^"]*)"\]`"#;
+const RE_URI: &str = r#"| extract_regexp `\[uri "(?P<uri>[^"]*)"\]`"#;
 
-const STRIP_SCORE: &str =
-    r#"| label_format rule_msg=`{{ regexReplaceAll " \\(Total Score: [0-9]+\\)" .rule_msg "" }}`"#;
+const STRIP_SCORE: &str = r#"| replace_regexp (` \(Total Score: [0-9]+\)`, ``) at rule_msg"#;
 
-const ACCESS_SELECTOR: &str = r#"{namespace="envoy-gateway-system", container="envoy"} |= `x-forwarded-for` | json | __error__=``"#;
+const ACCESS_SELECTOR: &str = r#"kubernetes.pod_namespace:="envoy-gateway-system" kubernetes.container_name:="envoy" "x-forwarded-for":*"#;
 
-const RE_XFF: &str = r#"| regexp `"x-forwarded-for":"(?P<client_ip>[^",]*)"`"#;
+const RE_XFF: &str = r#"| extract_regexp `^(?P<client_ip>[^,]*)` from "x-forwarded-for""#;
 
-const FMT_PATH: &str = r"| label_format path=`{{ .x_envoy_origin_path }}`";
-
-const URI_SAMPLE_LIMIT: usize = 5000;
+const FMT_PATH: &str = r#"| copy "x-envoy-origin-path" as path"#;
 
 #[derive(Debug, Clone)]
 pub struct Candidate {
@@ -43,12 +38,12 @@ pub struct RuleHit {
     pub count: u64,
 }
 
-pub struct Loki {
+pub struct Logs {
     client: reqwest::Client,
     base_url: String,
 }
 
-impl Loki {
+impl Logs {
     pub fn new(base_url: impl Into<String>) -> Self {
         Self {
             client: reqwest::Client::new(),
@@ -58,7 +53,8 @@ impl Loki {
 
     pub async fn top_client_ips(&self, window: &str, limit: usize) -> Result<Vec<Candidate>> {
         let query = format!(
-            "topk({limit}, sum by (client_ip) (count_over_time({SELECTOR} {PARSE} {RE_CLIENT} [{window}])))"
+            "_time:{window} {SELECTOR} {RE_CLIENT} \
+             | stats by (client_ip) count() detections | sort by (detections desc) | limit {limit}"
         );
 
         self.candidates_from(&query).await
@@ -70,8 +66,8 @@ impl Loki {
         limit: usize,
     ) -> Result<Vec<Candidate>> {
         let ranked = format!(
-            "topk({limit}, count by (client_ip) (sum by (client_ip, rule_id) \
-             (count_over_time({SELECTOR} {PARSE} {RE_CLIENT} {RE_ID} [{window}]))))"
+            "_time:{window} {SELECTOR} {RE_CLIENT} {RE_ID} \
+             | stats by (client_ip) count_uniq(rule_id) rules | sort by (rules desc) | limit {limit}"
         );
 
         let selected = self.candidates_from(&ranked).await?;
@@ -81,7 +77,7 @@ impl Loki {
         }
 
         let totals = format!(
-            "sum by (client_ip) (count_over_time({SELECTOR} {PARSE} {RE_CLIENT} [{window}]))"
+            "_time:{window} {SELECTOR} {RE_CLIENT} | stats by (client_ip) count() detections"
         );
 
         let totals: std::collections::BTreeMap<String, u64> = self
@@ -105,7 +101,7 @@ impl Loki {
 
     pub async fn candidates_from(&self, query: &str) -> Result<Vec<Candidate>> {
         let mut candidates: Vec<Candidate> = self
-            .instant(query)
+            .stats(query)
             .await?
             .into_iter()
             .filter_map(|s| {
@@ -128,14 +124,14 @@ impl Loki {
     pub async fn rules_for_ip(&self, client_ip: &str, window: &str) -> Result<Vec<RuleHit>> {
         let ip = Self::sanitise(client_ip)?;
         let query = format!(
-            "topk(20, sum by (rule_id, rule_msg, severity) (count_over_time(\
-             {SELECTOR} {} {PARSE} {RE_CLIENT} {} {RE_ID} {RE_MSG} {STRIP_SCORE} [{window}])))",
+            "_time:{window} {SELECTOR} {} {RE_CLIENT} {} {RE_ID} {RE_MSG} {STRIP_SCORE} \
+             | stats by (rule_id, rule_msg, severity) count() hits | sort by (hits desc) | limit 20",
             Self::prefilter(&ip),
             Self::exact_client(&ip),
         );
 
         let mut hits: Vec<RuleHit> = self
-            .instant(&query)
+            .stats(&query)
             .await?
             .into_iter()
             .filter_map(|s| {
@@ -160,23 +156,25 @@ impl Loki {
     pub async fn uris_for_ip(&self, client_ip: &str, window: &str) -> Result<Vec<UriHit>> {
         let ip = Self::sanitise(client_ip)?;
         let query = format!(
-            "{SELECTOR} {} {PARSE} {RE_CLIENT} {} {RE_URI} | uri != `` | line_format `{{{{.uri}}}}` | keep namespace",
+            "_time:{window} {SELECTOR} {} {RE_CLIENT} {} {RE_URI} | filter uri:!\"\" \
+             | stats by (uri) count() hits | sort by (hits desc) | limit 20",
             Self::prefilter(&ip),
             Self::exact_client(&ip),
         );
 
-        let mut counts: std::collections::HashMap<String, u64> = std::collections::HashMap::new();
-        for uri in self.lines(&query, window, URI_SAMPLE_LIMIT).await? {
-            *counts.entry(uri).or_default() += 1;
-        }
-
-        let mut hits: Vec<UriHit> = counts
+        let mut hits: Vec<UriHit> = self
+            .stats(&query)
+            .await?
             .into_iter()
-            .map(|(uri, count)| UriHit { uri, count })
+            .filter_map(|s| {
+                Some(UriHit {
+                    uri: s.metric.get("uri")?.clone(),
+                    count: s.count,
+                })
+            })
             .collect();
 
         hits.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.uri.cmp(&b.uri)));
-        hits.truncate(20);
         Ok(hits)
     }
 
@@ -188,61 +186,40 @@ impl Loki {
     ) -> Result<Vec<String>> {
         let ip = Self::sanitise(client_ip)?;
         let query = format!(
-            "{SELECTOR} {} {PARSE} {RE_CLIENT} {} {RE_ID} {RE_MSG} {RE_URI} \
-             | line_format `[{{{{.severity}}}}] {{{{.rule_id}}}} {{{{.rule_msg}}}} {{{{.uri}}}}`",
+            "_time:{window} {SELECTOR} {} {RE_CLIENT} {} {RE_ID} {RE_MSG} {RE_URI} \
+             | sort by (_time desc) | limit {limit} \
+             | format \"[<severity>] <rule_id> <rule_msg> <uri>\" as line | fields line",
             Self::prefilter(&ip),
             Self::exact_client(&ip),
         );
 
-        let mut lines = self.lines(&query, window, limit).await?;
+        let body = self
+            .client
+            .get(self.url("query", &[("query", &query)]))
+            .send()
+            .await?
+            .error_for_status()?
+            .text()
+            .await?;
+
+        let mut lines = Vec::new();
+        for raw in body.lines().filter(|l| !l.trim().is_empty()) {
+            let entry: Line = serde_json::from_str(raw)
+                .map_err(|e| Error::Upstream(format!("victorialogs line {raw:?}: {e}")))?;
+            lines.push(entry.line);
+        }
+
         lines.truncate(limit);
         Ok(lines)
     }
 
-    async fn lines(&self, query: &str, window: &str, limit: usize) -> Result<Vec<String>> {
-        let url = self.url(
-            "query_range",
-            &[
-                ("query", query),
-                ("since", window),
-                ("limit", &limit.to_string()),
-                ("direction", "backward"),
-            ],
-        );
-
-        let body: Envelope = self
-            .client
-            .get(&url)
-            .send()
-            .await?
-            .error_for_status()?
-            .json()
-            .await?;
-
-        let Data::Streams(streams) = body.data else {
-            return Err(Error::Loki(
-                "expected a streams result for a log query".to_string(),
-            ));
-        };
-
-        let mut lines: Vec<(String, String)> = streams
-            .into_iter()
-            .flat_map(|s| s.values)
-            .map(|entry| (entry.0, entry.1))
-            .collect();
-
-        lines.sort_by(|a, b| b.0.cmp(&a.0));
-        Ok(lines.into_iter().map(|(_, line)| line).collect())
-    }
-
     pub async fn scalar(&self, query: &str) -> Result<u64> {
-        Ok(self.instant(query).await?.iter().map(|s| s.count).sum())
+        Ok(self.stats(query).await?.iter().map(|s| s.count).sum())
     }
 
     pub fn fragments() -> std::collections::BTreeMap<&'static str, &'static str> {
         [
             ("selector", SELECTOR),
-            ("parse", PARSE),
             ("re_client", RE_CLIENT),
             ("re_id", RE_ID),
             ("re_msg", RE_MSG),
@@ -261,11 +238,10 @@ impl Loki {
         Ok((Self::prefilter(&ip), Self::exact_client(&ip), ip))
     }
 
-    async fn instant(&self, query: &str) -> Result<Vec<Sample>> {
-        let url = self.url("query", &[("query", query)]);
+    async fn stats(&self, query: &str) -> Result<Vec<Sample>> {
         let body: Envelope = self
             .client
-            .get(&url)
+            .get(self.url("stats_query", &[("query", query)]))
             .send()
             .await?
             .error_for_status()?
@@ -273,7 +249,7 @@ impl Loki {
             .await?;
 
         let Data::Vector(samples) = body.data else {
-            return Err(Error::Loki(format!(
+            return Err(Error::Upstream(format!(
                 "expected a vector result for {query:?}"
             )));
         };
@@ -281,7 +257,7 @@ impl Loki {
         Ok(samples
             .into_iter()
             .map(|s| Sample {
-                count: s.value.1.parse().unwrap_or(0),
+                count: s.value.1.parse::<f64>().map(|v| v as u64).unwrap_or(0),
                 metric: s.metric,
             })
             .collect())
@@ -289,15 +265,16 @@ impl Loki {
 
     fn url(&self, path: &str, params: &[(&str, &str)]) -> String {
         let query = serde_urlencoded::to_string(params).unwrap_or_default();
-        format!("{}/loki/api/v1/{path}?{query}", self.base_url)
+        format!("{}/select/logsql/{path}?{query}", self.base_url)
     }
 
+    // a phrase filter on the message, so only lines mentioning the address are unpacked
     fn prefilter(ip: &str) -> String {
-        format!("|= `{ip}`")
+        format!("\"{ip}\"")
     }
 
     fn exact_client(ip: &str) -> String {
-        format!("| client_ip = `{ip}`")
+        format!("| filter client_ip:=\"{ip}\"")
     }
 
     pub fn sanitise(client_ip: &str) -> Result<String> {
@@ -333,8 +310,6 @@ struct Envelope {
 enum Data {
     #[serde(rename = "vector")]
     Vector(Vec<VectorSample>),
-    #[serde(rename = "streams")]
-    Streams(Vec<Stream>),
     #[serde(other)]
     Other,
 }
@@ -346,8 +321,9 @@ struct VectorSample {
 }
 
 #[derive(Deserialize)]
-struct Stream {
-    values: Vec<(String, String)>,
+struct Line {
+    #[serde(default)]
+    line: String,
 }
 
 #[cfg(test)]
@@ -356,11 +332,11 @@ mod tests {
 
     #[test]
     fn sanitise_accepts_plain_addresses_and_cidrs() {
-        assert_eq!(Loki::sanitise("203.0.113.4").unwrap(), "203.0.113.4");
-        assert_eq!(Loki::sanitise("  203.0.113.4  ").unwrap(), "203.0.113.4");
-        assert_eq!(Loki::sanitise("2001:db8::1").unwrap(), "2001:db8::1");
-        assert_eq!(Loki::sanitise("203.0.113.0/24").unwrap(), "203.0.113.0/24");
-        assert_eq!(Loki::sanitise("203.0.113.4/24").unwrap(), "203.0.113.0/24");
+        assert_eq!(Logs::sanitise("203.0.113.4").unwrap(), "203.0.113.4");
+        assert_eq!(Logs::sanitise("  203.0.113.4  ").unwrap(), "203.0.113.4");
+        assert_eq!(Logs::sanitise("2001:db8::1").unwrap(), "2001:db8::1");
+        assert_eq!(Logs::sanitise("203.0.113.0/24").unwrap(), "203.0.113.0/24");
+        assert_eq!(Logs::sanitise("203.0.113.4/24").unwrap(), "203.0.113.0/24");
     }
 
     #[test]
@@ -371,15 +347,24 @@ mod tests {
             "203.0.113.4`",
             "`",
             "203.0.113.4` | drop client_ip | `",
+            "203.0.113.4\" | delete client_ip | \"",
             "203.0.113.4\n| json",
             "{namespace=\"kube-system\"}",
             "}",
             "not-an-ip",
         ] {
             assert!(
-                Loki::sanitise(hostile).is_err(),
+                Logs::sanitise(hostile).is_err(),
                 "expected {hostile:?} to be rejected"
             );
         }
+    }
+
+    #[test]
+    fn client_filters_quote_the_sanitised_address() {
+        let (prefilter, exact, ip) = Logs::client_filters(" 2001:db8::1 ").unwrap();
+        assert_eq!(ip, "2001:db8::1");
+        assert_eq!(prefilter, "\"2001:db8::1\"");
+        assert_eq!(exact, "| filter client_ip:=\"2001:db8::1\"");
     }
 }

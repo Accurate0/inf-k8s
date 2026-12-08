@@ -7,7 +7,7 @@ candidate_strategy: distinct_rules
 reason: "automatic: tripped many distinct rules in a short window"
 signals:
   sqli_or_rce: |
-    sum(count_over_time({{selector}} {{prefilter}} {{parse}} {{re_client}} {{exact_client}} {{re_id}} | rule_id =~ `(942|932)\d+` [{{window}}]))
+    _time:{{window}} {{selector}} {{prefilter}} {{re_client}} {{exact_client}} {{re_id}} | filter rule_id:~`^(942|932)\d+$` | stats count() hits
 when:
   all:
     - type: distinct_rules

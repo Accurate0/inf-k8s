@@ -4,7 +4,7 @@ exports:
     url: http://monitoring-tempo.monitoring.svc.cluster.local:4318/v1/traces
   - name: logs
     type: platform
-    url: http://monitoring-loki.monitoring.svc.cluster.local:3100
+    url: http://vlsingle-monitoring-vm.monitoring.svc.cluster.local:9428
   - name: metrics
     type: platform
     url: http://vmsingle-monitoring-vm.monitoring.svc.cluster.local:8428

@@ -12,7 +12,7 @@ import type { LogsTabQuery } from './__generated__/LogsTabQuery.graphql';
 const SINCE = [15, 60, 360, 1440, 10080];
 const sinceLabel = (m: number) => (m < 60 ? `${m}m` : m < 1440 ? `${m / 60}h` : `${m / 1440}d`);
 
-// loki keeps pods that are gone, so this covers crashed and replaced pods too
+// victorialogs keeps pods that are gone, so this covers crashed and replaced pods too
 export function LogsTab({ app }: { app: AppData }) {
   const [params, setParams] = useSearchParams();
   const workload = params.get('workload') ?? '';
@@ -101,7 +101,7 @@ export function LogsTab({ app }: { app: AppData }) {
         ) : null}
       </form>
       <ErrorBoundary key={`${workload}/${since}`}>
-        <Suspense fallback={<Spinner label="Searching Loki…" />}>
+        <Suspense fallback={<Spinner label="Searching logs…" />}>
           <Lines
             app={app.name}
             workload={workload}

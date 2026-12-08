@@ -125,7 +125,7 @@ workloads:
       FORGEJO_URL: {resource: forgejo}
       OTEL_TRACING_URL: {resource: traces}
       PROMETHEUS_URL: {resource: metrics}
-      LOKI_URL: {resource: logs}
+      LOGS_URL: {resource: logs}
       PROXMOX_URL: https://10.0.2.249:8006
       PROXMOX_SERVERNAME: pve
       PROXMOX_PUBLIC_URL: https://pve.internal

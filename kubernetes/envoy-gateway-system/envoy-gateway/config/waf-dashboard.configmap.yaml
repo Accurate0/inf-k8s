@@ -76,38 +76,38 @@ data:
           "type": "timeseries",
           "title": "Rule matches / min (from logs)",
           "description": "Coraza detections parsed out of the proxy log. Populated in DetectionOnly, unlike the blocked-transaction metrics above.",
-          "datasource": { "type": "loki", "uid": "loki" },
+          "datasource": { "type": "victoriametrics-logs-datasource", "uid": "logs" },
           "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
           "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
           "targets": [
-            { "refId": "A", "queryType": "range", "expr": "sum by (rule_id, rule_msg) (count_over_time({namespace=\"envoy-gateway-system\", container=\"envoy\"} |= `coraza/config.go` |~ `$filter` | json | line_format `{{.msg}}` | regexp `\\[id \"(?P<rule_id>\\d+)\"\\]` | regexp `\\[msg \"(?P<rule_msg>[^\"]*)\"\\]` | label_format rule_msg=`{{ regexReplaceAll \" \\\\(Total Score: [0-9]+\\\\)\" .rule_msg \"\" }}` [1m]))", "legendFormat": "{{rule_id}} — {{rule_msg}}" }
+            { "refId": "A", "queryType": "statsRange", "step": "1m", "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.container_name:=\"envoy\" caller:\"coraza/config.go\" _msg:~\"$filter\" | extract_regexp `\\[id \"(?P<rule_id>\\d+)\"\\]` | extract_regexp `\\[msg \"(?P<rule_msg>[^\"]*)\"\\]` | replace_regexp (` \\(Total Score: [0-9]+\\)`, ``) at rule_msg | stats by (rule_id, rule_msg) count() hits", "legendFormat": "{{rule_id}} — {{rule_msg}}" }
           ]
         },
         {
           "type": "table",
           "title": "Top matched rules (from logs)",
           "description": "Rule ids and messages seen over the dashboard time range.",
-          "datasource": { "type": "loki", "uid": "loki" },
+          "datasource": { "type": "victoriametrics-logs-datasource", "uid": "logs" },
           "gridPos": { "h": 8, "w": 24, "x": 0, "y": 24 },
           "targets": [
-            { "refId": "A", "queryType": "instant", "instant": true, "format": "table", "expr": "topk(10, sum by (rule_id, rule_msg, severity) (count_over_time({namespace=\"envoy-gateway-system\", container=\"envoy\"} |= `coraza/config.go` |~ `$filter` | json | line_format `{{.msg}}` | regexp `\\[id \"(?P<rule_id>\\d+)\"\\]` | regexp `\\[msg \"(?P<rule_msg>[^\"]*)\"\\]` | label_format rule_msg=`{{ regexReplaceAll \" \\\\(Total Score: [0-9]+\\\\)\" .rule_msg \"\" }}` [$__range])))" }
+            { "refId": "A", "queryType": "stats", "format": "table", "expr": "_time:$__range kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.container_name:=\"envoy\" caller:\"coraza/config.go\" _msg:~\"$filter\" | extract_regexp `\\[id \"(?P<rule_id>\\d+)\"\\]` | extract_regexp `\\[msg \"(?P<rule_msg>[^\"]*)\"\\]` | replace_regexp (` \\(Total Score: [0-9]+\\)`, ``) at rule_msg | stats by (rule_id, rule_msg, severity) count() hits | sort by (hits desc) | limit 10" }
           ]
         },
         {
           "type": "table",
           "title": "Top client IPs (from logs)",
           "description": "Clients with the most rule matches over the dashboard time range.",
-          "datasource": { "type": "loki", "uid": "loki" },
+          "datasource": { "type": "victoriametrics-logs-datasource", "uid": "logs" },
           "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
           "targets": [
-            { "refId": "A", "queryType": "instant", "instant": true, "format": "table", "expr": "topk(10, sum by (client_ip) (count_over_time({namespace=\"envoy-gateway-system\", container=\"envoy\"} |= `coraza/config.go` |~ `$filter` | json | line_format `{{.msg}}` | regexp `\\[client \"(?P<client_ip>[^\"]*)\"\\]` [$__range])))" }
+            { "refId": "A", "queryType": "stats", "format": "table", "expr": "_time:$__range kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.container_name:=\"envoy\" caller:\"coraza/config.go\" _msg:~\"$filter\" | extract_regexp `\\[client \"(?P<client_ip>[^\"]*)\"\\]` | stats by (client_ip) count() hits | sort by (hits desc) | limit 10" }
           ]
         },
         {
           "type": "logs",
           "title": "Coraza detections",
           "description": "One line per matched rule, with the client, rule id, message and target URI.",
-          "datasource": { "type": "loki", "uid": "loki" },
+          "datasource": { "type": "victoriametrics-logs-datasource", "uid": "logs" },
           "gridPos": { "h": 12, "w": 24, "x": 0, "y": 32 },
           "options": {
             "showTime": true,
@@ -118,7 +118,7 @@ data:
             "sortOrder": "Descending"
           },
           "targets": [
-            { "refId": "A", "queryType": "range", "expr": "{namespace=\"envoy-gateway-system\", container=\"envoy\"} |= `coraza/config.go` |~ `$filter` | json | line_format `{{.msg}}` | regexp `\\[client \"(?P<client_ip>[^\"]*)\"\\]` | regexp `\\[id \"(?P<rule_id>\\d+)\"\\]` | regexp `\\[msg \"(?P<rule_msg>[^\"]*)\"\\]` | regexp `\\[data \"(?P<rule_data>[^\"]*)\"\\]` | regexp `\\[uri \"(?P<uri>[^\"]*)\"\\]` | line_format `{{.client_ip}} [{{.severity}}] {{.rule_id}} {{.rule_msg}} data={{.rule_data}} uri={{.uri}}`" }
+            { "refId": "A", "queryType": "instant", "expr": "kubernetes.pod_namespace:=\"envoy-gateway-system\" kubernetes.container_name:=\"envoy\" caller:\"coraza/config.go\" _msg:~\"$filter\" | extract_regexp `\\[client \"(?P<client_ip>[^\"]*)\"\\]` | extract_regexp `\\[id \"(?P<rule_id>\\d+)\"\\]` | extract_regexp `\\[msg \"(?P<rule_msg>[^\"]*)\"\\]` | extract_regexp `\\[data \"(?P<rule_data>[^\"]*)\"\\]` | extract_regexp `\\[uri \"(?P<uri>[^\"]*)\"\\]` | format \"<client_ip> [<severity>] <rule_id> <rule_msg> data=<rule_data> uri=<uri>\" as _msg" }
           ]
         }
       ]

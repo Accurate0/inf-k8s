@@ -1,7 +1,7 @@
 import { Authenticator, parseConfig } from './auth.ts';
 import { Forgejo } from './forgejo.ts';
 import { Kubernetes, watched } from './kubernetes.ts';
-import { Loki } from './loki.ts';
+import { Logs } from './logs.ts';
 import { Prometheus } from './prometheus.ts';
 import { Proxmox, ProxmoxBackupServer } from './proxmox.ts';
 import { resolvers } from './resolvers.ts';
@@ -52,7 +52,7 @@ const schema = executableSchema(
       env('FORGEJO_PUBLIC_URL', 'https://git.anurag.sh'),
     ),
     prometheus: new Prometheus(env('PROMETHEUS_URL')),
-    loki: new Loki(env('LOKI_URL')),
+    logs: new Logs(env('LOGS_URL')),
     proxmox,
     backups,
     buildRepository: env('BUILD_REPOSITORY', 'anurag/k8s'),

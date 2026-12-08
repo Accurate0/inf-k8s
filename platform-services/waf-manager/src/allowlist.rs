@@ -212,7 +212,7 @@ impl Allowlist {
         };
 
         if raw.is_empty() {
-            return Err(Error::Loki(format!(
+            return Err(Error::Upstream(format!(
                 "allowlist source {} returned no CIDRs",
                 source.name
             )));

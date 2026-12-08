@@ -93,7 +93,7 @@
     {
       "type": "timeseries",
       "title": "Workflow evaluations / min",
-      "description": "Candidate IPs run past each workflow. Zero means no candidates, a failing Loki query, or a stalled run loop.",
+      "description": "Candidate IPs run past each workflow. Zero means no candidates, a failing log query, or a stalled run loop.",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "h": 8, "w": 8, "x": 8, "y": 14 },
       "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
@@ -104,13 +104,13 @@
     {
       "type": "timeseries",
       "title": "Errors and skips / min",
-      "description": "Failed block creations, Loki query failures, IPs skipped for a recent manual unblock, and CIDRs refused by the allowlist.",
+      "description": "Failed block creations, log query failures, IPs skipped for a recent manual unblock, and CIDRs refused by the allowlist.",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "h": 8, "w": 8, "x": 16, "y": 14 },
       "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
       "targets": [
         { "refId": "A", "expr": "sum by (workflow) (rate(waf_manager_workflow_errors_total[5m])) * 60", "legendFormat": "block failed: {{workflow}}" },
-        { "refId": "B", "expr": "sum(rate(waf_manager_loki_errors_total[5m])) * 60", "legendFormat": "loki errors" },
+        { "refId": "B", "expr": "sum(rate(waf_manager_log_query_errors_total[5m])) * 60", "legendFormat": "log query errors" },
         { "refId": "C", "expr": "sum by (reason) (rate(waf_manager_workflow_skipped_total[5m])) * 60", "legendFormat": "skipped: {{reason}}" },
         { "refId": "D", "expr": "sum by (reason) (rate(waf_manager_blocks_rejected_total[5m])) * 60", "legendFormat": "rejected: {{reason}}" }
       ]
@@ -198,7 +198,7 @@
       "type": "logs",
       "title": "waf-manager log",
       "description": "Blocks created, dry-run decisions, allowlist refreshes and reload failures.",
-      "datasource": { "type": "loki", "uid": "loki" },
+      "datasource": { "type": "victoriametrics-logs-datasource", "uid": "logs" },
       "gridPos": { "h": 12, "w": 24, "x": 0, "y": 38 },
       "options": {
         "showTime": true,
@@ -209,7 +209,7 @@
         "sortOrder": "Descending"
       },
       "targets": [
-        { "refId": "A", "queryType": "range", "expr": "{namespace=\"waf-manager\", container=\"waf-manager\"}" }
+        { "refId": "A", "queryType": "range", "expr": "kubernetes.pod_namespace:=\"waf-manager\" kubernetes.container_name:=\"waf-manager\"" }
       ]
     }
   ]

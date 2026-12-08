@@ -8,7 +8,7 @@ pub mod crd;
 pub mod enrich;
 pub mod error;
 pub mod lease;
-pub mod loki;
+pub mod logs;
 pub mod metrics;
 pub mod offenses;
 pub mod policy;
@@ -24,7 +24,7 @@ pub use crd::{Condition, WafBlock, WafBlockSpec, WafPolicy, WafPolicySpec, WafSt
 pub use enrich::{Enricher, Enrichment};
 pub use error::{Error, Result};
 pub use lease::LeaderElector;
-pub use loki::{Candidate, Loki, RuleHit, UriHit};
+pub use logs::{Candidate, Logs, RuleHit, UriHit};
 pub use offenses::Offenses;
 pub use policy::PolicyWriter;
 pub use suppression::Suppressions;
