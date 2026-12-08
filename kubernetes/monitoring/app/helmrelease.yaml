@@ -867,6 +867,12 @@ spec:
                   url: "$${__value.raw}"
                   datasourceUid: tempo
       extra:
+        # vmalert's rules api, for ortzi obs; vmsingle's proxy hides log rules from grafana
+        - name: vmalert
+          type: prometheus
+          uid: vmalert
+          access: proxy
+          url: http://vmalert-monitoring-vm.monitoring.svc.cluster.local:8080
         - name: Tempo
           type: tempo
           uid: tempo
