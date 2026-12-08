@@ -981,6 +981,8 @@ spec:
         enabled: true
         storageClassName: longhorn-single
         size: 1Gi
+        annotations:
+          helm.sh/resource-policy: keep
       ingress:
         enabled: false
         ingressClassName: nginx
