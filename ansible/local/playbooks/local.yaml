@@ -113,6 +113,7 @@
     - bazarr
     - flaresolverr
     - recyclarr
+    - cleanuparr
 
 - name: Transmission
   hosts: transmission

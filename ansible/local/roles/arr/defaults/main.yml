@@ -19,6 +19,7 @@ arr_nginx_sites: "{{ arr_apps + arr_nginx_extra_sites }}"
 arr_nginx_extra_sites:
   - {name: bazarr, port: 6767}
   - {name: flaresolverr, port: 8191}
+  - {name: cleanuparr, port: 11011}
 
 # renovate: datasource=github-releases depName=Sonarr/Sonarr versioning=loose extractVersion=^v(?<version>.+)$
 arr_sonarr_version: 4.0.20.3014
