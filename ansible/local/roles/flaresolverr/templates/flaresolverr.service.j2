@@ -14,6 +14,7 @@ Environment=XDG_CACHE_HOME={{ flaresolverr_home }}/.cache
 Environment=LOG_LEVEL={{ flaresolverr_log_level }}
 Environment=PORT={{ flaresolverr_port }}
 Environment=HOST=0.0.0.0
+PrivateTmp=true
 ExecStart={{ flaresolverr_release_root }}/flaresolverr
 Restart=on-failure
 RestartSec=5

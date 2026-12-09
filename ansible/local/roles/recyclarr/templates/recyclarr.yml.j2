@@ -1,5 +1,5 @@
 sonarr:
-  main:
+  sonarr:
     base_url: {{ recyclarr_sonarr_url }}
     api_key: !env_var SONARR_API_KEY
     delete_old_custom_formats: true
@@ -15,9 +15,15 @@ sonarr:
       - trash_id: 20e0fc959f1f1704bed501f23bdae76f
         reset_unmatched_scores:
           enabled: true
+      - trash_id: 9d142234e45d6143785ac55f5a9e8dc9
+        reset_unmatched_scores:
+          enabled: true
+      - trash_id: dfa5eaae7894077ad6449169b6eb03e0
+        reset_unmatched_scores:
+          enabled: true
 
 radarr:
-  main:
+  radarr:
     base_url: {{ recyclarr_radarr_url }}
     api_key: !env_var RADARR_API_KEY
     delete_old_custom_formats: true
