@@ -1,4 +1,4 @@
 images:
   registry.anurag.sh/containers/kanidm-sync:
-    tag: v1.0.94-7d6f64d # {"$imagepolicy": "flux-system:kanidm-sync-kanidm-sync:tag"}
-    digest: sha256:2abf58318e428465842353390d4e1db290513cdc9e4e82c5a6771c1cbc009321 # {"$imagepolicy": "flux-system:kanidm-sync-kanidm-sync:digest"}
+    tag: v1.0.95-0f63344 # {"$imagepolicy": "flux-system:kanidm-sync-kanidm-sync:tag"}
+    digest: sha256:128e44f6eb4f98b5e930f3c3997e0f40853f49ea837a23e9b4aee742011a2afc # {"$imagepolicy": "flux-system:kanidm-sync-kanidm-sync:digest"}

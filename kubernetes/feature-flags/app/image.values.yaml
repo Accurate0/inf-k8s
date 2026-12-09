@@ -1,4 +1,4 @@
 images:
   registry.anurag.sh/containers/feature-flags:
-    tag: v1.0.230-37e4d16 # {"$imagepolicy": "flux-system:feature-flags-feature-flags:tag"}
-    digest: sha256:0d730c0a1cd740dc912e253f0de917cd9ee5b9916e9e899bd7c8650caee50314 # {"$imagepolicy": "flux-system:feature-flags-feature-flags:digest"}
+    tag: v1.0.232-798b21e # {"$imagepolicy": "flux-system:feature-flags-feature-flags:tag"}
+    digest: sha256:e6f263896c229425b255adca297bcb2c560a3b66004071661aea21c94d79a2f2 # {"$imagepolicy": "flux-system:feature-flags-feature-flags:digest"}
