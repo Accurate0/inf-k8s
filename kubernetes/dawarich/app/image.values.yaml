@@ -1,7 +1,7 @@
 images:
   freikin/dawarich:
-    tag: 1.24.0 # {"$imagepolicy": "flux-system:dawarich-dawarich:tag"}
-    digest: sha256:5634307e9c9a50abf86112dbda896ea20fc4116c51cf90e391b9c8633b563cf1 # {"$imagepolicy": "flux-system:dawarich-dawarich:digest"}
+    tag: 1.25.0 # {"$imagepolicy": "flux-system:dawarich-dawarich:tag"}
+    digest: sha256:fdab10079b4cb8f2eacbcf1f929e0b5070d7a2ee9f8e03c1e1465fcc4be2dd85 # {"$imagepolicy": "flux-system:dawarich-dawarich:digest"}
   rtuszik/photon-docker:
     tag: 2.5.0 # {"$imagepolicy": "flux-system:dawarich-photon-docker:tag"}
     digest: sha256:c5babeb0ac396b485822036cf3c69e54fb6c79d699328a4e042e11bbd6f73f1a # {"$imagepolicy": "flux-system:dawarich-photon-docker:digest"}
