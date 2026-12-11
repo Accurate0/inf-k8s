@@ -1,3 +1,12 @@
 # SPDX-License-Identifier: MIT-0
 ---
 edge_proxy_trusted_ips: ""
+
+# pinned to the cluster's victorialogs version
+# renovate: datasource=github-releases depName=VictoriaMetrics/VictoriaLogs extractVersion=^v(?<version>.+)$
+edge_proxy_vlagent_version: "1.55.0"
+edge_proxy_vlagent_root: "/opt/vlagent/{{ edge_proxy_vlagent_version }}"
+edge_proxy_vlagent_url: "https://github.com/VictoriaMetrics/VictoriaLogs/releases/download/v{{ edge_proxy_vlagent_version }}/vlutils-linux-amd64-v{{ edge_proxy_vlagent_version }}.tar.gz"
+edge_proxy_vlagent_syslog_port: 5140
+edge_proxy_logs_url: https://logs-ingest.ortzi.cloud/insert/native
+edge_proxy_logs_api_key: ""

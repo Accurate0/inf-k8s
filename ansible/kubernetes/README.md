@@ -37,6 +37,7 @@ Playbooks read these via `lookup('env', ...)`. Export them before running (e.g. 
 | `K3S_CLUSTER_TOKEN`       | `cluster.yaml`, `k3s-upgrade.yaml` | Shared k3s cluster token for server/agent join     |
 | `HARBOR_NODE_PULL_PASSWORD` | `cluster.yaml`, `k3s-upgrade.yaml` | Harbor `robot$node-pull` secret for the ghcr/docker.io/quay.io pull-through mirrors (`ortzi secrets get harbor/node-pull PASSWORD --reveal`) |
 | `EDGE_PROXY_TRUSTED_IP`   | `cluster.yaml`, `edge-proxy.yaml`  | Comma-separated source IPs exempt from the HAProxy connection limits |
+| `EDGE_PROXY_LOGS_API_KEY` | `cluster.yaml`, `edge-proxy.yaml`  | API key vlagent sends to `logs-ingest.ortzi.cloud` with the HAProxy logs (`ortzi secrets get monitoring EDGE_PROXY_LOGS_API_KEY --reveal`) |
 
 `TAILSCALE_K8S_AUTH_KEY` and `K3S_CLUSTER_TOKEN` are secrets — do not commit, do not echo. They're passed straight through to roles and end up in node config (`/etc/rancher/k3s/config.yaml`, Tailscale state). `EDGE_PROXY_TRUSTED_IP` is not a secret, but it lives here because the addresses change with the ISP lease.
 

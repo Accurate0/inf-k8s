@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT-0
 galaxy_info:
   author: Anurag Singh
-  description: Set up haproxy and nginx
+  description: Set up haproxy and vlagent
   license: MIT
   min_ansible_version: "2.1"
 

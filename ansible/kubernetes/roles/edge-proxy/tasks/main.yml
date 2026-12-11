@@ -102,6 +102,61 @@
         state: started
         enabled: true
 
+    - name: Assert the logs api key is available
+      ansible.builtin.assert:
+        that:
+          - edge_proxy_logs_api_key | length > 0
+        fail_msg: >-
+          EDGE_PROXY_LOGS_API_KEY must be exported:
+          ortzi secrets get monitoring EDGE_PROXY_LOGS_API_KEY --reveal
+
+    - name: Create vlagent directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        mode: "0755"
+      loop:
+        - "{{ edge_proxy_vlagent_root }}"
+        - /etc/vlagent
+
+    - name: Download and unpack vlagent
+      ansible.builtin.unarchive:
+        src: "{{ edge_proxy_vlagent_url }}"
+        dest: "{{ edge_proxy_vlagent_root }}"
+        remote_src: true
+        owner: root
+        mode: "0755"
+        creates: "{{ edge_proxy_vlagent_root }}/vlagent-prod"
+      notify:
+        - Restart vlagent
+
+    - name: Write the vlagent api key
+      ansible.builtin.template:
+        src: vlagent.env.j2
+        dest: /etc/vlagent/vlagent.env
+        owner: root
+        mode: "0600"
+      no_log: true
+      notify:
+        - Restart vlagent
+
+    - name: Install the vlagent service
+      ansible.builtin.template:
+        src: vlagent.service.j2
+        dest: /etc/systemd/system/vlagent.service
+        owner: root
+        mode: "0644"
+      notify:
+        - Restart vlagent
+
+    - name: Enable vlagent
+      ansible.builtin.systemd_service:
+        name: vlagent.service
+        state: started
+        enabled: true
+        daemon_reload: true
+
     - name: Create haproxy systemd override directory
       ansible.builtin.file:
         path: /etc/systemd/system/haproxy.service.d

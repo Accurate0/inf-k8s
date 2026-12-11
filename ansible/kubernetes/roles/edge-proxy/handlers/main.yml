@@ -41,3 +41,12 @@
     name: drop-ip-options.service
     state: restarted
     daemon_reload: true
+
+- name: Restart vlagent
+  become: true
+  become_method: sudo
+  become_user: root
+  ansible.builtin.systemd_service:
+    name: vlagent.service
+    state: restarted
+    daemon_reload: true

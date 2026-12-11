@@ -1,0 +1,22 @@
+[Unit]
+Description=vlagent, ships haproxy logs to victorialogs
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+DynamicUser=true
+StateDirectory=vlagent
+EnvironmentFile=/etc/vlagent/vlagent.env
+ExecStart={{ edge_proxy_vlagent_root }}/vlagent-prod \
+  -envflag.enable \
+  -httpListenAddr=127.0.0.1:9429 \
+  -syslog.listenAddr.udp=127.0.0.1:{{ edge_proxy_vlagent_syslog_port }} \
+  '-syslog.extraFields.udp={"source":"edge-proxy"}' \
+  -remoteWrite.url={{ edge_proxy_logs_url }} \
+  -remoteWrite.tmpDataPath=/var/lib/vlagent \
+  -remoteWrite.maxDiskUsagePerURL=1GB
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target
