@@ -108,7 +108,7 @@
           - edge_proxy_logs_api_key | length > 0
         fail_msg: >-
           EDGE_PROXY_LOGS_API_KEY must be exported:
-          ortzi secrets get monitoring EDGE_PROXY_LOGS_API_KEY --reveal
+          ortzi secrets get monitoring EDGE_PROXY_LOGS_API_KEY
 
     - name: Create vlagent directories
       ansible.builtin.file:
