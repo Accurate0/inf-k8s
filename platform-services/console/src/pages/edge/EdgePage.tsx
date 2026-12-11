@@ -6,10 +6,12 @@ import { cn } from '@/lib/cn';
 import { useCan } from '@/lib/me';
 import { CertificatesTab } from './CertificatesTab';
 import { HostsTab } from './HostsTab';
+import { ProxyTab } from './ProxyTab';
 
 const TABS = [
   { id: 'hosts', label: 'Hosts', scope: 'gateway:route:read' },
   { id: 'certificates', label: 'Certificates', scope: 'gateway:certificate:read' },
+  { id: 'proxy', label: 'Proxy', scope: 'gateway:route:read' },
 ] as const;
 
 export function EdgePage() {
@@ -42,7 +44,8 @@ export function EdgePage() {
         <div className="mx-auto max-w-[1600px] px-6 pt-5">
           <h1 className="text-xl font-semibold tracking-tight">Edge</h1>
           <p className="mt-0.5 text-sm text-muted">
-            Every hostname the gateways serve: its routes, auth, certificate, DNS and traffic.
+            Every hostname the gateways serve: its routes, auth, certificate, DNS and traffic, and
+            the HAProxy edge in front of them.
           </p>
           <nav className="mt-4 -mb-px flex gap-1">
             {tabs.map((t) => (
@@ -68,6 +71,7 @@ export function EdgePage() {
           <Suspense fallback={<Spinner />}>
             {tab === 'hosts' && <HostsTab />}
             {tab === 'certificates' && <CertificatesTab />}
+            {tab === 'proxy' && <ProxyTab />}
           </Suspense>
         </ErrorBoundary>
       </div>

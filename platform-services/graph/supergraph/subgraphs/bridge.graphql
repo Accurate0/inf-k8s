@@ -108,6 +108,10 @@ type Query {
 		@cost(weight: 10)
 		@listSize(assumedSize: 40)
 	"""
+	The HAProxy edge in front of the gateways, from its Prometheus exporter. Null when it was never scraped.
+	"""
+	gatewayProxy: GatewayProxy @requiresScopes(scopes: [["gateway:route:read"]]) @cost(weight: 10)
+	"""
 	Every cert-manager certificate, soonest to expire first.
 	"""
 	certManagerCertificates: [CertManagerCertificate!]
@@ -1367,6 +1371,80 @@ type GraphSchemaChange {
 	Fields whose type or arguments changed.
 	"""
 	changed: [String!]!
+}
+
+type GatewayProxy {
+	"""
+	Whether the last scrape reached it.
+	"""
+	up: Boolean!
+	node: String
+	version: String
+	uptimeSeconds: Float
+	connections: Float
+	maxConnections: Float
+	frontends: [GatewayProxyFrontend!]! @listSize(assumedSize: 6)
+	backends: [GatewayProxyBackend!]! @listSize(assumedSize: 3)
+	"""
+	Connections accepted per second across every frontend, over the last 24 hours.
+	"""
+	connectionHistory: [KubernetesUsagePoint!]! @listSize(assumedSize: 120)
+	"""
+	Connections and requests refused per second across every frontend, over the last 24 hours.
+	"""
+	deniedHistory: [KubernetesUsagePoint!]! @listSize(assumedSize: 120)
+}
+
+type GatewayProxyFrontend {
+	name: String!
+	"""
+	UP, DOWN or STOP.
+	"""
+	status: String
+	sessions: Float
+	sessionLimit: Float
+	"""
+	Over the last 5 minutes, as are the byte rates.
+	"""
+	connectionsPerSecond: Float
+	bytesInPerSecond: Float
+	bytesOutPerSecond: Float
+	"""
+	Connections refused by tcp-request connection rules, the per-ip rate and concurrency limits, over the last 24 hours.
+	"""
+	limitedLastDay: Float
+	"""
+	Requests refused by content rules, such as an unlisted SNI or a non-SSH payload, over the last 24 hours.
+	"""
+	rejectedLastDay: Float
+	"""
+	Malformed requests over the last 24 hours.
+	"""
+	errorsLastDay: Float
+}
+
+type GatewayProxyBackend {
+	name: String!
+	status: String
+	servers: [GatewayProxyServer!]! @listSize(assumedSize: 3)
+}
+
+type GatewayProxyServer {
+	"""
+	The gateway node it forwards to.
+	"""
+	name: String!
+	"""
+	UP, DOWN, NOLB, MAINT or DRAIN.
+	"""
+	status: String
+	"""
+	The last health check result, such as L4OK or L4CON.
+	"""
+	check: String
+	sessions: Float
+	sinceChangeSeconds: Float
+	connectionErrorsLastDay: Float
 }
 
 type GatewayHost {

@@ -370,7 +370,8 @@
         "graph"
       ],
       "fields": [
-        "Query.gatewayHosts"
+        "Query.gatewayHosts",
+        "Query.gatewayProxy"
       ]
     },
     {

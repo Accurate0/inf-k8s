@@ -1,8 +1,8 @@
-import { Suspense, type ReactNode } from 'react';
+import { Suspense } from 'react';
 import { graphql, useLazyLoadQuery } from 'react-relay';
 import { Link, Navigate, NavLink, useParams } from 'react-router';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { Card, Empty, External, Spinner, Tag } from '@/components/ui';
+import { Card, Empty, External, Spinner, Stat, Tag } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { millis, perSecond } from '@/lib/format';
 import { usePoll } from '@/lib/infra';
@@ -77,13 +77,6 @@ export function GraphPage() {
     </div>
   );
 }
-
-const Stat = ({ label, children, bad }: { label: string; children: ReactNode; bad?: boolean }) => (
-  <div>
-    <dt className="text-xs text-muted">{label}</dt>
-    <dd className={cn('mt-0.5 font-mono text-sm', bad && 'text-bad')}>{children}</dd>
-  </div>
-);
 
 function Stats() {
   const fetchKey = usePoll();

@@ -670,11 +670,32 @@ export const FORGEJO_ROUTES = {
   '/actions/runs/3703/rerun': {},
   '/actions/runs/3703/cancel': {},
   '/admin/actions/runners/jobs?labels=docker%2Cubuntu-latest': [
-    { id: 9001, name: 'build', handle: 'h-9001', run_id: 3703, repo_id: 1, runs_on: ['docker'], status: 'waiting', html_url: 'https://git/anurag/k8s/actions/runs/2682/jobs/0' },
-    { id: 9002, name: 'test', handle: 'h-9002', run_id: 3703, repo_id: 1, runs_on: ['docker'], status: 'running' },
+    {
+      id: 9001,
+      name: 'build',
+      handle: 'h-9001',
+      run_id: 3703,
+      repo_id: 1,
+      runs_on: ['docker'],
+      status: 'waiting',
+      html_url: 'https://git/anurag/k8s/actions/runs/2682/jobs/0',
+    },
+    {
+      id: 9002,
+      name: 'test',
+      handle: 'h-9002',
+      run_id: 3703,
+      repo_id: 1,
+      runs_on: ['docker'],
+      status: 'running',
+    },
   ],
   '/admin/actions/runners/jobs?labels=empty': 'null',
-  '/admin/actions/runners': { id: 41, uuid: '6f1c1b1e-2f5a-4d63-9a64-0d1f6b7d3e11', token: 'runner-token' },
+  '/admin/actions/runners': {
+    id: 41,
+    uuid: '6f1c1b1e-2f5a-4d63-9a64-0d1f6b7d3e11',
+    token: 'runner-token',
+  },
   '/admin/actions/runners/41': {},
   '/actions/workflows/app-graph.yaml/dispatches': { id: 3703, run_number: 2682, jobs: ['run'] },
   '/actions/runs/3703/jobs': [
@@ -840,6 +861,61 @@ const LOG_RULES = [
   },
 ];
 
+// one proxy with an ssh and https frontend, and an https backend with one server down
+function haproxy(path: string, query: string) {
+  if (path === '/api/v1/query_range') {
+    return {
+      resultType: 'matrix',
+      result: [
+        {
+          metric: {},
+          values: [
+            [1764077400, '2'],
+            [1764077460, '3'],
+          ],
+        },
+      ],
+    };
+  }
+
+  const series: [string, Record<string, string>, string][] = [
+    ['up{', {}, '1'],
+    ['haproxy_process_node', { node: 'k8s-proxy-1' }, '1'],
+    ['haproxy_process_build_info', { version: '3.2.25' }, '1'],
+    ['haproxy_process_uptime_seconds', {}, '3600'],
+    ['haproxy_process_current_connections', {}, '13'],
+    ['haproxy_frontend_status', { proxy: 'external-https', state: 'UP' }, '1'],
+    ['haproxy_frontend_status', { proxy: 'external-ssh', state: 'UP' }, '1'],
+    ['haproxy_frontend_current_sessions', { proxy: 'external-https' }, '11'],
+    ['haproxy_frontend_limit_sessions', { proxy: 'external-https' }, '4000'],
+    ['haproxy_frontend_denied_connections_total', { proxy: 'external-ssh' }, '51'],
+    ['haproxy_frontend_requests_denied_total', { proxy: 'external-https' }, '324'],
+    ['haproxy_backend_status', { proxy: 'k8s-envoy-gateway-https', state: 'UP' }, '1'],
+    [
+      'haproxy_server_status',
+      { proxy: 'k8s-envoy-gateway-https', server: 'k8s-1', state: 'UP' },
+      '1',
+    ],
+    [
+      'haproxy_server_status',
+      { proxy: 'k8s-envoy-gateway-https', server: 'k8s-2', state: 'DOWN' },
+      '1',
+    ],
+    [
+      'haproxy_server_check_status',
+      { proxy: 'k8s-envoy-gateway-https', server: 'k8s-2', state: 'L4CON' },
+      '1',
+    ],
+    ['haproxy_server_current_sessions', { proxy: 'k8s-envoy-gateway-https', server: 'k8s-1' }, '5'],
+  ];
+  return {
+    resultType: 'vector',
+    result: series
+      .filter(([name]) => query.includes(name))
+      .map(([, metric, value]) => ({ metric, value: [1764077400, value] })),
+  };
+}
+
 // answers by what the query asks for, and records every query it was sent
 export function monitoring() {
   const queries: string[] = [];
@@ -872,6 +948,10 @@ export function monitoring() {
           )
           .join('\n'),
       );
+    }
+
+    if (query.includes('haproxy')) {
+      return respond({ data: haproxy(url.pathname, query) });
     }
 
     const node = (value: string) => [

@@ -141,6 +141,21 @@ export const Spinner = ({ label }: { label?: string }) => (
   </div>
 );
 
+export const Stat = ({
+  label,
+  children,
+  bad,
+}: {
+  label: string;
+  children: ReactNode;
+  bad?: boolean;
+}) => (
+  <div>
+    <dt className="text-xs text-muted">{label}</dt>
+    <dd className={cn('mt-0.5 font-mono text-sm', bad && 'text-bad')}>{children}</dd>
+  </div>
+);
+
 export const Field = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="min-w-0">
     <dt className="text-xs text-muted">{label}</dt>

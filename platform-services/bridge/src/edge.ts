@@ -94,8 +94,7 @@ const GATEWAY_NAMESPACE = 'envoy-gateway-system';
 const gatewayOf = (edge: Edge, ref: ObjectRef, from: string) =>
   edge.gateways.find(
     (gateway) =>
-      gateway.metadata.name === ref.name &&
-      gateway.metadata.namespace === (ref.namespace ?? from),
+      gateway.metadata.name === ref.name && gateway.metadata.namespace === (ref.namespace ?? from),
   );
 
 // gateway api wildcards cover one or more leading labels
@@ -110,14 +109,17 @@ const specificity = (pattern: string | undefined) =>
 function listenerFor(gateway: Gateway, hostname: string, section?: string) {
   return (gateway.spec?.listeners ?? [])
     .filter((listener) => listener.tls?.certificateRefs?.length)
-    .filter((listener) => (section ? listener.name === section : covers(listener.hostname, hostname)))
+    .filter((listener) =>
+      section ? listener.name === section : covers(listener.hostname, hostname),
+    )
     .sort((a, b) => specificity(b.hostname) - specificity(a.hostname))[0];
 }
 
 function certificate(edge: Edge, ref: ObjectRef, namespace: string) {
   return edge.certificates.find(
     (cert) =>
-      cert.spec?.secretName === ref.name && cert.metadata.namespace === (ref.namespace ?? namespace),
+      cert.spec?.secretName === ref.name &&
+      cert.metadata.namespace === (ref.namespace ?? namespace),
   );
 }
 
@@ -216,6 +218,7 @@ export function edgeResolvers(sources: EdgeSources): Resolvers {
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([hostname, routes]): HostModel => ({ hostname, routes, edge }));
       },
+      gatewayProxy: () => prometheus.haproxy(),
       certManagerCertificates: async () =>
         (await kubernetes.list<Certificate>(edgePaths.certificates))
           .map(certificateModel)
@@ -264,12 +267,17 @@ export function edgeResolvers(sources: EdgeSources): Resolvers {
             ? 'unifi'
             : 'cloudflare';
         const proxied =
-          provider === 'cloudflare' ? annotations[`${ANNOTATION}cloudflare-proxied`] === 'true' : null;
+          provider === 'cloudflare'
+            ? annotations[`${ANNOTATION}cloudflare-proxied`] === 'true'
+            : null;
         const gateway = routeGateways(edge, managed ?? routes[0]!)[0]?.gateway;
         const target = gateway?.metadata.annotations?.[`${ANNOTATION}target`] ?? null;
 
         const addresses = await resolve(hostname);
-        const targetList = (target ?? '').split(',').map((entry) => entry.trim()).filter(Boolean);
+        const targetList = (target ?? '')
+          .split(',')
+          .map((entry) => entry.trim())
+          .filter(Boolean);
         const expected = (
           await Promise.all(
             targetList.map((entry) => (isIP(entry) ? Promise.resolve([entry]) : resolve(entry))),
@@ -302,7 +310,9 @@ export function edgeResolvers(sources: EdgeSources): Resolvers {
         ...new Set(
           (route.spec?.rules ?? []).flatMap((rule) =>
             (rule.matches?.length ? rule.matches : [{ path: undefined }]).map((match) =>
-              match.path?.value ? `${match.path.value}${match.path.type === 'Exact' ? '' : '*'}` : '/*',
+              match.path?.value
+                ? `${match.path.value}${match.path.type === 'Exact' ? '' : '*'}`
+                : '/*',
             ),
           ),
         ),

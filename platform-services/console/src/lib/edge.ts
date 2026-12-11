@@ -20,3 +20,14 @@ export function expiresIn(notAfter: string | null | undefined): string {
   }
   return days < 1 ? `${Math.round(days * 24)}h` : `${Math.floor(days)}d`;
 }
+
+// haproxy frontend, backend and server states
+export function proxyHealth(status: string | null | undefined): Health {
+  if (status === 'UP') {
+    return 'ready';
+  }
+  if (status === 'DOWN' || status === 'STOP') {
+    return 'degraded';
+  }
+  return status ? 'suspended' : 'unknown';
+}

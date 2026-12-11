@@ -130,3 +130,62 @@ test('hosts need the gateway scope', async () => {
     await s.close();
   }
 });
+
+test('the gateway proxy shows its frontends, backends and history', async () => {
+  const s = await stack();
+  try {
+    const { body } = await s.post(
+      SCOPE,
+      `{
+        gatewayProxy {
+          up node version uptimeSeconds connections maxConnections
+          frontends { name status sessions sessionLimit limitedLastDay rejectedLastDay }
+          backends { name status servers { name status check sessions } }
+          connectionHistory { value }
+          deniedHistory { value }
+        }
+      }`,
+    );
+    assert.equal(body.errors, undefined);
+
+    const proxy = body.data.gatewayProxy;
+    assert.equal(proxy.up, true);
+    assert.equal(proxy.node, 'k8s-proxy-1');
+    assert.equal(proxy.version, '3.2.25');
+    assert.equal(proxy.uptimeSeconds, 3600);
+    assert.equal(proxy.connections, 13);
+    assert.equal(proxy.maxConnections, null);
+    assert.deepEqual(proxy.frontends, [
+      {
+        name: 'external-https',
+        status: 'UP',
+        sessions: 11,
+        sessionLimit: 4000,
+        limitedLastDay: null,
+        rejectedLastDay: 324,
+      },
+      {
+        name: 'external-ssh',
+        status: 'UP',
+        sessions: null,
+        sessionLimit: null,
+        limitedLastDay: 51,
+        rejectedLastDay: null,
+      },
+    ]);
+    assert.deepEqual(proxy.backends, [
+      {
+        name: 'k8s-envoy-gateway-https',
+        status: 'UP',
+        servers: [
+          { name: 'k8s-1', status: 'UP', check: null, sessions: 5 },
+          { name: 'k8s-2', status: 'DOWN', check: 'L4CON', sessions: null },
+        ],
+      },
+    ]);
+    assert.deepEqual(proxy.connectionHistory, [{ value: 2 }, { value: 3 }]);
+    assert.deepEqual(proxy.deniedHistory, [{ value: 2 }, { value: 3 }]);
+  } finally {
+    await s.close();
+  }
+});

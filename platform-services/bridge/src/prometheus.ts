@@ -59,6 +59,67 @@ export interface GraphTraffic {
   errorsByCode: Map<string, number>;
 }
 
+const HAPROXY = '{job="haproxy-metrics"}';
+const byProxy = (expression: string) => `sum by (proxy) (${expression})`;
+const byServer = (expression: string) => `sum by (proxy, server) (${expression})`;
+
+const HAPROXY_FRONTEND_QUERIES = {
+  sessions: byProxy(`haproxy_frontend_current_sessions${HAPROXY}`),
+  sessionLimit: byProxy(`haproxy_frontend_limit_sessions${HAPROXY}`),
+  connectionsPerSecond: byProxy(`rate(haproxy_frontend_connections_total${HAPROXY}[5m])`),
+  bytesInPerSecond: byProxy(`rate(haproxy_frontend_bytes_in_total${HAPROXY}[5m])`),
+  bytesOutPerSecond: byProxy(`rate(haproxy_frontend_bytes_out_total${HAPROXY}[5m])`),
+  limitedLastDay: byProxy(`increase(haproxy_frontend_denied_connections_total${HAPROXY}[24h])`),
+  rejectedLastDay: byProxy(`increase(haproxy_frontend_requests_denied_total${HAPROXY}[24h])`),
+  errorsLastDay: byProxy(`increase(haproxy_frontend_request_errors_total${HAPROXY}[24h])`),
+} as const;
+
+const HAPROXY_SERVER_QUERIES = {
+  sessions: byServer(`haproxy_server_current_sessions${HAPROXY}`),
+  sinceChangeSeconds: byServer(`haproxy_server_check_last_change_seconds${HAPROXY}`),
+  connectionErrorsLastDay: byServer(
+    `increase(haproxy_server_connection_errors_total${HAPROXY}[24h])`,
+  ),
+} as const;
+
+const HAPROXY_PROCESS_QUERIES = {
+  uptimeSeconds: `max(haproxy_process_uptime_seconds${HAPROXY})`,
+  connections: `sum(haproxy_process_current_connections${HAPROXY})`,
+  maxConnections: `sum(haproxy_process_hard_max_connections${HAPROXY})`,
+} as const;
+
+const HAPROXY_CONNECTIONS = `sum(rate(haproxy_frontend_connections_total${HAPROXY}[5m]))`;
+const HAPROXY_DENIED = `sum(rate(haproxy_frontend_denied_connections_total${HAPROXY}[5m])) + sum(rate(haproxy_frontend_requests_denied_total${HAPROXY}[5m]))`;
+
+type Fields<Q> = Partial<Record<keyof Q, number>>;
+
+export type HaproxyFrontend = Fields<typeof HAPROXY_FRONTEND_QUERIES> & {
+  name: string;
+  status?: string;
+};
+
+export type HaproxyServer = Fields<typeof HAPROXY_SERVER_QUERIES> & {
+  name: string;
+  status?: string;
+  check?: string;
+};
+
+export interface HaproxyBackend {
+  name: string;
+  status?: string;
+  servers: HaproxyServer[];
+}
+
+export type Haproxy = Fields<typeof HAPROXY_PROCESS_QUERIES> & {
+  up: boolean;
+  node?: string;
+  version?: string;
+  frontends: HaproxyFrontend[];
+  backends: HaproxyBackend[];
+  connectionHistory: Point[];
+  deniedHistory: Point[];
+};
+
 const HISTORY_POINTS = 120;
 
 const ROUTER = 'namespace="graph",http_route="/v1/graphql"';
@@ -96,9 +157,11 @@ const number = (value: [number, string]) => {
   return Number.isFinite(parsed) ? parsed : undefined;
 };
 
-function merge(series: Partial<Record<keyof Traffic, Map<string, number>>>): Map<string, Traffic> {
-  const merged = new Map<string, Traffic>();
-  for (const [field, values] of Object.entries(series)) {
+function merge<K extends string>(
+  series: Partial<Record<K, Map<string, number>>>,
+): Map<string, Partial<Record<K, number>>> {
+  const merged = new Map<string, Partial<Record<K, number>>>();
+  for (const [field, values] of Object.entries(series) as [K, Map<string, number>][]) {
     for (const [key, value] of values) {
       merged.set(key, { ...merged.get(key), [field]: value });
     }
@@ -130,21 +193,14 @@ export class Prometheus {
       `sum(${series}{${scope}} * on(namespace, pod) group_left(workload) ${owner})`;
 
     return this.#cached(`history:${namespace}/${kind}/${name}/${hours}`, async () => {
-      const end = Math.floor(Date.now() / 1000);
-      const start = end - hours * 3600;
-      const step = Math.max(15, Math.floor((hours * 3600) / HISTORY_POINTS));
       const [cpu, memory] = await Promise.all([
-        this.#queryRange(
+        this.#lastHours(
           sum('node_namespace_pod_container:container_cpu_usage_seconds_total:sum_rate5m'),
-          start,
-          end,
-          step,
+          hours,
         ),
-        this.#queryRange(
+        this.#lastHours(
           sum('node_namespace_pod_container:container_memory_working_set_bytes'),
-          start,
-          end,
-          step,
+          hours,
         ),
       ]);
       return { cpu, memory };
@@ -157,21 +213,7 @@ export class Prometheus {
 
   // by nodename, which matches the kubernetes node and the proxmox node names
   nodeUsage(): Promise<Map<string, NodeUsage>> {
-    return this.#cached('nodes', async () => {
-      const keys = Object.keys(NODE_QUERIES) as (keyof typeof NODE_QUERIES)[];
-      const results = await Promise.all(keys.map((key) => this.#query(NODE_QUERIES[key])));
-
-      const usage = new Map<string, NodeUsage>();
-      keys.forEach((key, index) => {
-        for (const { metric, value } of results[index]!) {
-          const found = number(value);
-          if (metric.nodename && found !== undefined) {
-            usage.set(metric.nodename, { ...usage.get(metric.nodename), [key]: found });
-          }
-        }
-      });
-      return usage;
-    });
+    return this.#cached('nodes', () => this.#fields(NODE_QUERIES, (m) => m.nodename));
   }
 
   // bytes used by `namespace/claim`, as kubelet last measured them
@@ -352,20 +394,90 @@ export class Prometheus {
 
   // envoy's per-route upstream stats, by `namespace/route`; latency in ms
   routes(): Promise<Map<string, Traffic>> {
-    return this.#cached('routes', async () => {
-      const route = (m: Sample['metric']) => m.route;
-      const [rate, errors, p95] = await Promise.all([
-        this.#series(`sum by (route) (${ENVOY_ROUTE('envoy_cluster_upstream_rq_total')})`, route),
-        this.#series(
-          `sum by (route) (${ENVOY_ROUTE('envoy_cluster_upstream_rq_xx', ',envoy_response_code_class="5"')})`,
-          route,
-        ),
-        this.#series(
-          `histogram_quantile(0.95, sum by (le, route) (${ENVOY_ROUTE('envoy_cluster_upstream_rq_time_bucket')}))`,
-          route,
-        ),
+    return this.#cached('routes', () =>
+      this.#fields(
+        {
+          requestsPerSecond: `sum by (route) (${ENVOY_ROUTE('envoy_cluster_upstream_rq_total')})`,
+          errorsPerSecond: `sum by (route) (${ENVOY_ROUTE('envoy_cluster_upstream_rq_xx', ',envoy_response_code_class="5"')})`,
+          p95Ms: `histogram_quantile(0.95, sum by (le, route) (${ENVOY_ROUTE('envoy_cluster_upstream_rq_time_bucket')}))`,
+        },
+        (m) => m.route,
+      ),
+    );
+  }
+
+  // the haproxy edge from its built-in exporter; null when it was never scraped
+  haproxy(): Promise<Haproxy | null> {
+    return this.#cached('haproxy', async () => {
+      const proxy = (m: Sample['metric']) => m.proxy;
+      const server = (m: Sample['metric']) =>
+        m.proxy && m.server ? `${m.proxy}/${m.server}` : undefined;
+
+      const [
+        up,
+        process,
+        node,
+        version,
+        frontends,
+        frontendStates,
+        backendStates,
+        servers,
+        serverStates,
+        serverChecks,
+        connectionHistory,
+        deniedHistory,
+      ] = await Promise.all([
+        this.#scalar(`max(up${HAPROXY})`),
+        this.#fields(HAPROXY_PROCESS_QUERIES, () => 'process'),
+        this.#label(`haproxy_process_node${HAPROXY}`, () => 'process', 'node'),
+        this.#label(`haproxy_process_build_info${HAPROXY}`, () => 'process', 'version'),
+        this.#fields(HAPROXY_FRONTEND_QUERIES, proxy),
+        this.#label(`haproxy_frontend_status${HAPROXY} == 1`, proxy, 'state'),
+        this.#label(`haproxy_backend_status${HAPROXY} == 1`, proxy, 'state'),
+        this.#fields(HAPROXY_SERVER_QUERIES, server),
+        this.#label(`haproxy_server_status${HAPROXY} == 1`, server, 'state'),
+        this.#label(`haproxy_server_check_status${HAPROXY} == 1`, server, 'state'),
+        this.#lastHours(HAPROXY_CONNECTIONS, 24),
+        this.#lastHours(HAPROXY_DENIED, 24),
       ]);
-      return merge({ requestsPerSecond: rate, errorsPerSecond: errors, p95Ms: p95 });
+
+      if (up === undefined) {
+        return null;
+      }
+
+      const names = (...maps: Map<string, unknown>[]) =>
+        [...new Set(maps.flatMap((map) => [...map.keys()]))].sort();
+      const serverKeys = names(servers, serverStates);
+
+      return {
+        ...process.get('process'),
+        up: up === 1,
+        node: node.get('process'),
+        version: version.get('process'),
+        frontends: names(frontends, frontendStates).map((name) => ({
+          ...frontends.get(name),
+          name,
+          status: frontendStates.get(name),
+        })),
+        backends: [
+          ...new Set([...backendStates.keys(), ...serverKeys.map((key) => key.split('/')[0]!)]),
+        ]
+          .sort()
+          .map((name) => ({
+            name,
+            status: backendStates.get(name),
+            servers: serverKeys
+              .filter((key) => key.startsWith(`${name}/`))
+              .map((key) => ({
+                ...servers.get(key),
+                name: key.slice(name.length + 1),
+                status: serverStates.get(key),
+                check: serverChecks.get(key),
+              })),
+          })),
+        connectionHistory,
+        deniedHistory,
+      };
     });
   }
 
@@ -388,6 +500,44 @@ export class Prometheus {
   async #scalar(query: string): Promise<number | undefined> {
     const [first] = await this.#query(query);
     return first ? number(first.value) : undefined;
+  }
+
+  // one query per field, merged into a record per key
+  async #fields<K extends string>(
+    queries: Record<K, string>,
+    keyOf: (metric: Sample['metric']) => string | undefined,
+  ): Promise<Map<string, Partial<Record<K, number>>>> {
+    const keys = Object.keys(queries) as K[];
+    const results = await Promise.all(keys.map((key) => this.#series(queries[key], keyOf)));
+    return merge(
+      Object.fromEntries(keys.map((key, index) => [key, results[index]!])) as Record<
+        K,
+        Map<string, number>
+      >,
+    );
+  }
+
+  // a label's value per key, for info and state series
+  async #label(
+    query: string,
+    keyOf: (metric: Sample['metric']) => string | undefined,
+    label: string,
+  ): Promise<Map<string, string>> {
+    const found = new Map<string, string>();
+    for (const { metric } of await this.#query(query)) {
+      const key = keyOf(metric);
+      const value = metric[label];
+      if (key && value) {
+        found.set(key, value);
+      }
+    }
+    return found;
+  }
+
+  #lastHours(query: string, hours: number): Promise<Point[]> {
+    const end = Math.floor(Date.now() / 1000);
+    const step = Math.max(15, Math.floor((hours * 3600) / HISTORY_POINTS));
+    return this.#queryRange(query, end - hours * 3600, end, step);
   }
 
   async #series(
