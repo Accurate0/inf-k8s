@@ -92,6 +92,32 @@
             "type": "string"
           }
         },
+        "auth": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Gateway authentication on this route, one entry per mechanism.",
+          "properties": {
+            "apiKey": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "secretName"
+              ],
+              "description": "Requires an API key in a request header; renders a SecurityPolicy named <name>-api-key.",
+              "properties": {
+                "secretName": {
+                  "type": "string",
+                  "description": "Secret in the route's namespace whose keys are client ids and values their API keys."
+                },
+                "header": {
+                  "type": "string",
+                  "default": "x-api-key",
+                  "description": "Request header carrying the key."
+                }
+              }
+            }
+          }
+        },
         "name": {
           "type": "string",
           "description": "Name of the generated HTTPRoute. The BackendTrafficPolicy is named <name>-backend-policy."
