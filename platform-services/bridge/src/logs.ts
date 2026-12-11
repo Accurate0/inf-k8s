@@ -17,8 +17,19 @@ export interface LogLine {
   line: string;
 }
 
+// the sess.reason values the edge proxy's haproxy config sets
+const EDGE_REJECTION_REASONS = [
+  'rate_limit',
+  'concurrency',
+  'not_tls',
+  'not_ssh',
+  'sni_not_allowed',
+] as const;
+
+type EdgeRejectionReason = Uppercase<(typeof EDGE_REJECTION_REASONS)[number]>;
+
 export interface EdgeRejection {
-  reason: string;
+  reason: EdgeRejectionReason;
   clientIp: string;
   sni: string | null;
   frontend: string;
@@ -91,7 +102,7 @@ export function edgeRejectionQuery(hours: number, limit: number): string {
   return [
     `_time:${hours}h source:="edge-proxy"`,
     'unpack_json fields (reason, client_ip, sni, frontend)',
-    'filter reason:~"^[a-z_]+$"',
+    `filter reason:in(${EDGE_REJECTION_REASONS.map((reason) => JSON.stringify(reason)).join(', ')})`,
     'stats by (reason, client_ip, sni, frontend) count() hits',
     'sort by (hits desc)',
     `limit ${limit}`,
@@ -159,7 +170,7 @@ export class Logs {
 
   async edgeRejections(hours: number, limit: number): Promise<EdgeRejection[]> {
     return (await this.#entries(edgeRejectionQuery(hours, limit))).map((entry) => ({
-      reason: entry.reason ?? '',
+      reason: (entry.reason ?? '').toUpperCase() as EdgeRejectionReason,
       clientIp: entry.client_ip ?? '',
       sni: entry.sni || null,
       frontend: entry.frontend ?? '',

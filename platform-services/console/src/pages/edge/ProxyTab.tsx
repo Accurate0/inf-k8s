@@ -8,7 +8,18 @@ import { proxyHealth } from '@/lib/edge';
 import { ago, bytes, perSecond } from '@/lib/format';
 import { usePoll } from '@/lib/infra';
 import { Bar, Table, Td, Th } from '../infra/parts';
-import type { ProxyTabQuery } from './__generated__/ProxyTabQuery.graphql';
+import type {
+  GatewayProxyRejectionReason,
+  ProxyTabQuery,
+} from './__generated__/ProxyTabQuery.graphql';
+
+const REJECTION_LABEL: Partial<Record<GatewayProxyRejectionReason, string>> = {
+  RATE_LIMIT: 'rate limit',
+  CONCURRENCY: 'concurrency',
+  NOT_TLS: 'not tls',
+  NOT_SSH: 'not ssh',
+  SNI_NOT_ALLOWED: 'sni not allowed',
+};
 
 const count = (value: number | null | undefined) =>
   value == null ? '—' : Math.round(value).toLocaleString();
@@ -206,7 +217,7 @@ export function ProxyTab() {
                 key={`${rejection.reason}/${rejection.clientIp}/${rejection.sni}/${rejection.frontend}`}
               >
                 <Td>
-                  <Tag>{rejection.reason.replace('_', ' ')}</Tag>
+                  <Tag>{REJECTION_LABEL[rejection.reason] ?? rejection.reason.toLowerCase()}</Tag>
                 </Td>
                 <Td>
                   <Link

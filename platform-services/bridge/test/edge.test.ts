@@ -184,14 +184,14 @@ test('the gateway proxy shows its frontends, backends and history', async () => 
     ]);
     assert.deepEqual(proxy.rejections, [
       {
-        reason: 'not_tls',
+        reason: 'NOT_TLS',
         clientIp: '203.0.113.7',
         sni: null,
         frontend: 'external-https',
         count: 12,
       },
       {
-        reason: 'rate_limit',
+        reason: 'RATE_LIMIT',
         clientIp: '198.51.100.2',
         sni: null,
         frontend: 'external-ssh',

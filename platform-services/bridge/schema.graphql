@@ -1400,11 +1400,31 @@ type GatewayProxy {
 	rejections: [GatewayProxyRejection!] @cost(weight: 5) @listSize(assumedSize: 50)
 }
 
+enum GatewayProxyRejectionReason {
+	"""
+	Over the per-ip connection rate.
+	"""
+	RATE_LIMIT
+	"""
+	Over the per-ip concurrent connections.
+	"""
+	CONCURRENCY
+	"""
+	Sent something other than a TLS hello to an HTTPS frontend.
+	"""
+	NOT_TLS
+	"""
+	Sent something other than an SSH banner to the SSH frontend.
+	"""
+	NOT_SSH
+	"""
+	Asked for a hostname missing from the edge's SNI allowlist.
+	"""
+	SNI_NOT_ALLOWED
+}
+
 type GatewayProxyRejection {
-	"""
-	rate_limit, concurrency, not_tls, not_ssh or sni_not_allowed.
-	"""
-	reason: String!
+	reason: GatewayProxyRejectionReason!
 	clientIp: String!
 	"""
 	The SNI the client asked for; null when it sent no TLS hello.

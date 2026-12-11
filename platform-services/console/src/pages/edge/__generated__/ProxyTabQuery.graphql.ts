@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<5252b67f503d83e44a1302a2eada0989>>
+ * @generated SignedSource<<adcc2573211993c5b64316ad3e2df5f9>>
  * @lightSyntaxTransform
  */
 
@@ -8,6 +8,7 @@
 // @ts-nocheck
 
 import { ConcreteRequest } from 'relay-runtime';
+export type GatewayProxyRejectionReason = "CONCURRENCY" | "NOT_SSH" | "NOT_TLS" | "RATE_LIMIT" | "SNI_NOT_ALLOWED" | "%future added value";
 export type ProxyTabQuery$variables = Record<PropertyKey, never>;
 export type ProxyTabQuery$data = {
   readonly gatewayProxy: {
@@ -49,7 +50,7 @@ export type ProxyTabQuery$data = {
       readonly clientIp: string;
       readonly count: number;
       readonly frontend: string;
-      readonly reason: string;
+      readonly reason: GatewayProxyRejectionReason;
       readonly sni: string | null | undefined;
     }> | null | undefined;
     readonly up: boolean;
