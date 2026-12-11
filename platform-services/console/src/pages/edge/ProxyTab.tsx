@@ -44,8 +44,7 @@ export function ProxyTab() {
             connectionsPerSecond
             bytesInPerSecond
             bytesOutPerSecond
-            limitedLastDay
-            rejectedLastDay
+            deniedLastDay
             errorsLastDay
           }
           backends {
@@ -68,6 +67,13 @@ export function ProxyTab() {
             at
             value
           }
+          rejections {
+            reason
+            clientIp
+            sni
+            frontend
+            count
+          }
         }
       }
     `,
@@ -85,8 +91,10 @@ export function ProxyTab() {
     );
   }
 
-  const sum = (key: 'limitedLastDay' | 'rejectedLastDay') =>
-    proxy.frontends.reduce((total, frontend) => total + (frontend[key] ?? 0), 0);
+  const denied = proxy.frontends.reduce(
+    (total, frontend) => total + (frontend.deniedLastDay ?? 0),
+    0,
+  );
   const down = proxy.backends.flatMap((backend) =>
     backend.servers.filter((server) => server.status !== 'UP'),
   ).length;
@@ -111,8 +119,7 @@ export function ProxyTab() {
                 <span className="text-muted"> / {count(proxy.maxConnections)}</span>
               ) : null}
             </Stat>
-            <Stat label="Rate limited (24h)">{count(sum('limitedLastDay'))}</Stat>
-            <Stat label="Rejected (24h)">{count(sum('rejectedLastDay'))}</Stat>
+            <Stat label="Denied (24h)">{count(denied)}</Stat>
             <Stat label="Servers down" bad={down > 0}>
               {down}
             </Stat>
@@ -137,11 +144,11 @@ export function ProxyTab() {
               <Th className="text-right">Connections</Th>
               <Th className="text-right">In</Th>
               <Th className="text-right">Out</Th>
-              <Th className="text-right" title="per-ip rate and concurrency limits">
-                Rate limited (24h)
-              </Th>
-              <Th className="text-right" title="unlisted SNI or non-SSH payload">
-                Rejected (24h)
+              <Th
+                className="text-right"
+                title="per-ip limits, or not speaking the frontend's protocol"
+              >
+                Denied (24h)
               </Th>
               <Th className="text-right">Errors (24h)</Th>
             </>
@@ -170,12 +177,52 @@ export function ProxyTab() {
               </Td>
               <Td className="text-right font-mono text-xs">{rate(frontend.bytesInPerSecond)}</Td>
               <Td className="text-right font-mono text-xs">{rate(frontend.bytesOutPerSecond)}</Td>
-              <Counter value={frontend.limitedLastDay} />
-              <Counter value={frontend.rejectedLastDay} />
+              <Counter value={frontend.deniedLastDay} />
               <Counter value={frontend.errorsLastDay} />
             </tr>
           ))}
         </Table>
+      </Card>
+
+      <Card title="Rejected, 24h">
+        {!proxy.rejections ? (
+          <Empty>The proxy's logs couldn't be read.</Empty>
+        ) : proxy.rejections.length === 0 ? (
+          <Empty>No rejected connections in the proxy's logs.</Empty>
+        ) : (
+          <Table
+            head={
+              <>
+                <Th>Reason</Th>
+                <Th>Client</Th>
+                <Th>SNI</Th>
+                <Th>Frontend</Th>
+                <Th className="text-right">Connections</Th>
+              </>
+            }
+          >
+            {proxy.rejections.map((rejection) => (
+              <tr
+                key={`${rejection.reason}/${rejection.clientIp}/${rejection.sni}/${rejection.frontend}`}
+              >
+                <Td>
+                  <Tag>{rejection.reason.replace('_', ' ')}</Tag>
+                </Td>
+                <Td>
+                  <Link
+                    to={`/waf/ip/${rejection.clientIp}`}
+                    className="font-mono text-sm text-accent hover:underline"
+                  >
+                    {rejection.clientIp}
+                  </Link>
+                </Td>
+                <Td className="font-mono text-xs">{rejection.sni ?? '—'}</Td>
+                <Td className="text-xs text-muted">{rejection.frontend}</Td>
+                <Td className="text-right font-mono text-xs">{count(rejection.count)}</Td>
+              </tr>
+            ))}
+          </Table>
+        )}
       </Card>
 
       <Card title="Backends">

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<7c00efc9b7ef9233479f7ab5fd2a3b39>>
+ * @generated SignedSource<<5252b67f503d83e44a1302a2eada0989>>
  * @lightSyntaxTransform
  */
 
@@ -36,16 +36,22 @@ export type ProxyTabQuery$data = {
       readonly bytesInPerSecond: number | null | undefined;
       readonly bytesOutPerSecond: number | null | undefined;
       readonly connectionsPerSecond: number | null | undefined;
+      readonly deniedLastDay: number | null | undefined;
       readonly errorsLastDay: number | null | undefined;
-      readonly limitedLastDay: number | null | undefined;
       readonly name: string;
-      readonly rejectedLastDay: number | null | undefined;
       readonly sessionLimit: number | null | undefined;
       readonly sessions: number | null | undefined;
       readonly status: string | null | undefined;
     }>;
     readonly maxConnections: number | null | undefined;
     readonly node: string | null | undefined;
+    readonly rejections: ReadonlyArray<{
+      readonly clientIp: string;
+      readonly count: number;
+      readonly frontend: string;
+      readonly reason: string;
+      readonly sni: string | null | undefined;
+    }> | null | undefined;
     readonly up: boolean;
     readonly uptimeSeconds: number | null | undefined;
     readonly version: string | null | undefined;
@@ -188,14 +194,7 @@ v4 = [
             "alias": null,
             "args": null,
             "kind": "ScalarField",
-            "name": "limitedLastDay",
-            "storageKey": null
-          },
-          {
-            "alias": null,
-            "args": null,
-            "kind": "ScalarField",
-            "name": "rejectedLastDay",
+            "name": "deniedLastDay",
             "storageKey": null
           },
           {
@@ -275,6 +274,52 @@ v4 = [
         "plural": true,
         "selections": (v3/*:: as any*/),
         "storageKey": null
+      },
+      {
+        "alias": null,
+        "args": null,
+        "concreteType": "GatewayProxyRejection",
+        "kind": "LinkedField",
+        "name": "rejections",
+        "plural": true,
+        "selections": [
+          {
+            "alias": null,
+            "args": null,
+            "kind": "ScalarField",
+            "name": "reason",
+            "storageKey": null
+          },
+          {
+            "alias": null,
+            "args": null,
+            "kind": "ScalarField",
+            "name": "clientIp",
+            "storageKey": null
+          },
+          {
+            "alias": null,
+            "args": null,
+            "kind": "ScalarField",
+            "name": "sni",
+            "storageKey": null
+          },
+          {
+            "alias": null,
+            "args": null,
+            "kind": "ScalarField",
+            "name": "frontend",
+            "storageKey": null
+          },
+          {
+            "alias": null,
+            "args": null,
+            "kind": "ScalarField",
+            "name": "count",
+            "storageKey": null
+          }
+        ],
+        "storageKey": null
       }
     ],
     "storageKey": null
@@ -298,16 +343,16 @@ return {
     "selections": (v4/*:: as any*/)
   },
   "params": {
-    "cacheID": "53a79c467bcfd2dfd9dc12ed7ec02690",
+    "cacheID": "422a4c40ed6ba8b3c89dd6cfec74a31f",
     "id": null,
     "metadata": {},
     "name": "ProxyTabQuery",
     "operationKind": "query",
-    "text": "query ProxyTabQuery {\n  gatewayProxy {\n    up\n    node\n    version\n    uptimeSeconds\n    connections\n    maxConnections\n    frontends {\n      name\n      status\n      sessions\n      sessionLimit\n      connectionsPerSecond\n      bytesInPerSecond\n      bytesOutPerSecond\n      limitedLastDay\n      rejectedLastDay\n      errorsLastDay\n    }\n    backends {\n      name\n      status\n      servers {\n        name\n        status\n        check\n        sessions\n        sinceChangeSeconds\n        connectionErrorsLastDay\n      }\n    }\n    connectionHistory {\n      at\n      value\n    }\n    deniedHistory {\n      at\n      value\n    }\n  }\n}\n"
+    "text": "query ProxyTabQuery {\n  gatewayProxy {\n    up\n    node\n    version\n    uptimeSeconds\n    connections\n    maxConnections\n    frontends {\n      name\n      status\n      sessions\n      sessionLimit\n      connectionsPerSecond\n      bytesInPerSecond\n      bytesOutPerSecond\n      deniedLastDay\n      errorsLastDay\n    }\n    backends {\n      name\n      status\n      servers {\n        name\n        status\n        check\n        sessions\n        sinceChangeSeconds\n        connectionErrorsLastDay\n      }\n    }\n    connectionHistory {\n      at\n      value\n    }\n    deniedHistory {\n      at\n      value\n    }\n    rejections {\n      reason\n      clientIp\n      sni\n      frontend\n      count\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "4c103a2e2060c27df11ac094f6e13b8b";
+(node as any).hash = "6a66c631b87d072627102740fe132b43";
 
 export default node;

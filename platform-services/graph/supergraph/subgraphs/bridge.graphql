@@ -1393,6 +1393,25 @@ type GatewayProxy {
 	Connections and requests refused per second across every frontend, over the last 24 hours.
 	"""
 	deniedHistory: [KubernetesUsagePoint!]! @listSize(assumedSize: 120)
+	"""
+	Rejected connections from the proxy's logs over the last 24 hours, by reason, client and SNI, most frequent first.
+	Flood-level rejects are dropped before they are logged, so they only show in deniedLastDay.
+	"""
+	rejections: [GatewayProxyRejection!] @cost(weight: 5) @listSize(assumedSize: 50)
+}
+
+type GatewayProxyRejection {
+	"""
+	rate_limit, concurrency, not_tls or not_ssh.
+	"""
+	reason: String!
+	clientIp: String!
+	"""
+	The SNI the client asked for; null when it sent no TLS hello.
+	"""
+	sni: String
+	frontend: String!
+	count: Int!
 }
 
 type GatewayProxyFrontend {
@@ -1410,13 +1429,9 @@ type GatewayProxyFrontend {
 	bytesInPerSecond: Float
 	bytesOutPerSecond: Float
 	"""
-	Connections refused by tcp-request connection rules, the per-ip rate and concurrency limits, over the last 24 hours.
+	Connections refused over the last 24 hours, by the per-ip limits or for not speaking the frontend's protocol. Their reasons are in rejections.
 	"""
-	limitedLastDay: Float
-	"""
-	Requests refused by content rules, such as an unlisted SNI or a non-SSH payload, over the last 24 hours.
-	"""
-	rejectedLastDay: Float
+	deniedLastDay: Float
 	"""
 	Malformed requests over the last 24 hours.
 	"""

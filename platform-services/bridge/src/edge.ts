@@ -2,6 +2,7 @@ import { promises as dns } from 'node:dns';
 import { isIP } from 'node:net';
 import type { Condition, Metadata } from './flux.ts';
 import type { Kubernetes } from './kubernetes.ts';
+import type { Logs } from './logs.ts';
 import type { Prometheus } from './prometheus.ts';
 import type { Resolvers } from './schema.ts';
 
@@ -21,6 +22,7 @@ export type Lookup = (hostname: string) => Promise<string[]>;
 export interface EdgeSources {
   kubernetes: Kubernetes;
   prometheus: Prometheus;
+  logs: Logs;
   objectApp: (object: { metadata: Metadata }) => Promise<unknown>;
   lookup?: Lookup;
 }
@@ -223,6 +225,9 @@ export function edgeResolvers(sources: EdgeSources): Resolvers {
         (await kubernetes.list<Certificate>(edgePaths.certificates))
           .map(certificateModel)
           .sort((a, b) => (a.notAfter ?? '').localeCompare(b.notAfter ?? '')),
+    },
+    GatewayProxy: {
+      rejections: () => sources.logs.edgeRejections(24, 50),
     },
     GatewayHost: {
       routes: ({ routes, edge }: HostModel) =>

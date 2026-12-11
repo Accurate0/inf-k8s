@@ -17,6 +17,14 @@ export interface LogLine {
   line: string;
 }
 
+export interface EdgeRejection {
+  reason: string;
+  clientIp: string;
+  sni: string | null;
+  frontend: string;
+  count: number;
+}
+
 type Entry = Record<string, string | undefined>;
 
 const TIMEOUT_MS = 15_000;
@@ -78,6 +86,18 @@ export function logQuery(search: LogSearch, limit: number): string {
   return [filters.join(' '), ...pipes].join(' | ');
 }
 
+// haproxy logs one json object per connection; a rejected one names its reason
+export function edgeRejectionQuery(hours: number, limit: number): string {
+  return [
+    `_time:${hours}h source:="edge-proxy"`,
+    'unpack_json fields (reason, client_ip, sni, frontend)',
+    'filter reason:~"^[a-z_]+$"',
+    'stats by (reason, client_ip, sni, frontend) count() hits',
+    'sort by (hits desc)',
+    `limit ${limit}`,
+  ].join(' | ');
+}
+
 // structured lines without a message field come back as fields, so show them as the json they were
 export function message(entry: Entry): string {
   const msg = entry._msg ?? '';
@@ -120,19 +140,7 @@ export class Logs {
   async search(search: LogSearch): Promise<LogLine[]> {
     const limit = clamp(search.limit, 1, 1000);
 
-    const query = new URLSearchParams({ query: logQuery(search, limit) });
-    const response = await this.#fetch(`${this.#url}/select/logsql/query?${query}`, {
-      template: '/select/logsql/query',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (!response.ok) {
-      throw new Error(`victorialogs query returned ${response.status}`);
-    }
-
-    return (await response.text())
-      .split('\n')
-      .filter((line) => line.trim())
-      .map((line) => JSON.parse(line) as Entry)
+    return (await this.#entries(logQuery(search, limit)))
       .map((entry) => ({
         ns: nanos(entry._time ?? ''),
         pod: streamField(entry._stream ?? '', 'pod_name'),
@@ -147,5 +155,31 @@ export class Logs {
         container,
         line,
       }));
+  }
+
+  async edgeRejections(hours: number, limit: number): Promise<EdgeRejection[]> {
+    return (await this.#entries(edgeRejectionQuery(hours, limit))).map((entry) => ({
+      reason: entry.reason ?? '',
+      clientIp: entry.client_ip ?? '',
+      sni: entry.sni || null,
+      frontend: entry.frontend ?? '',
+      count: Number(entry.hits ?? 0),
+    }));
+  }
+
+  async #entries(logsql: string): Promise<Entry[]> {
+    const query = new URLSearchParams({ query: logsql });
+    const response = await this.#fetch(`${this.#url}/select/logsql/query?${query}`, {
+      template: '/select/logsql/query',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      throw new Error(`victorialogs query returned ${response.status}`);
+    }
+
+    return (await response.text())
+      .split('\n')
+      .filter((line) => line.trim())
+      .map((line) => JSON.parse(line) as Entry);
   }
 }

@@ -1503,7 +1503,7 @@ export function resolvers(sources: Sources): Resolvers {
     workloadApp,
   });
 
-  const edge = edgeResolvers({ kubernetes, prometheus, objectApp, lookup: sources.lookup });
+  const edge = edgeResolvers({ kubernetes, prometheus, logs, objectApp, lookup: sources.lookup });
 
   const merged: Resolvers = { ...base };
   for (const part of [infra, graph, edge]) {

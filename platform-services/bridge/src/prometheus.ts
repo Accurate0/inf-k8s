@@ -69,8 +69,8 @@ const HAPROXY_FRONTEND_QUERIES = {
   connectionsPerSecond: byProxy(`rate(haproxy_frontend_connections_total${HAPROXY}[5m])`),
   bytesInPerSecond: byProxy(`rate(haproxy_frontend_bytes_in_total${HAPROXY}[5m])`),
   bytesOutPerSecond: byProxy(`rate(haproxy_frontend_bytes_out_total${HAPROXY}[5m])`),
-  limitedLastDay: byProxy(`increase(haproxy_frontend_denied_connections_total${HAPROXY}[24h])`),
-  rejectedLastDay: byProxy(`increase(haproxy_frontend_requests_denied_total${HAPROXY}[24h])`),
+  // flood-level connection rejects plus the logged content rejects
+  deniedLastDay: `${byProxy(`increase(haproxy_frontend_denied_connections_total${HAPROXY}[24h])`)} + ${byProxy(`increase(haproxy_frontend_requests_denied_total${HAPROXY}[24h])`)}`,
   errorsLastDay: byProxy(`increase(haproxy_frontend_request_errors_total${HAPROXY}[24h])`),
 } as const;
 

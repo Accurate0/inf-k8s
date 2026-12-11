@@ -931,6 +931,26 @@ export function monitoring() {
       return respond({ data: { groups: [...PROMETHEUS_RULES, ...LOG_RULES] } });
     }
 
+    if (url.pathname === '/select/logsql/query' && query.includes('edge-proxy')) {
+      const rows = [
+        {
+          reason: 'not_tls',
+          client_ip: '203.0.113.7',
+          sni: '',
+          frontend: 'external-https',
+          hits: '12',
+        },
+        {
+          reason: 'rate_limit',
+          client_ip: '198.51.100.2',
+          sni: '',
+          frontend: 'external-ssh',
+          hits: '3',
+        },
+      ];
+      return new Response(rows.map((row) => JSON.stringify(row)).join('\n'));
+    }
+
     if (url.pathname === '/select/logsql/query') {
       const entries = [
         { _time: '2025-11-25T13:25:00Z', pod: 'router-6f9c-x2k4q', line: 'error: oldest' },

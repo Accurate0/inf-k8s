@@ -139,7 +139,8 @@ test('the gateway proxy shows its frontends, backends and history', async () => 
       `{
         gatewayProxy {
           up node version uptimeSeconds connections maxConnections
-          frontends { name status sessions sessionLimit limitedLastDay rejectedLastDay }
+          frontends { name status sessions sessionLimit deniedLastDay }
+          rejections { reason clientIp sni frontend count }
           backends { name status servers { name status check sessions } }
           connectionHistory { value }
           deniedHistory { value }
@@ -161,16 +162,14 @@ test('the gateway proxy shows its frontends, backends and history', async () => 
         status: 'UP',
         sessions: 11,
         sessionLimit: 4000,
-        limitedLastDay: null,
-        rejectedLastDay: 324,
+        deniedLastDay: 324,
       },
       {
         name: 'external-ssh',
         status: 'UP',
         sessions: null,
         sessionLimit: null,
-        limitedLastDay: 51,
-        rejectedLastDay: null,
+        deniedLastDay: 51,
       },
     ]);
     assert.deepEqual(proxy.backends, [
@@ -181,6 +180,22 @@ test('the gateway proxy shows its frontends, backends and history', async () => 
           { name: 'k8s-1', status: 'UP', check: null, sessions: 5 },
           { name: 'k8s-2', status: 'DOWN', check: 'L4CON', sessions: null },
         ],
+      },
+    ]);
+    assert.deepEqual(proxy.rejections, [
+      {
+        reason: 'not_tls',
+        clientIp: '203.0.113.7',
+        sni: null,
+        frontend: 'external-https',
+        count: 12,
+      },
+      {
+        reason: 'rate_limit',
+        clientIp: '198.51.100.2',
+        sni: null,
+        frontend: 'external-ssh',
+        count: 3,
       },
     ]);
     assert.deepEqual(proxy.connectionHistory, [{ value: 2 }, { value: 3 }]);
