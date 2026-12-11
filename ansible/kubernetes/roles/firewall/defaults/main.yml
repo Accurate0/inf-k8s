@@ -18,3 +18,5 @@ firewall_allow_http: true
 firewall_allow_https: true
 
 firewall_allow_tcp_ports: []
+
+firewall_closed_tcp_ports: []

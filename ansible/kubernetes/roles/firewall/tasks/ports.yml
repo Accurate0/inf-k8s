@@ -6,3 +6,11 @@
     port: "{{ item }}"
     proto: tcp
   loop: "{{ firewall_allow_tcp_ports }}"
+
+- name: Remove allow rules for closed TCP ports
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+    delete: true
+  loop: "{{ firewall_closed_tcp_ports }}"
