@@ -2,7 +2,6 @@
 ---
 edge_proxy_trusted_ips: ""
 
-# pinned to the cluster's victorialogs version
 # renovate: datasource=github-releases depName=VictoriaMetrics/VictoriaLogs extractVersion=^v(?<version>.+)$
 edge_proxy_vlagent_version: "1.55.0"
 edge_proxy_vlagent_root: "/opt/vlagent/{{ edge_proxy_vlagent_version }}"

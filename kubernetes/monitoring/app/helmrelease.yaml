@@ -180,7 +180,6 @@ spec:
               - path:
                   type: PathPrefix
                   value: "/"
-      # the edge proxy's vlagent pushes haproxy logs here
       - name: logs-ingest
         auth:
           apiKey:
@@ -254,7 +253,6 @@ spec:
               includeAllSecrets: false
               data:
                 DISCORD_WEBHOOK_URL: "{{ .DISCORD_WEBHOOK_URL }}"
-          # envoy api key auth reads client id -> key
           - secretName: edge-proxy-logs-api-key
             template:
               includeAllSecrets: false
