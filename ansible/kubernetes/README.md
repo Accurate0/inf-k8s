@@ -46,10 +46,10 @@ Playbooks read these via `lookup('env', ...)`. Export them before running (e.g. 
 The repo's `justfile` wraps the common invocations:
 
 ```sh
-just ansible run cluster all        # full provision
-just ansible run k3s-upgrade all    # rolling k3s upgrade
-just ansible run edge-proxy proxy   # re-apply edge
-just ansible run upgrade-all all    # apt safe-upgrade
+just ansible kubernetes run cluster all        # full provision
+just ansible kubernetes run k3s-upgrade all    # rolling k3s upgrade
+just ansible kubernetes run edge-proxy proxy   # re-apply edge
+just ansible kubernetes run upgrade-all all    # apt safe-upgrade
 just ansible ping all               # connectivity check
 ```
 

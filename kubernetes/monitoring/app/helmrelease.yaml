@@ -180,6 +180,28 @@ spec:
               - path:
                   type: PathPrefix
                   value: "/"
+      # the edge proxy's vlagent pushes haproxy logs here
+      - name: logs-ingest
+        auth:
+          apiKey:
+            secretName: edge-proxy-logs-api-key
+            header: x-api-key
+        gateway:
+          name: internal-gateway
+          namespace: envoy-gateway-system
+        hostnames:
+          - logs-ingest.ortzi.cloud
+        rules:
+          - backendRefs:
+              - group: ''
+                kind: Service
+                name: vlsingle-monitoring-vm
+                port: 9428
+                weight: 1
+            matches:
+              - path:
+                  type: PathPrefix
+                  value: "/insert/"
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -232,6 +254,12 @@ spec:
               includeAllSecrets: false
               data:
                 DISCORD_WEBHOOK_URL: "{{ .DISCORD_WEBHOOK_URL }}"
+          # envoy api key auth reads client id -> key
+          - secretName: edge-proxy-logs-api-key
+            template:
+              includeAllSecrets: false
+              data:
+                edge-proxy: "{{ .EDGE_PROXY_LOGS_API_KEY }}"
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
