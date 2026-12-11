@@ -18,7 +18,6 @@ metadata:
   annotations:
     {{- toYaml $annotations | nindent 4 }}
 spec:
-  # merged into the gateway's policy, so its client ip rules still apply
   mergeType: StrategicMerge
   targetRefs:
     - group: gateway.networking.k8s.io
