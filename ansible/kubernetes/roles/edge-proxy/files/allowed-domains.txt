@@ -8,3 +8,6 @@ authentik.anurag.sh
 idm.anurag.sh
 janitor-bot.anurag.sh
 timeline.anurag.sh
+bom.anurag.sh
+photos.anurag.sh
+registry.anurag.sh

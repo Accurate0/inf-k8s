@@ -1402,7 +1402,7 @@ type GatewayProxy {
 
 type GatewayProxyRejection {
 	"""
-	rate_limit, concurrency, not_tls or not_ssh.
+	rate_limit, concurrency, not_tls, not_ssh or sni_not_allowed.
 	"""
 	reason: String!
 	clientIp: String!
