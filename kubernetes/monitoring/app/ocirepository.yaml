@@ -10,7 +10,7 @@ spec:
   interval: 1h
   url: oci://ghcr.io/accurate0/charts/k8s-oidc
   ref:
-    tag: 0.4.0
+    tag: 0.10.1
   layerSelector:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
@@ -26,7 +26,7 @@ spec:
   interval: 1h
   url: oci://ghcr.io/accurate0/charts/k8s-http-routes
   ref:
-    tag: 2.7.0
+    tag: 2.8.1
   layerSelector:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
