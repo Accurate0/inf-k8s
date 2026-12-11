@@ -6,6 +6,8 @@ kind: SecurityPolicy
 metadata:
   name: {{ $route.name }}-jwt
 spec:
+  # merged into the gateway's policy, so its client ip rules still apply
+  mergeType: StrategicMerge
   targetRefs:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
@@ -29,6 +31,8 @@ kind: SecurityPolicy
 metadata:
   name: {{ $route.name }}-api-key
 spec:
+  # merged into the gateway's policy, so its client ip rules still apply
+  mergeType: StrategicMerge
   targetRefs:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
