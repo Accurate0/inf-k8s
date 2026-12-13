@@ -1,4 +1,4 @@
 images:
   registry.anurag.sh/containers/ai-gateway:
-    tag: v1.0.230-03713c0 # {"$imagepolicy": "flux-system:ai-gateway-ai-gateway:tag"}
-    digest: sha256:adddbc713eeee144b3982228d4b0c660adfe5a88625fbc71898b1c29bcfc5f24 # {"$imagepolicy": "flux-system:ai-gateway-ai-gateway:digest"}
+    tag: v1.0.231-d7d9168 # {"$imagepolicy": "flux-system:ai-gateway-ai-gateway:tag"}
+    digest: sha256:783485050cd4775524f791ec6778d7912b1764e947b56275ee41f211c129e920 # {"$imagepolicy": "flux-system:ai-gateway-ai-gateway:digest"}
