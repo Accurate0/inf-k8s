@@ -9,7 +9,7 @@ bazarr_port: 6767
 bazarr_install_root: /opt/bazarr
 bazarr_config_root: /var/lib/bazarr
 # renovate: datasource=github-releases depName=morpheus65535/bazarr extractVersion=^v(?<version>.+)$
-bazarr_version: 1.6.2
+bazarr_version: 1.6.3
 
 bazarr_release_root: "{{ bazarr_install_root }}/{{ bazarr_version }}"
 bazarr_venv: "{{ bazarr_release_root }}/venv"
