@@ -51,6 +51,20 @@ resource "harbor_project" "proxy" {
   registry_id = harbor_registry.proxy[each.key].registry_id
 }
 
+resource "harbor_retention_policy" "proxy" {
+  for_each = harbor_project.proxy
+
+  scope    = each.value.id
+  schedule = "Daily"
+
+  rule {
+    repo_matching          = "**"
+    tag_matching           = "**"
+    untagged_artifacts     = true
+    n_days_since_last_pull = 14
+  }
+}
+
 ephemeral "random_password" "harbor-node-pull" {
   length  = 32
   special = false
@@ -102,6 +116,35 @@ resource "harbor_project" "own" {
 
   name   = each.key
   public = false
+}
+
+resource "harbor_retention_policy" "containers" {
+  scope    = harbor_project.own["containers"].id
+  schedule = "Daily"
+
+  rule {
+    repo_matching = "**"
+    tag_matching  = "v*"
+    always_retain = true
+  }
+
+  rule {
+    repo_matching = "**"
+    tag_matching  = "{latest,buildcache}"
+    always_retain = true
+  }
+
+  rule {
+    repo_matching          = "**"
+    tag_matching           = "**"
+    n_days_since_last_push = 30
+  }
+}
+
+resource "harbor_garbage_collection" "main" {
+  schedule        = "0 0 3 * * 0"
+  delete_untagged = true
+  workers         = 1
 }
 
 ephemeral "random_password" "harbor-flux" {
