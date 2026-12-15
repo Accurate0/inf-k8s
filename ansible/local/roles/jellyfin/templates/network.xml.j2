@@ -17,7 +17,11 @@
 {% endfor %}
   </LocalNetworkSubnets>
   <LocalNetworkAddresses />
-  <KnownProxies />
+  <KnownProxies>
+{% for proxy in jellyfin_known_proxies %}
+    <string>{{ proxy }}</string>
+{% endfor %}
+  </KnownProxies>
   <IgnoreVirtualInterfaces>true</IgnoreVirtualInterfaces>
   <VirtualInterfaceNames>
     <string>veth</string>

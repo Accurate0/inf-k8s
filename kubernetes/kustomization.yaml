@@ -29,6 +29,7 @@ resources:
   - home-gateway
   - immich
   - janitor-bot
+  - jellyfin
   - k8s-schemas
   - kanidm
   - kanidm-sync
