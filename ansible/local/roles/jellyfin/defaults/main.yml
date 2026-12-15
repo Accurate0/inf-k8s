@@ -23,7 +23,7 @@ jellyfin_version: "12.4"
 # which Jellyfin cannot parse ("Unable to parse bind override"), and pinned
 # LocalNetworkAddresses to "::" - between them the server fell back to ::1
 # as its bind address and handed clients unreachable stream URLs.
-jellyfin_published_uri: "all=https://jellyfin.anurag.sh"
+jellyfin_published_uri: "all=http://jellyfin.media.internal"
 # lan-gateway (hostNetwork envoy) terminates TLS for jellyfin.anurag.sh
 jellyfin_known_proxies:
   - 10.0.2.18
