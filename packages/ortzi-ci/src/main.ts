@@ -12,7 +12,8 @@ import {
 } from '@ortzi/host';
 import { cli, graphqlAsync, UsageError } from '@ortzi/kit';
 import {
-  CONFIG,
+  imagePath,
+  runnerConfig,
   type Container,
   CONTAINER_PREFIX,
   dockerRunArgs,
@@ -122,7 +123,6 @@ async function ciRun(options: Options): Promise<number> {
   }
   const hostDir = `${home}/.config/ortzi/ci`;
   fs.mkdir(DIR);
-  fs.write(`${DIR}/config.yml`, CONFIG);
 
   const host = capture('hostname', ['-s']).trim() || 'local';
   // workflows assume the fleet's amd64 (ortzi itself has no arm64 build); Apple silicon runs
@@ -166,6 +166,19 @@ async function ciRun(options: Options): Promise<number> {
   // layers already here are skipped
   console.log(`pulling ${JOB_IMAGE} for ${platform}`);
   pull(['--config', freshDockerConfig(), 'pull', '--platform', platform, JOB_IMAGE]);
+
+  const jobPath = imagePath(
+    capture('docker', [
+      'image',
+      'inspect',
+      '--platform',
+      platform,
+      '--format',
+      '{{json .Config.Env}}',
+      JOB_IMAGE,
+    ]),
+  );
+  fs.write(`${DIR}/config.yml`, runnerConfig(jobPath));
 
   const tty = stdinIsTerminal();
   const c = color(tty);

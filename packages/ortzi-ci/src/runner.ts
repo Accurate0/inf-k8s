@@ -36,12 +36,18 @@ export interface Registration {
 
 // `one-job` takes its connection from flags, so the config only says how jobs run. Cache is
 // off: the build cache is on the LAN and its secret stays on the fleet runners.
-export const CONFIG = `log:
+// path: the job image's PATH for the platform jobs run as. Once a step writes GITHUB_PATH the
+// runner rebuilds PATH from the image config docker inspects natively, and the job image keeps
+// node under an arch dir, so amd64 jobs on Apple silicon lose node without it.
+export function runnerConfig(path: string): string {
+  return `log:
   level: info
 runner:
   capacity: 1
   timeout: 3h
   shutdown_timeout: 3m
+  envs:
+    PATH: ${JSON.stringify(path)}
 cache:
   enabled: false
 container:
@@ -50,6 +56,17 @@ container:
   docker_host: automount
   force_pull: true
 `;
+}
+
+/** PATH from `docker image inspect --format '{{json .Config.Env}}'`. */
+export function imagePath(envJson: string): string {
+  const env: string[] = JSON.parse(envJson) ?? [];
+  const path = env.find((entry) => entry.startsWith('PATH='));
+  if (!path) {
+    throw new Error('the job image sets no PATH');
+  }
+  return path.slice('PATH='.length);
+}
 
 export function parseLabels(value: string | undefined): string[] {
   if (value === undefined) {

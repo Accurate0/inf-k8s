@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   DEFAULT_LABELS,
   dockerRunArgs,
+  imagePath,
   jobLabel,
   JOB_IMAGE,
   outcome,
@@ -10,6 +11,7 @@ import {
   parsePs,
   type QueuedJob,
   RUNNER_IMAGE,
+  runnerConfig,
   toStart,
 } from './runner.ts';
 
@@ -114,4 +116,17 @@ test('a runner whose job went elsewhere is told apart from one that failed', () 
   assert.equal(outcome(0, ''), 'ran');
   assert.equal(outcome(1, 'level=error msg="no task received"'), 'taken');
   assert.equal(outcome(1, 'Error: cannot connect'), 'failed');
+});
+
+test('imagePath reads PATH from the image env', () => {
+  const env = JSON.stringify(['A=1', 'PATH=/opt/node/x64/bin:/usr/bin', 'B=2']);
+  assert.equal(imagePath(env), '/opt/node/x64/bin:/usr/bin');
+  assert.throws(() => imagePath('["A=1"]'));
+});
+
+test('runnerConfig pins PATH for the job platform', () => {
+  assert.match(
+    runnerConfig('/opt/node/x64/bin:/usr/bin'),
+    /\n {4}PATH: "\/opt\/node\/x64\/bin:\/usr\/bin"\n/,
+  );
 });
