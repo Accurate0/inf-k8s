@@ -20,7 +20,7 @@ jobs:
   renovate:
     runs-on: docker
     container:
-      image: ghcr.io/renovatebot/renovate:45.35.2
+      image: ghcr.io/renovatebot/renovate:45.35.2@sha256:180e4b004327273361388434e62b916fc8555e8041ff5ec1a997df9b2a9cccdb
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
