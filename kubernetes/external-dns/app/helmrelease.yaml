@@ -212,3 +212,4 @@ spec:
     domainFilters:
       - internal
       - registry.anurag.sh
+      - jellyfin.anurag.sh
