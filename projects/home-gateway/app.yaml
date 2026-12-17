@@ -164,7 +164,7 @@ builds:
     dockerfile: web/Dockerfile
 sources:
   - type: git
-    repo: https://github.com/Accurate0/home-gateway.git
+    repo: https://git.anurag.sh/anurag/home-gateway.git
     name: config
     path: config
 artifact:
