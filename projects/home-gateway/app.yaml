@@ -102,6 +102,7 @@ workloads:
       config-lua-integrations:
         path: /etc/home-gateway/config/lua/integrations
         configMap: home-gateway-config-lua-integrations
+      config-lua-endpoints: {path: /etc/home-gateway/config/lua/endpoints, configMap: home-gateway-config-lua-endpoints}
       config-lua-mqtt: {path: /etc/home-gateway/config/lua/models/mqtt, configMap: home-gateway-config-lua-mqtt}
       config-lua-home-assistant:
         path: /etc/home-gateway/config/lua/models/home_assistant
