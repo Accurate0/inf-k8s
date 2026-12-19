@@ -93,7 +93,7 @@ builds:
         cargo test
         cargo test --manifest-path ../../crates/feature-flag/Cargo.toml
       db:
-        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        image: postgres:18@sha256:3eab16bcc9f03c3cda15c4195d98f241677556ca95ade20ead13fabb1c089ac9
         databaseName: feature_flags
       packages: [build-essential, pkg-config, protobuf-compiler, libprotobuf-dev]
       toolchain: {rust: 1.99.1}
