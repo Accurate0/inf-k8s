@@ -3,5 +3,5 @@ images:
     tag: v1.0.117-d9546c5 # {"$imagepolicy": "flux-system:spotify-spotify:tag"}
     digest: sha256:e772c95ec98bcbb6b1194d663054937efa70713847c57c4c2b9ed27830138049 # {"$imagepolicy": "flux-system:spotify-spotify:digest"}
   registry.anurag.sh/containers/spotify-web:
-    tag: v1.0.116-7677525 # {"$imagepolicy": "flux-system:spotify-spotify-web:tag"}
-    digest: sha256:0eacab4e2e2e750af32784f15105ab665567d843f3ab14ed345a1b978cee1610 # {"$imagepolicy": "flux-system:spotify-spotify-web:digest"}
+    tag: v1.0.118-a1bcb12 # {"$imagepolicy": "flux-system:spotify-spotify-web:tag"}
+    digest: sha256:d6075a53f1721c5b5c6fa25110865abb2f82d0681573c6b9c59bd03b11b7921a # {"$imagepolicy": "flux-system:spotify-spotify-web:digest"}
