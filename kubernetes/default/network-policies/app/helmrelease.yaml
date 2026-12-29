@@ -50,3 +50,4 @@ spec:
           - ai-gateway
           - immich
           - registry
+          - tasks
