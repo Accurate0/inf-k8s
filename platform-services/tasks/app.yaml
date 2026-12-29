@@ -1,0 +1,60 @@
+# yaml-language-server: $schema=https://k8s-schemas.anurag.sh/app.json
+name: tasks
+network:
+  ingress: []
+exports:
+  - {name: api, workload: tasks, port: http}
+resources:
+  - {name: tasks, type: database, secretName: tasks-db-credentials}
+  - {name: cache, type: cache}
+  - {name: traces, type: platform, export: tracing}
+  - name: tasks
+    type: subgraph
+    prefixes: [tasks]
+    workload: tasks
+    port: http
+    path: /v1/graphql
+    websocket: /v1/graphql/ws
+    schema: schema.graphql
+    auth:
+      clients: [graph, console]
+      groups: [tasks_users]
+      scopes:
+        - name: tasks:task:read
+          description: read boards, tasks, their links, dependencies and activity, and follow board changes
+          grantedBy:
+            - {groups: [tasks_users]}
+        - name: tasks:task:write
+          description: create boards and tasks, move, assign, link, note and block them
+          grantedBy:
+            - {groups: [tasks_users]}
+workloads:
+  - name: tasks
+    image: registry.anurag.sh/containers/tasks
+    release: latest
+    resources: {cpu: 20m, memory: 96Mi, memoryLimit: 192Mi}
+    ports:
+      - {name: http, container: 4000, service: 80}
+    probes:
+      http: {path: /health, port: 4000}
+      readiness: {delay: 3, every: 10}
+      liveness: {delay: 3, every: 30}
+    env:
+      SUBGRAPH_AUTH: {subgraph: tasks}
+      REDIS_URL: {resource: cache}
+      OTEL_TRACING_URL: {resource: traces}
+    envFrom:
+      - {database: tasks}
+    service: {name: tasks}
+builds:
+  - image: registry.anurag.sh/containers/tasks
+    ci: forgejo
+    test:
+      run: pnpm install --frozen-lockfile && pnpm check && pnpm test
+      db:
+        image: postgres:18@sha256:3eab16bcc9f03c3cda15c4195d98f241677556ca95ade20ead13fabb1c089ac9
+        databaseName: tasks
+      toolchain: {node: 26.12.1}
+artifact:
+  repo: oci://registry.anurag.sh/manifests/tasks
+  tag: main

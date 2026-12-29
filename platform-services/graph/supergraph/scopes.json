@@ -848,6 +848,50 @@
       ]
     },
     {
+      "name": "tasks:task:read",
+      "description": "read boards, tasks, their links, dependencies and activity, and follow board changes",
+      "subgraph": "tasks",
+      "groups": [
+        "tasks_users"
+      ],
+      "clients": [
+        "console",
+        "graph"
+      ],
+      "fields": [
+        "Query.tasksBoard",
+        "Query.tasksBoards",
+        "Query.tasksTask",
+        "Query.tasksTasks",
+        "Subscription.tasksBoardEvents"
+      ]
+    },
+    {
+      "name": "tasks:task:write",
+      "description": "create boards and tasks, move, assign, link, note and block them",
+      "subgraph": "tasks",
+      "groups": [
+        "tasks_users"
+      ],
+      "clients": [
+        "console",
+        "graph"
+      ],
+      "fields": [
+        "Mutation.tasksAddDependency",
+        "Mutation.tasksAddLink",
+        "Mutation.tasksAddNote",
+        "Mutation.tasksAssign",
+        "Mutation.tasksCreateBoard",
+        "Mutation.tasksCreateTask",
+        "Mutation.tasksMoveTask",
+        "Mutation.tasksRemoveDependency",
+        "Mutation.tasksRemoveLink",
+        "Mutation.tasksUnassign",
+        "Mutation.tasksUpdateTask"
+      ]
+    },
+    {
       "name": "waf:allowlist:write",
       "description": "add and remove allowlist entries",
       "subgraph": "waf",

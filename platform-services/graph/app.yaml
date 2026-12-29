@@ -55,6 +55,7 @@ resources:
       janitor_bot_admins: [openid, email, profile, groups]
       waf_admins: [openid, email, profile, groups]
       bom_users: [openid, email, profile, groups]
+      tasks_users: [openid, email, profile, groups]
   - {name: router, type: metrics, workload: router, path: /metrics, port: metrics, interval: 30s}
   - {name: dashboard, type: dashboard, configMap: graph-router-dashboard, file: dashboards/graph-router.json}
   - name: router

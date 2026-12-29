@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-12-08T10:05:14.162Z
+# generated at 2026-12-29T11:18:13.795Z
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/helm.toolkit.fluxcd.io/helmrelease_v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -197,6 +197,7 @@ spec:
       - maccas-api
       - registry
       - spotify
+      - tasks
       - waf-manager
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
@@ -339,6 +340,11 @@ spec:
             - email
             - profile
             - groups
+          tasks_users:
+            - openid
+            - email
+            - profile
+            - groups
         supplementaryScopeMaps:
           ai_gateway_admins:
             - ai-gateway:chat:use
@@ -395,6 +401,9 @@ spec:
             - spotify:account:write
             - spotify:export:write
             - spotify:history:read
+          tasks_users:
+            - tasks:task:read
+            - tasks:task:write
           waf_admins:
             - waf:allowlist:write
             - waf:block:read

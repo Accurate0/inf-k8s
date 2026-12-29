@@ -1,0 +1,4 @@
+images:
+  registry.anurag.sh/containers/tasks:
+    tag: latest # {"$imagepolicy": "flux-system:tasks-tasks:tag"}
+    digest: "" # {"$imagepolicy": "flux-system:tasks-tasks:digest"}

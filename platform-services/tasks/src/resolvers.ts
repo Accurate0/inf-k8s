@@ -1,0 +1,346 @@
+import type { BoardEvent, Bus } from './bus.ts';
+import type { Context, Resolvers } from './schema.ts';
+import {
+  type AssigneeRef,
+  type Caller,
+  type Filter,
+  notFound,
+  invalid,
+  type NewLink,
+  type Store,
+  type TaskView,
+} from './store.ts';
+import type { Assignee, Board, Event, Link, Status } from './tables.ts';
+
+const upper = (value: string) => value.toUpperCase();
+const lower = <T extends string>(value: string) => value.toLowerCase() as T;
+
+const id = (node: string, key: string | number) => `tasks:${node}:${key}`;
+
+function decodeId(value: string, node: string): string {
+  const prefix = `tasks:${node}:`;
+  if (!value.startsWith(prefix)) {
+    throw invalid(`expected a ${node} id`);
+  }
+  return value.slice(prefix.length);
+}
+
+interface AssigneeInput {
+  kind: string;
+  name: string;
+}
+
+const assigneeRef = (input: AssigneeInput | null | undefined): AssigneeRef | undefined =>
+  input ? { kind: lower(input.kind), name: input.name } : undefined;
+
+const MAX_AGENT = 100;
+
+function caller(context: Context, agent?: string | null): Caller {
+  const trimmed = agent?.trim();
+  if (trimmed && trimmed.length > MAX_AGENT) {
+    throw invalid(`agent must be at most ${MAX_AGENT} characters`);
+  }
+  return { name: context.principal.name, agent: trimmed || undefined };
+}
+
+const board = (row: Board) => ({ __typename: 'TasksBoard', ...row });
+const task = (view: TaskView) => ({ __typename: 'TasksTask', ...view });
+
+const queue = <T>(subscribe: (push: (value: T) => void) => Promise<() => Promise<void>>) => {
+  const pending: T[] = [];
+  let waiting: ((result: IteratorResult<T>) => void) | undefined;
+  let done = false;
+  const ready = subscribe((value) => {
+    if (done) {
+      return;
+    }
+    if (waiting) {
+      const resolve = waiting;
+      waiting = undefined;
+      resolve({ value, done: false });
+      return;
+    }
+    pending.push(value);
+    if (pending.length > 100) {
+      pending.shift();
+    }
+  });
+
+  const finish = async (): Promise<IteratorResult<T>> => {
+    done = true;
+    waiting?.({ value: undefined, done: true });
+    waiting = undefined;
+    await (
+      await ready
+    )();
+    return { value: undefined, done: true };
+  };
+
+  const iterator: AsyncIterableIterator<T> = {
+    async next() {
+      await ready;
+      if (pending.length) {
+        return { value: pending.shift()!, done: false };
+      }
+      if (done) {
+        return { value: undefined, done: true };
+      }
+      return new Promise((resolve) => {
+        waiting = resolve;
+      });
+    },
+    return: finish,
+    throw: async (error) => {
+      await finish();
+      throw error;
+    },
+    [Symbol.asyncIterator]() {
+      return iterator;
+    },
+  };
+  return iterator;
+};
+
+export function resolvers(store: Store, bus: Bus): Resolvers {
+  const required = async <T>(value: Promise<T | undefined>, what: string): Promise<T> => {
+    const found = await value;
+    if (!found) {
+      throw notFound(what);
+    }
+    return found;
+  };
+
+  const entity = async (representation: { __typename?: string; id?: string }) => {
+    const value = representation.id ?? '';
+    switch (representation.__typename) {
+      case 'TasksBoard': {
+        const row = value.startsWith('tasks:board:')
+          ? await store.boardById(decodeId(value, 'board'))
+          : undefined;
+        return row ? board(row) : null;
+      }
+      case 'TasksTask': {
+        const view = value.startsWith('tasks:task:')
+          ? await store.taskById(decodeId(value, 'task'))
+          : undefined;
+        return view ? task(view) : null;
+      }
+      default:
+        return null;
+    }
+  };
+
+  return {
+    Query: {
+      tasksBoards: async () => (await store.boards()).map(board),
+      tasksBoard: async (_, args: { key: string }) => {
+        const row = await store.board(args.key);
+        return row ? board(row) : null;
+      },
+      tasksTask: async (_, args: { ref: string }) => {
+        const view = await store.task(args.ref);
+        return view ? task(view) : null;
+      },
+      tasksTasks: async (
+        _,
+        args: {
+          filter: Filter & { status?: string[]; assignee?: AssigneeInput };
+          first: number;
+          after?: string;
+        },
+        context,
+      ) => {
+        const filter: Filter = {
+          ...args.filter,
+          status: args.filter.status?.map((status) => lower<Status>(status)),
+          assignee: assigneeRef(args.filter.assignee),
+        };
+        const page = await store.list(filter, caller(context), args.first, args.after);
+        return {
+          edges: page.tasks.map((view, index) => ({
+            cursor: store.cursor(page.offset + index + 1),
+            node: task(view),
+          })),
+          pageInfo: {
+            hasPreviousPage: page.offset > 0,
+            hasNextPage: page.more,
+            startCursor: page.tasks.length ? store.cursor(page.offset + 1) : null,
+            endCursor: page.tasks.length ? store.cursor(page.offset + page.tasks.length) : null,
+          },
+          totalCount: page.total,
+        };
+      },
+      _entities: (_, args: { representations: { __typename?: string; id?: string }[] }) =>
+        Promise.all(args.representations.map(entity)),
+      _service: () => ({ sdl: '' }),
+    },
+
+    Mutation: {
+      tasksCreateBoard: async (_, args: { input: { key: string; name: string } }) =>
+        board(await store.createBoard(args.input.key, args.input.name)),
+      tasksCreateTask: async (
+        _,
+        args: {
+          input: {
+            board: string;
+            title: string;
+            body: string;
+            status: string;
+            priority: number;
+            labels: string[];
+            assignees: AssigneeInput[];
+            blockedBy: string[];
+            agent?: string;
+          };
+        },
+        context,
+      ) =>
+        task(
+          await store.createTask(
+            {
+              ...args.input,
+              status: lower<Status>(args.input.status),
+              assignees: args.input.assignees.map((input) => assigneeRef(input)!),
+            },
+            caller(context, args.input.agent),
+          ),
+        ),
+      tasksUpdateTask: async (
+        _,
+        args: {
+          input: {
+            ref: string;
+            title?: string;
+            body?: string;
+            priority?: number;
+            labels?: string[];
+            agent?: string;
+          };
+        },
+        context,
+      ) =>
+        task(await store.updateTask(args.input.ref, args.input, caller(context, args.input.agent))),
+      tasksMoveTask: async (_, args: { ref: string; status: string; agent?: string }, context) =>
+        task(
+          await store.moveTask(args.ref, lower<Status>(args.status), caller(context, args.agent)),
+        ),
+      tasksAssign: async (
+        _,
+        args: { ref: string; assignee?: AssigneeInput; agent?: string },
+        context,
+      ) =>
+        task(await store.assign(args.ref, assigneeRef(args.assignee), caller(context, args.agent))),
+      tasksUnassign: async (
+        _,
+        args: { ref: string; assignee?: AssigneeInput; agent?: string },
+        context,
+      ) =>
+        task(
+          await store.unassign(args.ref, assigneeRef(args.assignee), caller(context, args.agent)),
+        ),
+      tasksAddNote: async (_, args: { ref: string; body: string; agent?: string }, context) =>
+        task(await store.addNote(args.ref, args.body, caller(context, args.agent))),
+      tasksAddLink: async (
+        _,
+        args: { ref: string; link: NewLink & { kind: string }; agent?: string },
+        context,
+      ) =>
+        task(
+          await store.addLink(
+            args.ref,
+            { ...args.link, kind: lower(args.link.kind) },
+            caller(context, args.agent),
+          ),
+        ),
+      tasksRemoveLink: async (_, args: { id: string; agent?: string }, context) =>
+        task(await store.removeLink(decodeId(args.id, 'link'), caller(context, args.agent))),
+      tasksAddDependency: async (
+        _,
+        args: { ref: string; blockedBy: string; agent?: string },
+        context,
+      ) => task(await store.addDependency(args.ref, args.blockedBy, caller(context, args.agent))),
+      tasksRemoveDependency: async (
+        _,
+        args: { ref: string; blockedBy: string; agent?: string },
+        context,
+      ) =>
+        task(await store.removeDependency(args.ref, args.blockedBy, caller(context, args.agent))),
+    },
+
+    Subscription: {
+      tasksBoardEvents: async (_, args: { board: string }) => {
+        const key = args.board.toLowerCase();
+        await required(store.board(key), `board ${args.board}`);
+
+        const events = queue<BoardEvent>((push) => bus.subscribe(key, push));
+        const iterator: AsyncIterableIterator<unknown> = {
+          async next() {
+            for (;;) {
+              const next = await events.next();
+              if (next.done) {
+                return next;
+              }
+              const view = await store.taskById(next.value.taskId);
+              if (view) {
+                return {
+                  value: {
+                    kind: upper(next.value.kind),
+                    actor: next.value.actor,
+                    task: task(view),
+                  },
+                  done: false,
+                };
+              }
+            }
+          },
+          return: () => events.return!(),
+          throw: (error) => events.throw!(error),
+          [Symbol.asyncIterator]() {
+            return iterator;
+          },
+        };
+        return iterator;
+      },
+    },
+
+    TasksBoard: {
+      id: (row: Board) => id('board', row.id),
+      createdAt: (row: Board) => row.createdAt.toISOString(),
+      counts: async (row: Board) =>
+        (await store.counts(row.id)).map((entry) => ({
+          status: upper(entry.status),
+          count: entry.count,
+        })),
+    },
+
+    TasksTask: {
+      id: (view: TaskView) => id('task', view.id),
+      ref: (view: TaskView) => `${view.boardKey}-${view.number}`,
+      board: async (view: TaskView) =>
+        board(await required(store.boardById(view.boardId), `board ${view.boardKey}`)),
+      status: (view: TaskView) => upper(view.status),
+      blockedBy: async (view: TaskView) => (await store.blockedBy(view.id)).map(task),
+      blocking: async (view: TaskView) => (await store.blocking(view.id)).map(task),
+      links: (view: TaskView) => store.links(view.id),
+      events: (view: TaskView, args: { first: number }) => store.events(view.id, args.first),
+      createdAt: (view: TaskView) => view.createdAt.toISOString(),
+      updatedAt: (view: TaskView) => view.updatedAt.toISOString(),
+    },
+
+    TasksAssignee: {
+      kind: (row: Assignee) => upper(row.kind),
+      assignedAt: (row: Assignee) => row.assignedAt.toISOString(),
+    },
+
+    TasksLink: {
+      id: (row: Link) => id('link', row.id),
+      kind: (row: Link) => upper(row.kind),
+    },
+
+    TasksEvent: {
+      id: (row: Event) => id('event', row.id),
+      kind: (row: Event) => upper(row.kind),
+      createdAt: (row: Event) => row.createdAt.toISOString(),
+    },
+  };
+}

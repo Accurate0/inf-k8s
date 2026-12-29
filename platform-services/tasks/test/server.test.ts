@@ -1,0 +1,211 @@
+import assert from 'node:assert/strict';
+import { after, before, beforeEach, test } from 'node:test';
+import { parse, subscribe } from 'graphql';
+import { Authenticator } from '../src/auth.ts';
+import { resolvers } from '../src/resolvers.ts';
+import { executableSchema } from '../src/schema.ts';
+import { server } from '../src/server.ts';
+import { fetcher, JWKS, keypair, passport } from './helpers.ts';
+import { fresh, skip } from './setup.ts';
+
+const READ = 'tasks:task:read';
+const WRITE = 'tasks:task:write';
+const router = keypair('router-1');
+
+let env: Awaited<ReturnType<typeof fresh>>;
+let app: ReturnType<typeof server>;
+let schema: ReturnType<typeof executableSchema>;
+
+before(async () => {
+  if (skip) {
+    return;
+  }
+  env = await fresh();
+  schema = executableSchema(resolvers(env.store, env.bus));
+  const auth = new Authenticator(
+    { audience: 'tasks', jwks: JWKS },
+    fetcher({ '/.well-known/passport.jwks': { keys: [router.jwk] } }),
+  );
+  app = server(schema, auth);
+});
+
+beforeEach(async () => {
+  if (!skip) {
+    await env.reset();
+  }
+});
+
+after(async () => {
+  if (!skip) {
+    await app.close();
+    await env.close();
+  }
+});
+
+const graphql = async (
+  query: string,
+  variables: Record<string, unknown> = {},
+  scopes = [READ, WRITE],
+) => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/v1/graphql',
+    headers: { 'x-graph-passport': router.token(passport(scopes)) },
+    payload: { query, variables },
+  });
+  return { status: response.statusCode, body: response.json() };
+};
+
+const CREATE = `mutation ($input: TasksCreateTaskInput!) {
+  tasksCreateTask(input: $input) { id ref status blocked assignees { kind name assignedBy } }
+}`;
+
+test('requests need the router passport', { skip }, async () => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/v1/graphql',
+    payload: { query: '{ tasksBoards { key } }' },
+  });
+  assert.equal(response.statusCode, 401);
+});
+
+test('reads and writes need their scopes', { skip }, async () => {
+  const read = await graphql('{ tasksBoards { key } }', {}, []);
+  assert.equal(read.body.errors[0].extensions.code, 'FORBIDDEN');
+
+  const write = await graphql(CREATE, { input: { board: 'k8s', title: 'x' } }, [READ]);
+  assert.equal(write.body.errors[0].extensions.code, 'FORBIDDEN');
+});
+
+test('an agent creates, assigns, links and finds its task', { skip }, async () => {
+  const created = await graphql(CREATE, {
+    input: {
+      board: 'k8s',
+      title: 'rotate the garage key',
+      priority: 2,
+      labels: ['garage'],
+      assignees: [{ kind: 'USER', name: 'anurag' }],
+      agent: 'claude-k8s',
+    },
+  });
+  assert.equal(created.status, 200);
+  assert.deepEqual(created.body.data.tasksCreateTask, {
+    id: created.body.data.tasksCreateTask.id,
+    ref: 'k8s-1',
+    status: 'TODO',
+    blocked: false,
+    assignees: [{ kind: 'USER', name: 'anurag', assignedBy: 'anurag/claude-k8s' }],
+  });
+  assert.match(created.body.data.tasksCreateTask.id, /^tasks:task:/);
+
+  await graphql(`
+    mutation {
+      tasksAssign(ref: "k8s-1", agent: "claude-k8s") {
+        ref
+      }
+      tasksAddLink(ref: "k8s-1", link: { kind: PR, ref: "anurag/k8s#3" }) {
+        ref
+      }
+      tasksMoveTask(ref: "k8s-1", status: IN_PROGRESS) {
+        ref
+      }
+    }
+  `);
+
+  const found = await graphql(
+    `
+      query ($filter: TasksFilter!) {
+        tasksTasks(filter: $filter) {
+          totalCount
+          edges {
+            node {
+              ref
+              status
+              assignees {
+                kind
+                name
+              }
+              links {
+                kind
+                ref
+              }
+              events {
+                kind
+                actor
+              }
+            }
+          }
+          pageInfo {
+            hasNextPage
+          }
+        }
+      }
+    `,
+    { filter: { mine: true, agent: 'claude-k8s', status: ['IN_PROGRESS'] } },
+  );
+  const page = found.body.data.tasksTasks;
+  assert.equal(page.totalCount, 1);
+  assert.equal(page.pageInfo.hasNextPage, false);
+  assert.deepEqual(page.edges[0].node.assignees, [
+    { kind: 'USER', name: 'anurag' },
+    { kind: 'AGENT', name: 'claude-k8s' },
+  ]);
+  assert.deepEqual(page.edges[0].node.links, [{ kind: 'PR', ref: 'anurag/k8s#3' }]);
+  assert.deepEqual(
+    page.edges[0].node.events.map((event: { kind: string }) => event.kind),
+    ['STATUS', 'LINK', 'ASSIGNED', 'ASSIGNED', 'CREATED'],
+  );
+});
+
+test('entities resolve by global id', { skip }, async () => {
+  const created = await graphql(CREATE, { input: { board: 'k8s', title: 'entity' } });
+  const id = created.body.data.tasksCreateTask.id;
+
+  const resolved = await graphql(
+    `
+      query ($representations: [_Any!]!) {
+        _entities(representations: $representations) {
+          ... on TasksTask {
+            ref
+          }
+        }
+      }
+    `,
+    {
+      representations: [
+        { __typename: 'TasksTask', id },
+        { __typename: 'TasksTask', id: 'tasks:task:nope' },
+      ],
+    },
+  );
+  assert.deepEqual(resolved.body.data._entities, [{ ref: 'k8s-1' }, null]);
+});
+
+test('board subscriptions push each committed change', { skip }, async () => {
+  const principal = {
+    kind: 'user',
+    subject: 'u',
+    name: 'anurag',
+    issuer: 'kanidm',
+    scopes: new Set([READ]),
+  };
+  const stream = (await subscribe({
+    schema,
+    document: parse(
+      'subscription { tasksBoardEvents(board: "k8s") { kind actor task { ref title } } }',
+    ),
+    contextValue: { principal },
+  })) as AsyncIterableIterator<{ data: unknown }>;
+
+  await graphql(CREATE, { input: { board: 'k8s', title: 'live', agent: 'claude' } });
+  const first = await stream.next();
+  assert.deepEqual(JSON.parse(JSON.stringify(first.value.data)), {
+    tasksBoardEvents: {
+      kind: 'CREATED',
+      actor: 'anurag/claude',
+      task: { ref: 'k8s-1', title: 'live' },
+    },
+  });
+
+  await stream.return!();
+});
