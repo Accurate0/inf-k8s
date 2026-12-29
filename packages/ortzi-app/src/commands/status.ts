@@ -9,7 +9,7 @@ import {
   revision,
   suspended,
 } from '../cluster/flux';
-import { type Report, buildReport, displayImage, symbol } from '../cluster/report';
+import { type Report, buildReport, displayImage, listLatestTags, symbol } from '../cluster/report';
 import { listWorkloads } from '../cluster/workloads';
 
 function lastDeployed(app: App): string {
@@ -86,11 +86,12 @@ export function status(
 ): number {
   const workloads = listWorkloads(kube);
   if (name) {
-    printApp(buildReport(getApp(kube, name), workloads, true));
+    printApp(buildReport(getApp(kube, name), workloads, listLatestTags(kube)));
     return 0;
   }
 
-  const reports = listApps(kube).map((app) => buildReport(app, workloads, latest));
+  const latestTags = latest ? listLatestTags(kube) : undefined;
+  const reports = listApps(kube).map((app) => buildReport(app, workloads, latestTags));
   if (all) {
     printAll(reports, latest);
   } else {

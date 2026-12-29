@@ -1,5 +1,6 @@
 import { type Kube, parseImage } from '@ortzi/kit';
 import type { App } from './flux';
+import { FLUX_NAMESPACE } from '../render/flux-objects';
 import { type RolloutStatus, ROLLED_OUT, rolledOut } from './rollout.ts';
 
 const KINDS = 'deployments,statefulsets,daemonsets,cronjobs,jobs';
@@ -34,11 +35,12 @@ export interface Workload {
 
 export const listWorkloads = (kube: Kube) => kube.list<Workload>(KINDS);
 
-// Helm stamps its release on what it installs; flux labels what its kustomizations apply.
+// Helm stamps its release on what it installs except hooks; helm-controller labels hooks too.
 export function workloadsFor(app: App, workloads: Workload[]): Workload[] {
   const releases = new Set(
     app.releases.map((r) => `${r.spec.targetNamespace}/${r.spec.releaseName ?? r.metadata.name}`),
   );
+  const helmReleases = new Set(app.releases.map((r) => `${FLUX_NAMESPACE}/${r.metadata.name}`));
   const kustomizations = new Set(
     [app.kustomization, ...app.kustomizations].map((ks) => ks.metadata.name),
   );
@@ -46,8 +48,12 @@ export function workloadsFor(app: App, workloads: Workload[]): Workload[] {
     const release = metadata.annotations?.['meta.helm.sh/release-name'];
     const releaseNamespace = metadata.annotations?.['meta.helm.sh/release-namespace'];
     const ks = metadata.labels?.['kustomize.toolkit.fluxcd.io/name'];
+    const hr = metadata.labels?.['helm.toolkit.fluxcd.io/name'];
+    const hrNamespace = metadata.labels?.['helm.toolkit.fluxcd.io/namespace'];
     return (
-      (release && releases.has(`${releaseNamespace}/${release}`)) || (ks && kustomizations.has(ks))
+      (release && releases.has(`${releaseNamespace}/${release}`)) ||
+      (hr && helmReleases.has(`${hrNamespace}/${hr}`)) ||
+      (ks && kustomizations.has(ks))
     );
   });
 }

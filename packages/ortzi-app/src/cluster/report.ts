@@ -1,4 +1,4 @@
-import { ghcrDigest, short } from '@ortzi/kit';
+import { ghcrDigest, type Kube, short } from '@ortzi/kit';
 import {
   type App,
   desiredTags,
@@ -9,6 +9,7 @@ import {
   suspended,
 } from './flux';
 import { type Workload, runningTags, workloadsFor } from './workloads';
+import { FLUX_NAMESPACE, imagePolicyName } from '../render/flux-objects';
 
 export interface Problem {
   severe: boolean;
@@ -30,7 +31,42 @@ export interface Report {
 
 export const displayImage = (image: string) => image.replace(/^ghcr\.io\/accurate0\//, '');
 
-function latestState(image: string, running: string | undefined): ImageState['latest'] {
+export interface ImagePolicy {
+  metadata: { name: string };
+  status?: { latestRef?: { tag?: string } };
+}
+
+// the newest release tag each image policy resolved, by policy name
+export function listLatestTags(kube: Kube): Map<string, string> {
+  const policies = kube.namespace(FLUX_NAMESPACE).list<ImagePolicy>('imagepolicies');
+  const latest = new Map<string, string>();
+  for (const { metadata, status } of policies) {
+    if (status?.latestRef?.tag) {
+      latest.set(metadata.name, status.latestRef.tag);
+    }
+  }
+  return latest;
+}
+
+// released images follow their image policy; pinned third-party images have no latest to chase
+function latestState(
+  app: App,
+  image: string,
+  running: string | undefined,
+  latestTags: Map<string, string>,
+): ImageState['latest'] {
+  const release = latestTags.get(imagePolicyName(app, image));
+  if (release) {
+    if (!running) {
+      return 'unknown';
+    }
+    return running === release ? 'yes' : 'behind';
+  }
+
+  if (!image.startsWith('ghcr.io/')) {
+    return undefined;
+  }
+
   const current = running ? ghcrDigest(image, running) : undefined;
   const newest = ghcrDigest(image, 'latest');
   if (!current || !newest) {
@@ -80,13 +116,18 @@ function appProblems(app: App): Problem[] {
   return problems;
 }
 
-export function buildReport(app: App, workloads: Workload[], latest: boolean): Report {
+export function buildReport(
+  app: App,
+  workloads: Workload[],
+  latestTags: Map<string, string> | undefined,
+): Report {
   const running = runningTags(workloadsFor(app, workloads));
   const images = [...desiredTags(app)].map(([image, wanted]): ImageState => {
     // desired images read tag@digest once a digest is known; containers report the tag alone
     const git = wanted.split('@')[0];
     const now = running.get(image);
-    return { image, running: now, git, latest: latest ? latestState(image, now) : undefined };
+    const latest = latestTags ? latestState(app, image, now, latestTags) : undefined;
+    return { image, running: now, git, latest };
   });
 
   const emergency = suspended(app) && !isManualSync(app);
