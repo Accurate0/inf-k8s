@@ -10,7 +10,7 @@ on:
           - info
           - debug
   schedule:
-    - cron: "0 * * * *"
+    - cron: "0 4 * * *"
 
 concurrency:
   group: renovate
