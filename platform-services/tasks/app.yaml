@@ -16,6 +16,7 @@ resources:
     path: /v1/graphql
     websocket: /v1/graphql/ws
     schema: schema.graphql
+    mcp: mcp.graphql
     auth:
       clients: [graph, console]
       groups: [tasks_users]

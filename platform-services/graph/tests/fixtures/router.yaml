@@ -88,6 +88,13 @@ plugins:
     config:
       subgraph: node
       types: [OpenThing]
+  mcp:
+    enabled: true
+    config:
+      resource: https://graph.ortzi.test/v1/mcp
+      authorization_servers: ["{issuer}"]
+      scopes: [openid, email, profile, groups]
+      operations: ./mcp.graphql
   access:
     enabled: true
     config:

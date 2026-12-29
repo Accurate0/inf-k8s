@@ -399,6 +399,7 @@ impl Stack {
             dir.join("persisted-documents.json"),
         )
         .unwrap();
+        std::fs::copy(format!("{fixtures}/mcp.graphql"), dir.join("mcp.graphql")).unwrap();
 
         let router = Command::new(env!("CARGO_BIN_EXE_graph-router"))
             .current_dir(&dir)
@@ -470,6 +471,57 @@ impl Stack {
     pub fn forged(&self) -> String {
         self.idp
             .sign(&self.idp.forger, &["graph_users", "graph_testers"])
+    }
+
+    pub fn issuer(&self) -> &str {
+        &self.idp.issuer
+    }
+
+    pub async fn mcp(
+        &self,
+        method: reqwest::Method,
+        token: Option<&str>,
+        message: Value,
+    ) -> (u16, Option<String>, Value) {
+        let mut request = reqwest::Client::new()
+            .request(method, format!("http://{}/v1/mcp", self.url))
+            .header("accept", "application/json, text/event-stream")
+            .json(&message);
+        if let Some(token) = token {
+            request = request.bearer_auth(token);
+        }
+
+        let response = request.send().await.unwrap();
+        let status = response.status().as_u16();
+        let challenge = response
+            .headers()
+            .get("www-authenticate")
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned);
+        let text = response.text().await.unwrap();
+
+        (
+            status,
+            challenge,
+            serde_json::from_str(&text).unwrap_or(Value::Null),
+        )
+    }
+
+    pub async fn call(&self, token: &str, tool: &str, arguments: Value) -> Value {
+        let (status, _, body) = self
+            .mcp(
+                reqwest::Method::POST,
+                Some(token),
+                json!({
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": { "name": tool, "arguments": arguments },
+                }),
+            )
+            .await;
+        assert_eq!(status, 200, "{body}");
+        body
     }
 
     pub async fn get_text(&self, path: &str) -> (u16, String) {

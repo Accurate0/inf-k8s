@@ -4,7 +4,6 @@ const REPO = /^[\w.-]+\/[\w.-]+$/;
 
 export const isRepo = (value: string) => REPO.test(value);
 
-// fills in the forgejo url of a link written short, qualifying bare refs with the board's repo
 export function resolveLink(
   kind: LinkKind,
   ref: string,
@@ -54,4 +53,21 @@ export function resolveLink(
     default:
       return { ref, url: null };
   }
+}
+
+export function forgejoTarget(link: {
+  kind: LinkKind;
+  ref: string;
+}): { kind: LinkKind; repo: string; value: string } | null {
+  const patterns: Partial<Record<LinkKind, RegExp>> = {
+    repo: /^([\w.-]+\/[\w.-]+)$/,
+    commit: /^([\w.-]+\/[\w.-]+)@([0-9a-f]{7,40})$/i,
+    pr: /^([\w.-]+\/[\w.-]+)#(\d+)$/,
+    run: /^([\w.-]+\/[\w.-]+)@(\d+)$/,
+  };
+  const match = patterns[link.kind]?.exec(link.ref);
+  if (!match) {
+    return null;
+  }
+  return { kind: link.kind, repo: match[1]!, value: match[2] ?? match[1]! };
 }

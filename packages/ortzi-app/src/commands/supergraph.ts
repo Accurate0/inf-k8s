@@ -9,6 +9,7 @@ import {
   supergraphApp,
   type Target,
 } from '../render/render.ts';
+import { MCP_OPERATIONS } from '../components/graph/mcp.ts';
 import {
   compose,
   ME_SUBGRAPH,
@@ -33,6 +34,7 @@ interface Inputs {
   subgraphs: ReturnType<typeof resolveSubgraphs>;
   sdls: Record<string, string>;
   manifests: Record<string, string>;
+  tools: Record<string, string>;
 }
 
 function gather(found: { app: App; target: Target }[], skip?: string): Inputs | undefined {
@@ -74,6 +76,21 @@ function gather(found: { app: App; target: Target }[], skip?: string): Inputs | 
     }),
   );
 
+  const tools = Object.fromEntries(
+    fetched.flatMap((subgraph) => {
+      if (subgraph.mcpPath) {
+        return [
+          [
+            subgraph.name,
+            fs.readText(`${locations.get(subgraph.app)}/${subgraph.app}/${subgraph.mcpPath}`),
+          ],
+        ];
+      }
+
+      return subgraph.mcpUrl ? [[subgraph.name, fetchText(subgraph.mcpUrl)]] : [];
+    }),
+  );
+
   return {
     dir,
     base: fs.readText(`${appDir}/${base}`),
@@ -81,6 +98,7 @@ function gather(found: { app: App; target: Target }[], skip?: string): Inputs | 
     subgraphs,
     sdls,
     manifests,
+    tools,
   };
 }
 
@@ -91,9 +109,12 @@ export function supergraphCheck(
   name: string | undefined,
   schema: string | undefined,
   documents: string | undefined,
+  mcp?: string,
 ): number {
   if (!name || !schema) {
-    console.error('usage: supergraph check <subgraph> --schema FILE [--documents FILE]');
+    console.error(
+      'usage: supergraph check <subgraph> --schema FILE [--documents FILE] [--mcp FILE]',
+    );
     return 2;
   }
 
@@ -107,15 +128,18 @@ export function supergraphCheck(
     return 2;
   }
 
-  const { dir, base, auth, subgraphs, sdls, manifests } = inputs;
+  const { dir, base, auth, subgraphs, sdls, manifests, tools } = inputs;
   sdls[name] = fs.readText(schema);
   if (documents) {
     manifests[name] = fs.readText(documents);
   }
+  if (mcp) {
+    tools[name] = fs.readText(mcp);
+  }
 
   let composed;
   try {
-    composed = compose(subgraphs, sdls, base, manifests, auth);
+    composed = compose(subgraphs, sdls, base, manifests, auth, tools);
   } catch (error) {
     console.error((error as Error).message);
     return 1;
@@ -145,8 +169,8 @@ export function supergraph(found: { app: App; target: Target }[], check: boolean
     return 0;
   }
 
-  const { dir, base, auth, subgraphs, sdls, manifests } = inputs;
-  const composed = compose(subgraphs, sdls, base, manifests, auth);
+  const { dir, base, auth, subgraphs, sdls, manifests, tools } = inputs;
+  const composed = compose(subgraphs, sdls, base, manifests, auth, tools);
   const wanted = [
     ...subgraphs.map((subgraph) => [
       `${dir}/subgraphs/${subgraph.name}.graphql`,
@@ -159,6 +183,7 @@ export function supergraph(found: { app: App; target: Target }[], check: boolean
     [`${dir}/router.yaml`, composed.router],
     ...(composed.documents ? [[`${dir}/${PERSISTED_DOCUMENTS}`, composed.documents]] : []),
     ...(composed.scopes ? [[`${dir}/${SCOPES}`, composed.scopes]] : []),
+    ...(composed.mcp ? [[`${dir}/${MCP_OPERATIONS}`, composed.mcp]] : []),
   ] as [string, string][];
 
   const header = `# ${SUPERGRAPH_HEADER_TEXT}`;

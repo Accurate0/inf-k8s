@@ -3,6 +3,7 @@
 mod access;
 mod anonymous;
 mod diagnostics;
+mod mcp;
 mod me;
 mod node;
 mod ratelimit;
@@ -25,7 +26,8 @@ async fn main() -> Result<(), RouterInitError> {
             .register::<anonymous::AnonymousPlugin>()
             .register::<access::AccessPlugin>()
             .register::<node::NodePlugin>()
-            .register::<me::MePlugin>(),
+            .register::<me::MePlugin>()
+            .register::<mcp::McpPlugin>(),
     )
     .await
 }

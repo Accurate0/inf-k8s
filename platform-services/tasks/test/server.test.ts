@@ -128,6 +128,15 @@ test('an agent creates, assigns, links and finds its task', { skip }, async () =
               links {
                 kind
                 ref
+                commit {
+                  sha
+                }
+                pullRequest {
+                  number
+                  repository {
+                    fullName
+                  }
+                }
               }
               events {
                 kind
@@ -150,7 +159,14 @@ test('an agent creates, assigns, links and finds its task', { skip }, async () =
     { kind: 'USER', name: 'anurag' },
     { kind: 'AGENT', name: 'claude-k8s' },
   ]);
-  assert.deepEqual(page.edges[0].node.links, [{ kind: 'PR', ref: 'anurag/k8s#3' }]);
+  assert.deepEqual(page.edges[0].node.links, [
+    {
+      kind: 'PR',
+      ref: 'anurag/k8s#3',
+      commit: null,
+      pullRequest: { number: 3, repository: { fullName: 'anurag/k8s' } },
+    },
+  ]);
   assert.deepEqual(
     page.edges[0].node.events.map((event: { kind: string }) => event.kind),
     ['STATUS', 'LINK', 'ASSIGNED', 'ASSIGNED', 'CREATED'],

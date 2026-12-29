@@ -1,5 +1,6 @@
 import type { BoardEvent, Bus } from './bus.ts';
 import type { Context, Resolvers } from './schema.ts';
+import { forgejoTarget } from './links.ts';
 import {
   type AssigneeRef,
   type Caller,
@@ -53,6 +54,8 @@ function caller(context: Context, agent?: string | null): Caller {
 }
 
 const board = (row: Board) => ({ __typename: 'TasksBoard', ...row });
+
+const repository = (fullName: string) => ({ __typename: 'ForgejoRepository', fullName });
 const task = (view: TaskView) => ({ __typename: 'TasksTask', ...view });
 
 const queue = <T>(subscribe: (push: (value: T) => void) => Promise<() => Promise<void>>) => {
@@ -361,6 +364,7 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
     TasksBoard: {
       id: (row: Board) => id('board', row.id),
       createdAt: (row: Board) => row.createdAt.toISOString(),
+      repository: (row: Board) => (row.repo ? repository(row.repo) : null),
       counts: async (row: Board) =>
         (await store.counts(row.id)).map((entry) => ({
           status: upper(entry.status),
@@ -398,6 +402,26 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
     TasksLink: {
       id: (row: Link) => id('link', row.id),
       kind: (row: Link) => upper(row.kind),
+      repository: (row: Link) => {
+        const target = forgejoTarget(row);
+        return target ? repository(target.repo) : null;
+      },
+      commit: (row: Link) => {
+        const target = forgejoTarget(row);
+        return target?.kind === 'commit'
+          ? { __typename: 'ForgejoCommit', repository: repository(target.repo), sha: target.value }
+          : null;
+      },
+      pullRequest: (row: Link) => {
+        const target = forgejoTarget(row);
+        return target?.kind === 'pr'
+          ? {
+              __typename: 'ForgejoPullRequest',
+              repository: repository(target.repo),
+              number: Number(target.value),
+            }
+          : null;
+      },
     },
 
     TasksComment: {

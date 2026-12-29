@@ -1,0 +1,15 @@
+query Whoami @mcpTool(name: "whoami", description: "Who the caller is.", path: "whoami") {
+  whoami
+}
+
+query Slow($ms: Int!) @mcpTool(name: "wait", description: "Waits.", args: {ms: {name: "millis", description: "How long."}}) {
+  slow(ms: $ms)
+}
+
+query Secret @mcpTool(name: "secret", description: "Testers only.") {
+  secret
+}
+
+query NotATool {
+  whoami
+}

@@ -99,6 +99,10 @@ type TasksBoard implements Node @key(fields: "id") {
   The forgejo repository, as `owner/name`, that bare commit, pull request, branch and run links belong to.
   """
   repo: String
+  """
+  The forgejo repository named by `repo`.
+  """
+  repository: ForgejoRepository
   createdAt: DateTime!
   """
   Open tasks by status, for the board's columns.
@@ -222,6 +226,32 @@ type TasksLink {
   ref: String!
   url: String
   title: String
+  """
+  The forgejo repository the link belongs to, when its ref names one.
+  """
+  repository: ForgejoRepository
+  """
+  The commit, for commit links like `anurag/k8s@8a712501`.
+  """
+  commit: ForgejoCommit
+  """
+  The pull request, for links like `anurag/k8s#12`.
+  """
+  pullRequest: ForgejoPullRequest
+}
+
+type ForgejoRepository @key(fields: "fullName", resolvable: false) {
+  fullName: String!
+}
+
+type ForgejoCommit @key(fields: "repository { fullName } sha", resolvable: false) {
+  repository: ForgejoRepository!
+  sha: String!
+}
+
+type ForgejoPullRequest @key(fields: "repository { fullName } number", resolvable: false) {
+  repository: ForgejoRepository!
+  number: Int!
 }
 
 enum TasksEventKind {

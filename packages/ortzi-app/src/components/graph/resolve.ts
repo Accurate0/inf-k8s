@@ -33,6 +33,8 @@ export interface ResolvedSubgraph {
   schemaPath?: string;
   documentsUrl?: string;
   documentsPath?: string;
+  mcpUrl?: string;
+  mcpPath?: string;
 }
 
 export function rawFileUrl(repository: string, ref: string, path: string): string {
@@ -50,7 +52,11 @@ export function rawFileUrl(repository: string, ref: string, path: string): strin
   return `${parsed.origin}/${owner}/${repo}/raw/branch/${ref}/${path}`;
 }
 
-function fileSource(subgraph: Subgraph, key: 'schema' | 'persistedDocuments', where: string) {
+function fileSource(
+  subgraph: Subgraph,
+  key: 'schema' | 'persistedDocuments' | 'mcp',
+  where: string,
+) {
   const path = subgraph[key] as string;
   if (subgraph.repository === undefined && subgraph.ref === undefined) {
     if (path.startsWith('/') || path.split('/').includes('..')) {
@@ -78,6 +84,15 @@ function documentsSource(subgraph: Subgraph, where: string) {
 
   const { path, url } = fileSource(subgraph, 'persistedDocuments', where);
   return path !== undefined ? { documentsPath: path } : { documentsUrl: url };
+}
+
+function mcpSource(subgraph: Subgraph, where: string) {
+  if (subgraph.mcp === undefined) {
+    return {};
+  }
+
+  const { path, url } = fileSource(subgraph, 'mcp', where);
+  return path !== undefined ? { mcpPath: path } : { mcpUrl: url };
 }
 
 export function supergraphApp(apps: App[]): App | undefined {
@@ -145,6 +160,7 @@ export function resolveSubgraphs(apps: App[]): ResolvedSubgraph[] {
         ...(subgraph.auth ? { auth: subgraph.auth } : {}),
         ...schemaSource(subgraph, where),
         ...documentsSource(subgraph, where),
+        ...mcpSource(subgraph, where),
       };
     }),
   );

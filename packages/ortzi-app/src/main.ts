@@ -42,8 +42,8 @@ app repos (run from the root of the repo an app's repository names):
                            on.push.paths syntax (!x excludes), default the whole repo
   supergraph               fetch every subgraph resource's federation sdl and compose the supergraph,
                            public schema and router.yaml into the app declaring the supergraph
-  supergraph check <subgraph> --schema F [--documents F]
-                           compose with a candidate sdl (and persisted documents) for one subgraph
+  supergraph check <subgraph> --schema F [--documents F] [--mcp F]
+                           compose with a candidate sdl (and persisted documents, mcp operations) for one subgraph
                            against the others, fail if it doesn't compose or breaks a document,
                            and list other breaking changes to the public schema
 
@@ -75,6 +75,7 @@ flags:
   --platform P     build, publish: target platform (default linux/amd64)
   --schema F       supergraph check: the candidate subgraph sdl
   --documents F    supergraph check: the candidate persisted documents manifest
+  --mcp F          supergraph check: the candidate mcp operations
   --yes            apply; writes are a dry run without this
   --wait           rollback, autosync on: follow the change and fail if it doesn't finish
   --timeout MIN    with --wait: minutes to allow for each step (default 5)`;
@@ -118,6 +119,7 @@ export const run = cli({
     platform: { type: 'string', default: 'linux/amd64' },
     schema: { type: 'string' },
     documents: { type: 'string' },
+    mcp: { type: 'string' },
     yes: { type: 'boolean' },
     wait: { type: 'boolean' },
     timeout: { type: 'string' },
@@ -136,7 +138,7 @@ export const run = cli({
         : publishImages(rest[0], rest.slice(1), values.platform as string),
     supergraph: (_ctx, values, rest) =>
       rest[0] === 'check'
-        ? supergraphCheck(discover(), rest[1], values.schema, values.documents)
+        ? supergraphCheck(discover(), rest[1], values.schema, values.documents, values.mcp)
         : supergraph(discover(), values.check),
     list: () => list(),
     graph: (_ctx, values, [name]) => graph(name, values.format),

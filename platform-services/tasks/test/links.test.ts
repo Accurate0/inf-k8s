@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { resolveLink } from '../src/links.ts';
+import { forgejoTarget, resolveLink } from '../src/links.ts';
 
 const FORGEJO = 'https://git.anurag.sh';
 
@@ -36,4 +36,16 @@ test('qualified refs keep their own repo, and nothing is invented without one', 
     ref: 'docs',
     url: 'https://example.com',
   });
+});
+
+test('qualified links name their forgejo object', () => {
+  assert.deepEqual(forgejoTarget({ kind: 'commit', ref: 'anurag/k8s@8a712501' }), {
+    kind: 'commit',
+    repo: 'anurag/k8s',
+    value: '8a712501',
+  });
+  assert.deepEqual(forgejoTarget({ kind: 'pr', ref: 'anurag/k8s#12' })?.value, '12');
+  assert.equal(forgejoTarget({ kind: 'repo', ref: 'anurag/k8s' })?.repo, 'anurag/k8s');
+  assert.equal(forgejoTarget({ kind: 'commit', ref: '8a712501' }), null);
+  assert.equal(forgejoTarget({ kind: 'url', ref: 'https://example.com' }), null);
 });

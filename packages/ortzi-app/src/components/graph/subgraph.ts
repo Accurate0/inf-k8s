@@ -40,6 +40,7 @@ export interface Subgraph {
   schema: string;
   ref?: string;
   persistedDocuments?: string;
+  mcp?: string;
 }
 
 declare module '../../core/provider.ts' {
@@ -227,6 +228,11 @@ const schema: Schema = {
       type: 'string',
       description:
         "Path to a client's persisted document manifest ({id: document} JSON), read like schema; anonymous callers may only run these documents.",
+    },
+    mcp: {
+      type: 'string',
+      description:
+        "Path to GraphQL operations, read like schema, that the router's MCP endpoint offers as tools: only operations tagged @mcpTool(name, description, ...) become tools. `ortzi app supergraph` checks them against the supergraph and merges every subgraph's into mcp.graphql beside it.",
     },
   },
 };
