@@ -1,3 +1,27 @@
+fragment McpTaskLink on TasksLink {
+  kind
+  ref
+  url
+  title
+  commit {
+    title
+    author
+    committedAt
+    workflowRuns {
+      workflow
+      status
+      url
+    }
+  }
+  pullRequest {
+    title
+    state
+    merged
+    author
+    headRef
+  }
+}
+
 fragment McpTaskSummary on TasksTask {
   ref
   type
@@ -85,10 +109,7 @@ query McpTasksShow($ref: String!)
       status
     }
     links {
-      kind
-      ref
-      url
-      title
+      ...McpTaskLink
     }
     comments {
       author
@@ -203,10 +224,7 @@ mutation McpTasksLink($ref: String!, $link: TasksLinkInput!, $agent: String)
   tasksAddLink(ref: $ref, link: $link, agent: $agent) {
     ref
     links {
-      kind
-      ref
-      url
-      title
+      ...McpTaskLink
     }
   }
 }
