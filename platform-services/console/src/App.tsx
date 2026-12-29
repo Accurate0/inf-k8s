@@ -1,6 +1,6 @@
 import { Suspense, useMemo } from 'react';
 import { graphql, RelayEnvironmentProvider, useLazyLoadQuery } from 'react-relay';
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router';
+import { BrowserRouter, Route, Routes, useLocation, useParams } from 'react-router';
 import { currentUserName, SIGNED_OUT_PATH } from './auth';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
@@ -25,6 +25,9 @@ import { JanitorPage } from './pages/janitor/JanitorPage';
 import { PackagePage } from './pages/registry/PackagePage';
 import { RegistryPage } from './pages/registry/RegistryPage';
 import { FlagsPage } from './pages/flags/FlagsPage';
+import { isTaskRef } from './pages/tasks/task';
+import { TaskPage } from './pages/tasks/TaskPage';
+import { TasksPage } from './pages/tasks/TasksPage';
 import { IpPage } from './pages/waf/IpPage';
 import { WafPage } from './pages/waf/WafPage';
 import { environment } from './relay';
@@ -60,6 +63,14 @@ function PackageRoute() {
   return <PackagePage key={pathname} />;
 }
 
+function TasksRoute() {
+  const { key } = useParams();
+  if (key && isTaskRef(key)) {
+    return <TaskPage key={key} taskRef={key.toLowerCase()} />;
+  }
+  return <TasksPage key={key ?? ''} board={key} />;
+}
+
 function FlagRoute() {
   const { pathname } = useLocation();
   return <FlagPage key={pathname} />;
@@ -92,6 +103,7 @@ function Pages() {
           <Route path="/flags" element={<FlagsPage />} />
           <Route path="/flags/-/:tab" element={<FlagsPage />} />
           <Route path="/flags/:key" element={<FlagRoute />} />
+          <Route path="/tasks/:key?" element={<TasksRoute />} />
           <Route path="/waf/:tab?" element={<WafPage />} />
           <Route path="/graph/:tab?" element={<GraphPage />} />
           <Route path="/edge/:tab?" element={<EdgePage />} />

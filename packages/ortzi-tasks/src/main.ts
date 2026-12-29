@@ -7,9 +7,15 @@ import {
   linkTarget,
   parseAssignee,
   parseLinkKind,
+  cleared,
+  commitRef,
+  parseDue,
+  parseEstimate,
   parsePriority,
   parseStatus,
   parseStatuses,
+  parseType,
+  parseTypes,
   statusLabel,
 } from './parse';
 
@@ -17,22 +23,24 @@ const USAGE = `usage: ortzi tasks <command> [flags]
 
 reading:
   boards                          list boards
-  ls                              open tasks, highest priority first
-  show REF                        a task with its links, dependencies and recent activity
+  ls                              open tasks in board order
+  show REF                        a task with its children, links, dependencies, comments and history
 
 writing:
   board KEY NAME                  create a board, like \`board k8s "Cluster"\`
   add TITLE                       create a task on --board
-  edit REF                        change --title, --body, --priority or --label
+  edit REF                        change --title, --body, --type, --priority, --label, --parent, --due or --estimate
   move REF STATUS                 backlog, todo, in_progress, review, done or cancelled
+  rank REF (--after|--before) REF reorder it on the board next to another task
   start REF                       assign yourself (or --agent) and move it to in_progress
-  done REF                        move it to done; --note leaves a closing note
-  cancel REF                      move it to cancelled; --note says why
+  done REF                        move it to done; --comment leaves a closing comment
+  cancel REF                      move it to cancelled; --comment says why
   assign REF [WHO...]             add assignees: user:NAME, agent:NAME, NAME or me (default me)
   unassign REF [WHO...]           remove assignees, the same way
-  note REF [TEXT]                 add a note; reads stdin when TEXT is - or missing
+  comment REF [TEXT]              add a comment; reads stdin when TEXT is - or missing (alias: note)
   link REF KIND TARGET            attach a repo, branch, commit, pr, run or url; a url target
                                   gets a short ref, like anurag/k8s#12 for a pull request
+                                  a bare commit sha gets --repo OWNER/REPO, so it links to forgejo
   unlink REF TARGET               remove a link by its ref or url
   block REF BLOCKER               REF waits until BLOCKER is done or cancelled
   unblock REF BLOCKER             drop that dependency
@@ -51,12 +59,18 @@ ls:
   --mine                          only tasks assigned to you, or to --agent
   --blocked, --ready              only tasks waiting on others, or only those that aren't
   --search TEXT                   match title and body
+  --type LIST                     comma-separated: task, bug, story, epic
+  --parent REF                    only the children of REF, like an epic's tasks
   --limit N                       how many to show (default 50)
 
 add, edit:
   --title TEXT                    edit only
   --body TEXT                     markdown; - reads stdin
-  --priority N                    higher comes first (default 0)
+  --type TYPE                     task, bug, story or epic (default task)
+  --priority LEVEL                low, medium, high or critical (default medium)
+  --parent REF                    the task this sits under, usually an epic; none clears it
+  --due YYYY-MM-DD                due date; none clears it
+  --estimate N                    story points; none clears it
   --label LABEL                   repeatable; on edit, replaces the labels
   --assign WHO                    add only, repeatable
   --blocked-by REF                add only, repeatable
@@ -64,22 +78,30 @@ add, edit:
 
 log in with \`ortzi login tasks\``;
 
-const LIST_FIELDS = `ref title status priority labels blocked assignees { kind name } updatedAt`;
+const LIST_FIELDS = `ref type title status priority labels blocked dueDate estimate parent { ref }
+  assignees { kind name } updatedAt`;
 
 const FULL_FIELDS = `${LIST_FIELDS} body createdBy createdAt
   board { key name }
   blockedBy { ref title status }
   blocking { ref title status }
   links { id kind ref url title }
-  events(first: 15) { kind actor body detail createdAt }`;
+  parent { ref title status }
+  children { ref type title status }
+  comments { author agent body createdAt }
+  events(first: 15) { kind actor detail createdAt }`;
 
 interface ListTask {
   ref: string;
+  type: string;
   title: string;
   status: string;
-  priority: number;
+  priority: string;
   labels: string[];
   blocked: boolean;
+  dueDate: string | null;
+  estimate: number | null;
+  parent: { ref: string } | null;
   assignees: Assignee[];
   updatedAt: string;
 }
@@ -88,9 +110,13 @@ interface Related {
   ref: string;
   title: string;
   status: string;
+  type?: string;
 }
 
-interface FullTask extends ListTask {
+interface FullTask extends Omit<ListTask, 'parent'> {
+  parent: Related | null;
+  children: Related[];
+  comments: { author: string; agent: string | null; body: string; createdAt: string }[];
   body: string;
   createdBy: string;
   createdAt: string;
@@ -101,7 +127,6 @@ interface FullTask extends ListTask {
   events: {
     kind: string;
     actor: string;
-    body: string | null;
     detail: Record<string, unknown>;
     createdAt: string;
   }[];
@@ -166,11 +191,12 @@ function printRows(tasks: ListTask[]) {
   const now = Date.now();
   console.log(
     columns(
-      ['REF', 'STATUS', 'PRI', 'TITLE', 'ASSIGNEES', 'LABELS', 'UPDATED'],
+      ['REF', 'TYPE', 'STATUS', 'PRI', 'TITLE', 'ASSIGNEES', 'LABELS', 'UPDATED'],
       tasks.map((task) => [
         task.ref,
+        task.type.toLowerCase(),
         `${statusLabel(task.status)}${task.blocked ? ' (blocked)' : ''}`,
-        String(task.priority),
+        task.priority.toLowerCase(),
         task.title.length > 60 ? `${task.title.slice(0, 59)}…` : task.title,
         assigneesText(task),
         task.labels.join(','),
@@ -194,8 +220,8 @@ function eventText(event: FullTask['events'][number]): string {
       return `${detail.action === 'remove' ? 'unblocked from' : 'blocked by'} ${detail.blockedBy}`;
     case 'EDITED':
       return `edited ${((detail.fields as string[] | undefined) ?? []).join(', ')}`;
-    case 'NOTE':
-      return 'note';
+    case 'PARENT':
+      return detail.to ? `moved under ${detail.to}` : `removed from ${detail.from}`;
     default:
       return event.kind.toLowerCase();
   }
@@ -204,21 +230,36 @@ function eventText(event: FullTask['events'][number]): string {
 function printTask(task: FullTask) {
   const now = Date.now();
   const lines = [
-    `${task.ref}  ${task.title}`,
-    `status: ${statusLabel(task.status)}${task.blocked ? ' (blocked)' : ''}   priority: ${task.priority}${
+    `${task.ref}  ${task.type.toLowerCase()}  ${task.title}`,
+    `status: ${statusLabel(task.status)}${task.blocked ? ' (blocked)' : ''}   priority: ${task.priority.toLowerCase()}${
       task.labels.length ? `   labels: ${task.labels.join(', ')}` : ''
     }`,
+    ...(task.parent ? [`parent: ${task.parent.ref}  ${task.parent.title}`] : []),
+    ...(task.dueDate || task.estimate !== null
+      ? [
+          [
+            task.dueDate ? `due: ${task.dueDate}` : '',
+            task.estimate !== null ? `estimate: ${task.estimate} pts` : '',
+          ]
+            .filter(Boolean)
+            .join('   '),
+        ]
+      : []),
     `assignees: ${assigneesText(task) || 'none'}`,
     `created by ${task.createdBy} ${age(task.createdAt, now)} ago, updated ${age(task.updatedAt, now)} ago`,
   ];
   for (const [label, list] of [
+    ['children', task.children],
     ['blocked by', task.blockedBy],
     ['blocking', task.blocking],
   ] as const) {
     if (list.length) {
       lines.push(`${label}:`);
       lines.push(
-        ...list.map((other) => `  ${other.ref}  ${statusLabel(other.status)}  ${other.title}`),
+        ...list.map(
+          (other) =>
+            `  ${other.ref}  ${statusLabel(other.status)}  ${other.type ? `${other.type.toLowerCase()}  ` : ''}${other.title}`,
+        ),
       );
     }
   }
@@ -235,18 +276,23 @@ function printTask(task: FullTask) {
   if (task.body.trim()) {
     lines.push('', task.body.trim());
   }
+  if (task.comments.length) {
+    lines.push('', 'comments:');
+    for (const comment of task.comments) {
+      const who = comment.agent ? `${comment.author}/${comment.agent}` : comment.author;
+      lines.push(`  ${age(comment.createdAt, now).padStart(4)}  ${who}`);
+      lines.push(
+        ...comment.body
+          .trim()
+          .split('\n')
+          .map((line) => `        ${line}`),
+      );
+    }
+  }
   if (task.events.length) {
-    lines.push('', 'activity:');
+    lines.push('', 'history:');
     for (const event of task.events) {
       lines.push(`  ${age(event.createdAt, now).padStart(4)}  ${event.actor}  ${eventText(event)}`);
-      if (event.body) {
-        lines.push(
-          ...event.body
-            .trim()
-            .split('\n')
-            .map((line) => `        ${line}`),
-        );
-      }
     }
   }
   console.log(lines.join('\n'));
@@ -274,14 +320,14 @@ function mutate(ctx: Ctx, field: string, args: string, variables: Record<string,
   return 0;
 }
 
-const moveTo = (ctx: Ctx, ref: string, status: string, note?: string) => {
-  if (note) {
+const moveTo = (ctx: Ctx, ref: string, status: string, comment?: string) => {
+  if (comment) {
     query(
       ctx,
-      'mutation ($ref: String!, $body: String!, $agent: String) { tasksAddNote(ref: $ref, body: $body, agent: $agent) { ref } }',
+      'mutation ($ref: String!, $body: String!, $agent: String) { tasksAddComment(ref: $ref, body: $body, agent: $agent) { ref } }',
       {
         ref,
-        body: note,
+        body: comment,
         agent: ctx.agent,
       },
     );
@@ -289,10 +335,24 @@ const moveTo = (ctx: Ctx, ref: string, status: string, note?: string) => {
   return mutate(
     ctx,
     'tasksMoveTask(ref: $ref, status: $status, agent: $agent)',
-    '$ref: String!, $status: TasksStatus!, $agent: String',
+    '$ref: String!, $status: TasksStatus, $agent: String',
     {
       ref,
       status: status.toUpperCase(),
+      agent: ctx.agent,
+    },
+  );
+};
+
+const comment = (ctx: Ctx, ref: string | undefined, text: string[]) => {
+  const body = readText(text.length ? text.join(' ') : undefined);
+  return mutate(
+    ctx,
+    'tasksAddComment(ref: $ref, body: $body, agent: $agent)',
+    '$ref: String!, $body: String!, $agent: String',
+    {
+      ref: need(ref, 'REF'),
+      body: need(body?.trim(), 'TEXT (or pipe it on stdin)'),
       agent: ctx.agent,
     },
   );
@@ -319,7 +379,15 @@ export const run = cli({
     priority: { type: 'string' },
     assign: { type: 'string', multiple: true },
     'blocked-by': { type: 'string', multiple: true },
+    comment: { type: 'string' },
     note: { type: 'string' },
+    repo: { type: 'string' },
+    type: { type: 'string' },
+    parent: { type: 'string' },
+    due: { type: 'string' },
+    estimate: { type: 'string' },
+    after: { type: 'string' },
+    before: { type: 'string' },
   },
   setup: (values) => {
     const vars = env();
@@ -396,6 +464,8 @@ export const run = cli({
         agent: ctx.agent,
         blocked: values.blocked ? true : values.ready ? false : undefined,
         search: flagString(values.search),
+        type: parsed(() => parseTypes(flagString(values.type))),
+        parent: flagString(values.parent),
       };
       const data = query<{ tasksTasks: { totalCount: number; edges: { node: ListTask }[] } }>(
         ctx,
@@ -447,11 +517,21 @@ export const run = cli({
         board: need(ctx.board, '--board (or $ORTZI_TASKS_BOARD)'),
         title: need(title.join(' '), 'TITLE'),
         body: readText(flagString(values.body)) ?? '',
-        priority: parsed(() => parsePriority(flagString(values.priority))) ?? 0,
+        priority: parsed(() => parsePriority(flagString(values.priority))) ?? 'MEDIUM',
         labels: values.label as string[],
         status: parsed(() => parseStatus(flagString(values.status) ?? 'todo')).toUpperCase(),
         assignees: assignees.filter((who) => who !== null),
         blockedBy: values['blocked-by'] as string[],
+        type: parsed(() => parseType(flagString(values.type) ?? 'task')),
+        parent: flagString(values.parent),
+        dueDate: parsed(() => {
+          const due = flagString(values.due);
+          return due === undefined ? undefined : parseDue(due);
+        }),
+        estimate: parsed(() => {
+          const estimate = flagString(values.estimate);
+          return estimate === undefined ? undefined : parseEstimate(estimate);
+        }),
         agent: ctx.agent,
       };
 
@@ -483,14 +563,20 @@ export const run = cli({
         body: values.body === undefined ? undefined : readText(flagString(values.body)),
         priority: parsed(() => parsePriority(flagString(values.priority))),
         labels: labels.length ? labels : undefined,
+        type: parsed(() => {
+          const type = flagString(values.type);
+          return type === undefined ? undefined : parseType(type);
+        }),
+        parent: cleared(flagString(values.parent), (value) => value),
+        dueDate: parsed(() => cleared(flagString(values.due), parseDue)),
+        estimate: parsed(() => cleared(flagString(values.estimate), parseEstimate)),
         agent: ctx.agent,
       };
-      if (
-        [input.title, input.body, input.priority, input.labels].every(
-          (value) => value === undefined,
-        )
-      ) {
-        throw new UsageError('nothing to change; pass --title, --body, --priority or --label');
+      const { ref: _ref, agent: _agent, ...changes } = input;
+      if (Object.values(changes).every((value) => value === undefined)) {
+        throw new UsageError(
+          'nothing to change; pass --title, --body, --type, --priority, --label, --parent, --due or --estimate',
+        );
       }
       return mutate(ctx, 'tasksUpdateTask(input: $input)', '$input: TasksUpdateTaskInput!', {
         input,
@@ -504,6 +590,20 @@ export const run = cli({
         parsed(() => parseStatus(need(status, 'STATUS'))),
       ),
 
+    rank: (ctx, values, [ref]) => {
+      const after = flagString(values.after);
+      const before = flagString(values.before);
+      if (!after === !before) {
+        throw new UsageError('pass one of --after REF or --before REF');
+      }
+      return mutate(
+        ctx,
+        'tasksMoveTask(ref: $ref, after: $after, before: $before, agent: $agent)',
+        '$ref: String!, $after: String, $before: String, $agent: String',
+        { ref: need(ref, 'REF'), after, before, agent: ctx.agent },
+      );
+    },
+
     start: (ctx, _values, [ref]) => {
       query(
         ctx,
@@ -516,10 +616,16 @@ export const run = cli({
       return moveTo(ctx, ref!, 'in_progress');
     },
 
-    done: (ctx, values, [ref]) => moveTo(ctx, need(ref, 'REF'), 'done', flagString(values.note)),
+    done: (ctx, values, [ref]) =>
+      moveTo(ctx, need(ref, 'REF'), 'done', flagString(values.comment) ?? flagString(values.note)),
 
     cancel: (ctx, values, [ref]) =>
-      moveTo(ctx, need(ref, 'REF'), 'cancelled', flagString(values.note)),
+      moveTo(
+        ctx,
+        need(ref, 'REF'),
+        'cancelled',
+        flagString(values.comment) ?? flagString(values.note),
+      ),
 
     assign: (ctx, _values, [ref, ...who]) => {
       need(ref, 'REF');
@@ -549,22 +655,15 @@ export const run = cli({
       return code;
     },
 
-    note: (ctx, _values, [ref, ...text]) => {
-      const body = readText(text.length ? text.join(' ') : undefined);
-      return mutate(
-        ctx,
-        'tasksAddNote(ref: $ref, body: $body, agent: $agent)',
-        '$ref: String!, $body: String!, $agent: String',
-        {
-          ref: need(ref, 'REF'),
-          body: need(body?.trim(), 'TEXT (or pipe it on stdin)'),
-          agent: ctx.agent,
-        },
-      );
-    },
+    comment: (ctx, _values, [ref, ...text]) => comment(ctx, ref, text),
+
+    note: (ctx, _values, [ref, ...text]) => comment(ctx, ref, text),
 
     link: (ctx, values, [ref, kind, target]) => {
-      const { ref: linkRef, url } = linkTarget(need(target, 'TARGET'));
+      const { ref: parsedRef, url } = linkTarget(need(target, 'TARGET'));
+      const linkKind = parsed(() => parseLinkKind(need(kind, 'KIND')));
+      const linkRef =
+        linkKind === 'COMMIT' ? commitRef(parsedRef, flagString(values.repo)) : parsedRef;
       return mutate(
         ctx,
         'tasksAddLink(ref: $ref, link: $link, agent: $agent)',
@@ -572,7 +671,7 @@ export const run = cli({
         {
           ref: need(ref, 'REF'),
           link: {
-            kind: parsed(() => parseLinkKind(need(kind, 'KIND'))),
+            kind: linkKind,
             ref: linkRef,
             url,
             title: flagString(values.title),

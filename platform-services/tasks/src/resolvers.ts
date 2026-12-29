@@ -10,7 +10,16 @@ import {
   type Store,
   type TaskView,
 } from './store.ts';
-import type { Assignee, Board, Event, Link, Status } from './tables.ts';
+import type {
+  Assignee,
+  Board,
+  Comment,
+  Event,
+  Link,
+  Priority,
+  Status,
+  TaskType,
+} from './tables.ts';
 
 const upper = (value: string) => value.toUpperCase();
 const lower = <T extends string>(value: string) => value.toLowerCase() as T;
@@ -144,7 +153,7 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
       tasksTasks: async (
         _,
         args: {
-          filter: Filter & { status?: string[]; assignee?: AssigneeInput };
+          filter: Filter & { status?: string[]; type?: string[]; assignee?: AssigneeInput };
           first: number;
           after?: string;
         },
@@ -153,6 +162,7 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
         const filter: Filter = {
           ...args.filter,
           status: args.filter.status?.map((status) => lower<Status>(status)),
+          type: args.filter.type?.map((type) => lower<TaskType>(type)),
           assignee: assigneeRef(args.filter.assignee),
         };
         const page = await store.list(filter, caller(context), args.first, args.after);
@@ -176,8 +186,14 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
     },
 
     Mutation: {
-      tasksCreateBoard: async (_, args: { input: { key: string; name: string } }) =>
-        board(await store.createBoard(args.input.key, args.input.name)),
+      tasksCreateBoard: async (
+        _,
+        args: { input: { key: string; name: string; repo?: string | null } },
+      ) => board(await store.createBoard(args.input.key, args.input.name, args.input.repo)),
+      tasksUpdateBoard: async (
+        _,
+        args: { input: { key: string; name?: string | null; repo?: string | null } },
+      ) => board(await store.updateBoard(args.input.key, args.input)),
       tasksCreateTask: async (
         _,
         args: {
@@ -185,11 +201,15 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
             board: string;
             title: string;
             body: string;
+            type: string;
             status: string;
-            priority: number;
+            priority: string;
             labels: string[];
             assignees: AssigneeInput[];
             blockedBy: string[];
+            parent?: string | null;
+            dueDate?: string | null;
+            estimate?: number | null;
             agent?: string;
           };
         },
@@ -199,7 +219,9 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
           await store.createTask(
             {
               ...args.input,
+              type: lower<TaskType>(args.input.type),
               status: lower<Status>(args.input.status),
+              priority: lower<Priority>(args.input.priority),
               assignees: args.input.assignees.map((input) => assigneeRef(input)!),
             },
             caller(context, args.input.agent),
@@ -212,17 +234,40 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
             ref: string;
             title?: string;
             body?: string;
-            priority?: number;
+            priority?: string;
             labels?: string[];
+            type?: string;
+            parent?: string | null;
+            dueDate?: string | null;
+            estimate?: number | null;
             agent?: string;
           };
         },
         context,
       ) =>
-        task(await store.updateTask(args.input.ref, args.input, caller(context, args.input.agent))),
-      tasksMoveTask: async (_, args: { ref: string; status: string; agent?: string }, context) =>
         task(
-          await store.moveTask(args.ref, lower<Status>(args.status), caller(context, args.agent)),
+          await store.updateTask(
+            args.input.ref,
+            {
+              ...args.input,
+              priority: args.input.priority ? lower<Priority>(args.input.priority) : undefined,
+              type: args.input.type ? lower<TaskType>(args.input.type) : undefined,
+            },
+            caller(context, args.input.agent),
+          ),
+        ),
+      tasksMoveTask: async (
+        _,
+        args: { ref: string; status?: string; after?: string; before?: string; agent?: string },
+        context,
+      ) =>
+        task(
+          await store.moveTask(
+            args.ref,
+            args.status ? lower<Status>(args.status) : undefined,
+            { after: args.after, before: args.before },
+            caller(context, args.agent),
+          ),
         ),
       tasksAssign: async (
         _,
@@ -238,8 +283,18 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
         task(
           await store.unassign(args.ref, assigneeRef(args.assignee), caller(context, args.agent)),
         ),
-      tasksAddNote: async (_, args: { ref: string; body: string; agent?: string }, context) =>
-        task(await store.addNote(args.ref, args.body, caller(context, args.agent))),
+      tasksAddComment: async (_, args: { ref: string; body: string; agent?: string }, context) =>
+        task(await store.addComment(args.ref, args.body, caller(context, args.agent))),
+      tasksEditComment: async (_, args: { id: string; body: string; agent?: string }, context) =>
+        task(
+          await store.editComment(
+            decodeId(args.id, 'comment'),
+            args.body,
+            caller(context, args.agent),
+          ),
+        ),
+      tasksDeleteComment: async (_, args: { id: string; agent?: string }, context) =>
+        task(await store.deleteComment(decodeId(args.id, 'comment'), caller(context, args.agent))),
       tasksAddLink: async (
         _,
         args: { ref: string; link: NewLink & { kind: string }; agent?: string },
@@ -319,6 +374,14 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
       board: async (view: TaskView) =>
         board(await required(store.boardById(view.boardId), `board ${view.boardKey}`)),
       status: (view: TaskView) => upper(view.status),
+      priority: (view: TaskView) => upper(view.priority),
+      type: (view: TaskView) => upper(view.type),
+      parent: async (view: TaskView) => {
+        const parent = view.parentId ? await store.taskById(view.parentId) : undefined;
+        return parent ? task(parent) : null;
+      },
+      children: async (view: TaskView) => (await store.children(view.id)).map(task),
+      comments: (view: TaskView) => store.comments(view.id),
       blockedBy: async (view: TaskView) => (await store.blockedBy(view.id)).map(task),
       blocking: async (view: TaskView) => (await store.blocking(view.id)).map(task),
       links: (view: TaskView) => store.links(view.id),
@@ -335,6 +398,13 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
     TasksLink: {
       id: (row: Link) => id('link', row.id),
       kind: (row: Link) => upper(row.kind),
+    },
+
+    TasksComment: {
+      id: (row: Comment) => id('comment', row.id),
+      editable: (row: Comment, _args, context) => row.author === context.principal.name,
+      createdAt: (row: Comment) => row.createdAt.toISOString(),
+      updatedAt: (row: Comment) => row.updatedAt.toISOString(),
     },
 
     TasksEvent: {

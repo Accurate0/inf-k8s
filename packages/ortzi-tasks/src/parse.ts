@@ -48,15 +48,64 @@ export function parseLinkKind(value: string): string {
   return kind.toUpperCase();
 }
 
-export function parsePriority(value: string | undefined): number | undefined {
+export const PRIORITIES = ['low', 'medium', 'high', 'critical'] as const;
+export const TYPES = ['task', 'bug', 'story', 'epic'] as const;
+
+export function parseType(value: string): string {
+  const type = value.trim().toLowerCase();
+  if (!(TYPES as readonly string[]).includes(type)) {
+    throw new ParseError(`unknown type ${value}, expected one of ${TYPES.join(', ')}`);
+  }
+  return type.toUpperCase();
+}
+
+export function parseTypes(value: string | undefined): string[] | undefined {
+  return value?.split(',').filter(Boolean).map(parseType);
+}
+
+// `none` clears an optional field on edit
+export const cleared = <T>(
+  value: string | undefined,
+  parse: (value: string) => T,
+): T | null | undefined =>
+  value === undefined ? undefined : value.trim().toLowerCase() === 'none' ? null : parse(value);
+
+export function parseDue(value: string): string {
+  const due = value.trim();
+  const date = new Date(`${due}T00:00:00Z`);
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(due) ||
+    Number.isNaN(date.getTime()) ||
+    date.toISOString().slice(0, 10) !== due
+  ) {
+    throw new ParseError(`invalid due date ${value}, expected YYYY-MM-DD`);
+  }
+  return due;
+}
+
+export function parseEstimate(value: string): number {
+  const estimate = Number(value);
+  if (!Number.isInteger(estimate) || estimate < 0) {
+    throw new ParseError(`invalid estimate ${value}, expected whole story points`);
+  }
+  return estimate;
+}
+
+export function parsePriority(value: string | undefined): string | undefined {
   if (value === undefined) {
     return undefined;
   }
-  const priority = Number(value);
-  if (!Number.isInteger(priority)) {
-    throw new ParseError(`invalid priority ${value}, expected a whole number`);
+  const priority = value.trim().toLowerCase();
+  const match = PRIORITIES.find((known) => known === priority || known.startsWith(priority));
+  if (!priority || !match) {
+    throw new ParseError(`unknown priority ${value}, expected one of ${PRIORITIES.join(', ')}`);
   }
-  return priority;
+  return match.toUpperCase();
+}
+
+// a bare sha says nothing about its repository, so commit links carry one when it is known
+export function commitRef(ref: string, repo: string | undefined): string {
+  return repo && /^[0-9a-f]{7,40}$/i.test(ref) ? `${repo}@${ref}` : ref;
 }
 
 // a url target keeps itself as the link's ref, trimmed to what reads well

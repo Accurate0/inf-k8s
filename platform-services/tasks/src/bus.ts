@@ -2,10 +2,12 @@ import { EventEmitter } from 'node:events';
 import { createClient } from 'redis';
 import type { EventKind } from './tables.ts';
 
+export type BoardEventKind = EventKind | 'commented' | 'ranked';
+
 export interface BoardEvent {
   board: string;
   taskId: string;
-  kind: EventKind;
+  kind: BoardEventKind;
   actor: string;
 }
 

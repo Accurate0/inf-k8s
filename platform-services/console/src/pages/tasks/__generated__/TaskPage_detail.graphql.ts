@@ -1,0 +1,451 @@
+/**
+ * @generated SignedSource<<b7cdd3e0298b94885a3e2ec9d4fd9e6b>>
+ * @lightSyntaxTransform
+ */
+
+/* tslint:disable */
+/* eslint-disable */
+// @ts-nocheck
+
+import { ReaderFragment } from 'relay-runtime';
+export type TasksAssigneeKind = "AGENT" | "USER" | "%future added value";
+export type TasksEventKind = "ASSIGNED" | "CREATED" | "DEPENDENCY" | "EDITED" | "LINK" | "PARENT" | "STATUS" | "UNASSIGNED" | "%future added value";
+export type TasksLinkKind = "BRANCH" | "COMMIT" | "PR" | "REPO" | "RUN" | "URL" | "%future added value";
+export type TasksPriority = "CRITICAL" | "HIGH" | "LOW" | "MEDIUM" | "%future added value";
+export type TasksStatus = "BACKLOG" | "CANCELLED" | "DONE" | "IN_PROGRESS" | "REVIEW" | "TODO" | "%future added value";
+export type TasksType = "BUG" | "EPIC" | "STORY" | "TASK" | "%future added value";
+import { FragmentRefs } from "relay-runtime";
+export type TaskPage_detail$data = {
+  readonly assignees: ReadonlyArray<{
+    readonly assignedAt: string;
+    readonly assignedBy: string;
+    readonly kind: TasksAssigneeKind;
+    readonly name: string;
+  }>;
+  readonly blocked: boolean;
+  readonly blockedBy: ReadonlyArray<{
+    readonly id: string;
+    readonly ref: string;
+    readonly status: TasksStatus;
+    readonly title: string;
+  }>;
+  readonly blocking: ReadonlyArray<{
+    readonly id: string;
+    readonly ref: string;
+    readonly status: TasksStatus;
+    readonly title: string;
+  }>;
+  readonly board: {
+    readonly key: string;
+    readonly name: string;
+  };
+  readonly body: string;
+  readonly children: ReadonlyArray<{
+    readonly assignees: ReadonlyArray<{
+      readonly kind: TasksAssigneeKind;
+      readonly name: string;
+    }>;
+    readonly estimate: number | null | undefined;
+    readonly id: string;
+    readonly priority: TasksPriority;
+    readonly ref: string;
+    readonly status: TasksStatus;
+    readonly title: string;
+    readonly type: TasksType;
+  }>;
+  readonly comments: ReadonlyArray<{
+    readonly agent: string | null | undefined;
+    readonly author: string;
+    readonly body: string;
+    readonly createdAt: string;
+    readonly editable: boolean;
+    readonly id: string;
+    readonly updatedAt: string;
+  }>;
+  readonly createdAt: string;
+  readonly createdBy: string;
+  readonly dueDate: string | null | undefined;
+  readonly estimate: number | null | undefined;
+  readonly events: ReadonlyArray<{
+    readonly actor: string;
+    readonly createdAt: string;
+    readonly detail: unknown;
+    readonly id: string;
+    readonly kind: TasksEventKind;
+  }>;
+  readonly id: string;
+  readonly labels: ReadonlyArray<string>;
+  readonly links: ReadonlyArray<{
+    readonly id: string;
+    readonly kind: TasksLinkKind;
+    readonly ref: string;
+    readonly title: string | null | undefined;
+    readonly url: string | null | undefined;
+  }>;
+  readonly parent: {
+    readonly ref: string;
+    readonly status: TasksStatus;
+    readonly title: string;
+    readonly type: TasksType;
+  } | null | undefined;
+  readonly priority: TasksPriority;
+  readonly ref: string;
+  readonly status: TasksStatus;
+  readonly title: string;
+  readonly type: TasksType;
+  readonly updatedAt: string;
+  readonly " $fragmentType": "TaskPage_detail";
+};
+export type TaskPage_detail$key = {
+  readonly " $data"?: TaskPage_detail$data;
+  readonly " $fragmentSpreads": FragmentRefs<"TaskPage_detail">;
+};
+
+const node: ReaderFragment = (function(){
+var v0 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "id",
+  "storageKey": null
+},
+v1 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "ref",
+  "storageKey": null
+},
+v2 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "type",
+  "storageKey": null
+},
+v3 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "title",
+  "storageKey": null
+},
+v4 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "body",
+  "storageKey": null
+},
+v5 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "status",
+  "storageKey": null
+},
+v6 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "priority",
+  "storageKey": null
+},
+v7 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "estimate",
+  "storageKey": null
+},
+v8 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "createdAt",
+  "storageKey": null
+},
+v9 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "updatedAt",
+  "storageKey": null
+},
+v10 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "name",
+  "storageKey": null
+},
+v11 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "kind",
+  "storageKey": null
+},
+v12 = [
+  (v0/*:: as any*/),
+  (v1/*:: as any*/),
+  (v3/*:: as any*/),
+  (v5/*:: as any*/)
+];
+return {
+  "argumentDefinitions": [],
+  "kind": "Fragment",
+  "metadata": null,
+  "name": "TaskPage_detail",
+  "selections": [
+    (v0/*:: as any*/),
+    (v1/*:: as any*/),
+    (v2/*:: as any*/),
+    (v3/*:: as any*/),
+    (v4/*:: as any*/),
+    (v5/*:: as any*/),
+    (v6/*:: as any*/),
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "labels",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "blocked",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "dueDate",
+      "storageKey": null
+    },
+    (v7/*:: as any*/),
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "createdBy",
+      "storageKey": null
+    },
+    (v8/*:: as any*/),
+    (v9/*:: as any*/),
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "TasksBoard",
+      "kind": "LinkedField",
+      "name": "board",
+      "plural": false,
+      "selections": [
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "key",
+          "storageKey": null
+        },
+        (v10/*:: as any*/)
+      ],
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "TasksTask",
+      "kind": "LinkedField",
+      "name": "parent",
+      "plural": false,
+      "selections": [
+        (v1/*:: as any*/),
+        (v3/*:: as any*/),
+        (v2/*:: as any*/),
+        (v5/*:: as any*/)
+      ],
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "TasksTask",
+      "kind": "LinkedField",
+      "name": "children",
+      "plural": true,
+      "selections": [
+        (v0/*:: as any*/),
+        (v1/*:: as any*/),
+        (v2/*:: as any*/),
+        (v3/*:: as any*/),
+        (v5/*:: as any*/),
+        (v6/*:: as any*/),
+        (v7/*:: as any*/),
+        {
+          "alias": null,
+          "args": null,
+          "concreteType": "TasksAssignee",
+          "kind": "LinkedField",
+          "name": "assignees",
+          "plural": true,
+          "selections": [
+            (v11/*:: as any*/),
+            (v10/*:: as any*/)
+          ],
+          "storageKey": null
+        }
+      ],
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "TasksAssignee",
+      "kind": "LinkedField",
+      "name": "assignees",
+      "plural": true,
+      "selections": [
+        (v11/*:: as any*/),
+        (v10/*:: as any*/),
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "assignedBy",
+          "storageKey": null
+        },
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "assignedAt",
+          "storageKey": null
+        }
+      ],
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "TasksTask",
+      "kind": "LinkedField",
+      "name": "blockedBy",
+      "plural": true,
+      "selections": (v12/*:: as any*/),
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "TasksTask",
+      "kind": "LinkedField",
+      "name": "blocking",
+      "plural": true,
+      "selections": (v12/*:: as any*/),
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "TasksLink",
+      "kind": "LinkedField",
+      "name": "links",
+      "plural": true,
+      "selections": [
+        (v0/*:: as any*/),
+        (v11/*:: as any*/),
+        (v1/*:: as any*/),
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "url",
+          "storageKey": null
+        },
+        (v3/*:: as any*/)
+      ],
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "TasksComment",
+      "kind": "LinkedField",
+      "name": "comments",
+      "plural": true,
+      "selections": [
+        (v0/*:: as any*/),
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "author",
+          "storageKey": null
+        },
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "agent",
+          "storageKey": null
+        },
+        (v4/*:: as any*/),
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "editable",
+          "storageKey": null
+        },
+        (v8/*:: as any*/),
+        (v9/*:: as any*/)
+      ],
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": [
+        {
+          "kind": "Literal",
+          "name": "first",
+          "value": 100
+        }
+      ],
+      "concreteType": "TasksEvent",
+      "kind": "LinkedField",
+      "name": "events",
+      "plural": true,
+      "selections": [
+        (v0/*:: as any*/),
+        (v11/*:: as any*/),
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "actor",
+          "storageKey": null
+        },
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "detail",
+          "storageKey": null
+        },
+        (v8/*:: as any*/)
+      ],
+      "storageKey": "events(first:100)"
+    }
+  ],
+  "type": "TasksTask",
+  "abstractKey": null
+};
+})();
+
+(node as any).hash = "898c6c6656f1c7d9b188f7058fff2191";
+
+export default node;

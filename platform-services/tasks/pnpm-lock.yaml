@@ -35,6 +35,9 @@ importers:
       fastify:
         specifier: ^5.12.10
         version: 5.12.10
+      fractional-indexing:
+        specifier: ^4.0.0
+        version: 4.0.0
       graphql:
         specifier: ^17.1.0
         version: 17.1.0
@@ -986,6 +989,10 @@ packages:
     resolution: {integrity: sha512-2MftcOVXCs5YII+tXUdSK706AB409+18hNDeQ40caMsruZKs4VEONIea5VykWaeU/0Ajvgzgk2HzlSo3ksBo2Q==}
     engines: {node: '>=20'}
 
+  fractional-indexing@4.0.0:
+    resolution: {integrity: sha512-Nr2P1Yyaj2sy1Qdt/wI3GcByxrUdbSKg5+cGvw8f18hT2SkQt6V72iOjBpk7IO3UkzBsdlGRs2a4z6dLrJprgw==}
+    engines: {node: ^14.13.1 || >=16.0.0}
+
   fsevents@2.3.3:
     resolution: {integrity: sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==}
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
@@ -1822,6 +1829,8 @@ snapshots:
       fast-deep-equal: 3.1.5
       fast-querystring: 1.1.2
       safe-regex2: 5.1.2
+
+  fractional-indexing@4.0.0: {}
 
   fsevents@2.3.3:
     optional: true

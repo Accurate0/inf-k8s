@@ -43,6 +43,7 @@ workloads:
       SUBGRAPH_AUTH: {subgraph: tasks}
       REDIS_URL: {resource: cache}
       OTEL_TRACING_URL: {resource: traces}
+      FORGEJO_URL: https://git.anurag.sh
     envFrom:
       - {database: tasks}
     service: {name: tasks}

@@ -8,6 +8,20 @@
       "when": 1798542625788,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798544170234,
+      "tag": "0001_priority_levels",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798544720265,
+      "tag": "0002_jira_fields",
+      "breakpoints": true
     }
   ]
 }

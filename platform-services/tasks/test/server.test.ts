@@ -82,7 +82,7 @@ test('an agent creates, assigns, links and finds its task', { skip }, async () =
     input: {
       board: 'k8s',
       title: 'rotate the garage key',
-      priority: 2,
+      priority: 'HIGH',
       labels: ['garage'],
       assignees: [{ kind: 'USER', name: 'anurag' }],
       agent: 'claude-k8s',

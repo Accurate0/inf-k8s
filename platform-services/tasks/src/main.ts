@@ -21,7 +21,7 @@ const { db, pool } = connect(env('DATABASE_URL'));
 await migrate(pool);
 
 const bus = await RedisBus.connect(env('REDIS_URL'));
-const store = new Store(db, bus);
+const store = new Store(db, bus, env('FORGEJO_URL'));
 
 const schema = executableSchema(resolvers(store, bus));
 const auth = new Authenticator(parseConfig(process.env.SUBGRAPH_AUTH));

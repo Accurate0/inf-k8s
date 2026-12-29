@@ -15,8 +15,10 @@ import {
   sql,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { generateKeyBetween } from 'fractional-indexing';
 import { GraphQLError } from 'graphql';
-import type { BoardEvent, Bus } from './bus.ts';
+import type { BoardEvent, BoardEventKind, Bus } from './bus.ts';
+import { isRepo, resolveLink } from './links.ts';
 import type { Db, Tx } from './db.ts';
 import {
   type Assignee,
@@ -24,16 +26,20 @@ import {
   assignees,
   type Board,
   boards,
+  type Comment,
+  comments,
   dependencies,
   type Event,
   type EventKind,
   events,
   type Link,
   type LinkKind,
+  type Priority,
   links,
   type Status,
   tasks,
   type Task,
+  type TaskType,
 } from './tables.ts';
 
 export interface TaskView extends Task {
@@ -61,6 +67,8 @@ export interface Filter {
   agent?: string | null;
   blocked?: boolean | null;
   search?: string | null;
+  type?: TaskType[] | null;
+  parent?: string | null;
 }
 
 export interface NewTask {
@@ -68,17 +76,31 @@ export interface NewTask {
   title: string;
   body: string;
   status: Status;
-  priority: number;
+  priority: Priority;
   labels: string[];
   assignees: AssigneeRef[];
   blockedBy: string[];
+  type: TaskType;
+  parent?: string | null;
+  dueDate?: string | null;
+  estimate?: number | null;
 }
 
 export interface TaskChanges {
   title?: string | null;
   body?: string | null;
-  priority?: number | null;
+  priority?: Priority | null;
   labels?: string[] | null;
+  type?: TaskType | null;
+  // undefined leaves these alone, null clears them
+  parent?: string | null;
+  dueDate?: string | null;
+  estimate?: number | null;
+}
+
+export interface Position {
+  after?: string | null;
+  before?: string | null;
 }
 
 export interface NewLink {
@@ -128,6 +150,43 @@ function checkTitle(title: string): string {
   return trimmed;
 }
 
+function checkDueDate(value: string | null): string | null {
+  if (value === null) {
+    return null;
+  }
+  const date = new Date(`${value}T00:00:00Z`);
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+    Number.isNaN(date.getTime()) ||
+    date.toISOString().slice(0, 10) !== value
+  ) {
+    throw invalid(`invalid due date ${value}, expected YYYY-MM-DD`);
+  }
+  return value;
+}
+
+function checkEstimate(value: number | null): number | null {
+  if (value !== null && (!Number.isInteger(value) || value < 0 || value > 1000)) {
+    throw invalid('an estimate must be a whole number of points from 0 to 1000');
+  }
+  return value;
+}
+
+function checkRepo(value: string | null): string | null {
+  const repo = value?.trim() || null;
+  if (repo !== null && !isRepo(repo)) {
+    throw invalid(`invalid repo ${value}, expected owner/name`);
+  }
+  return repo;
+}
+
+function checkBody(body: string): string {
+  if (!body.trim() || body.length > 20000) {
+    throw invalid('a comment must be 1-20000 characters');
+  }
+  return body;
+}
+
 const checkLabels = (labels: string[]) => [
   ...new Set(labels.map((label) => checkName(label, 'a label').toLowerCase())),
 ];
@@ -150,10 +209,12 @@ function decodeCursor(cursor: string | null | undefined): number {
 export class Store {
   readonly #db: Db;
   readonly #bus: Bus;
+  readonly #forgejo: string;
 
-  constructor(db: Db, bus: Bus) {
+  constructor(db: Db, bus: Bus, forgejo = 'https://git.anurag.sh') {
     this.#db = db;
     this.#bus = bus;
+    this.#forgejo = forgejo;
   }
 
   boards(): Promise<Board[]> {
@@ -173,7 +234,33 @@ export class Store {
     return row;
   }
 
-  async createBoard(key: string, name: string): Promise<Board> {
+  async updateBoard(
+    key: string,
+    changes: { name?: string | null; repo?: string | null },
+  ): Promise<Board> {
+    const set: Partial<Board> = {};
+    if (changes.name !== undefined && changes.name !== null) {
+      set.name = checkName(changes.name, 'board name');
+    }
+    if (changes.repo !== undefined) {
+      set.repo = checkRepo(changes.repo);
+    }
+    if (!Object.keys(set).length) {
+      throw invalid('nothing to change');
+    }
+
+    const [row] = await this.#db
+      .update(boards)
+      .set(set)
+      .where(eq(boards.key, key.trim().toLowerCase()))
+      .returning();
+    if (!row) {
+      throw notFound(`board ${key}`);
+    }
+    return row;
+  }
+
+  async createBoard(key: string, name: string, repo?: string | null): Promise<Board> {
     const normalized = key.trim().toLowerCase();
     if (!/^[a-z][a-z0-9]{0,15}$/.test(normalized)) {
       throw invalid('board key must be a lowercase letter then up to 15 letters or digits');
@@ -181,7 +268,11 @@ export class Store {
 
     const [row] = await this.#db
       .insert(boards)
-      .values({ key: normalized, name: checkName(name, 'board name') })
+      .values({
+        key: normalized,
+        name: checkName(name, 'board name'),
+        repo: checkRepo(repo ?? null),
+      })
       .onConflictDoNothing()
       .returning();
     if (!row) {
@@ -255,6 +346,16 @@ export class Store {
         filter.blocked ? exists(this.#openBlockers()) : notExists(this.#openBlockers()),
       );
     }
+    if (filter.type?.length) {
+      conditions.push(inArray(tasks.type, filter.type));
+    }
+    if (filter.parent) {
+      const parent = await this.task(filter.parent);
+      if (!parent) {
+        return { tasks: [], offset, total: 0, more: false };
+      }
+      conditions.push(eq(tasks.parentId, parent.id));
+    }
     if (filter.search) {
       const pattern = `%${filter.search.replace(/[\\%_]/g, '\\$&')}%`;
       conditions.push(or(ilike(tasks.title, pattern), ilike(tasks.body, pattern)));
@@ -266,7 +367,7 @@ export class Store {
         .select()
         .from(tasks)
         .where(where)
-        .orderBy(desc(tasks.priority), asc(tasks.createdAt), asc(tasks.id))
+        .orderBy(asc(tasks.rank), asc(tasks.createdAt), asc(tasks.id))
         .limit(limit + 1)
         .offset(offset),
       this.#db.select({ count: count() }).from(tasks).where(where),
@@ -312,6 +413,23 @@ export class Store {
     return this.#hydrate(rows.map((row) => row.task));
   }
 
+  async children(taskId: string): Promise<TaskView[]> {
+    const rows = await this.#db
+      .select()
+      .from(tasks)
+      .where(eq(tasks.parentId, taskId))
+      .orderBy(asc(tasks.rank), asc(tasks.number));
+    return this.#hydrate(rows);
+  }
+
+  comments(taskId: string): Promise<Comment[]> {
+    return this.#db
+      .select()
+      .from(comments)
+      .where(eq(comments.taskId, taskId))
+      .orderBy(asc(comments.createdAt), asc(comments.id));
+  }
+
   events(taskId: string, first: number): Promise<Event[]> {
     return this.#db
       .select()
@@ -325,6 +443,8 @@ export class Store {
     const actor = actorOf(caller);
     const title = checkTitle(input.title);
     const labels = checkLabels(input.labels);
+    const dueDate = checkDueDate(input.dueDate ?? null);
+    const estimate = checkEstimate(input.estimate ?? null);
 
     const { id, board } = await this.#db.transaction(async (tx) => {
       const [numbered] = await tx
@@ -340,11 +460,22 @@ export class Store {
         throw notFound(`board ${input.board}`);
       }
 
+      const [last] = await tx
+        .select({ rank: tasks.rank })
+        .from(tasks)
+        .where(eq(tasks.boardId, numbered.id))
+        .orderBy(desc(tasks.rank))
+        .limit(1);
+
       const [task] = await tx
         .insert(tasks)
         .values({
           boardId: numbered.id,
           number: numbered.number,
+          rank: generateKeyBetween(last?.rank ?? null, null),
+          type: input.type,
+          dueDate,
+          estimate,
           title,
           body: input.body,
           status: input.status,
@@ -355,6 +486,14 @@ export class Store {
         .returning();
 
       await this.#log(tx, task!.id, 'created', actor, { title, status: input.status });
+      if (input.parent) {
+        await this.#setParent(
+          tx,
+          { ...task!, ref: `${numbered.key}-${numbered.number}` },
+          input.parent,
+          actor,
+        );
+      }
       for (const assignee of input.assignees) {
         await this.#assign(tx, task!.id, assignee, actor);
       }
@@ -384,13 +523,25 @@ export class Store {
       if (changes.labels !== undefined && changes.labels !== null) {
         set.labels = checkLabels(changes.labels);
       }
+      if (changes.type !== undefined && changes.type !== null) {
+        set.type = changes.type;
+      }
+      if (changes.dueDate !== undefined) {
+        set.dueDate = checkDueDate(changes.dueDate);
+      }
+      if (changes.estimate !== undefined) {
+        set.estimate = checkEstimate(changes.estimate);
+      }
+
+      const parented =
+        changes.parent !== undefined && (await this.#setParent(tx, task, changes.parent, actor));
 
       const fields = Object.keys(set).filter(
         (field) =>
           JSON.stringify(set[field as keyof Task]) !== JSON.stringify(task[field as keyof Task]),
       );
       if (!fields.length) {
-        return false;
+        return parented;
       }
 
       await tx.update(tasks).set(set).where(eq(tasks.id, task.id));
@@ -399,13 +550,58 @@ export class Store {
     });
   }
 
-  moveTask(ref: string, status: Status, caller: Caller): Promise<TaskView> {
-    return this.#change(ref, caller, 'status', async (tx, task, actor) => {
-      if (task.status === status) {
+  // a position ranks the task between the named neighbours; status changes go in the history, ranking does not
+  async moveTask(
+    ref: string,
+    status: Status | null | undefined,
+    position: Position,
+    caller: Caller,
+  ): Promise<TaskView> {
+    const moving = status !== undefined && status !== null;
+    return this.#change(ref, caller, moving ? 'status' : 'ranked', async (tx, task, actor) => {
+      const rank = await this.#rankBetween(tx, task, position);
+      const statusChanged = moving && task.status !== status;
+      if (!statusChanged && (rank === null || rank === task.rank)) {
         return false;
       }
-      await tx.update(tasks).set({ status }).where(eq(tasks.id, task.id));
-      await this.#log(tx, task.id, 'status', actor, { from: task.status, to: status });
+
+      await tx
+        .update(tasks)
+        .set({ ...(statusChanged ? { status } : {}), ...(rank ? { rank } : {}) })
+        .where(eq(tasks.id, task.id));
+      if (statusChanged) {
+        await this.#log(tx, task.id, 'status', actor, { from: task.status, to: status });
+      }
+      return true;
+    });
+  }
+
+  async addComment(ref: string, body: string, caller: Caller): Promise<TaskView> {
+    checkBody(body);
+    return this.#change(ref, caller, 'commented', async (tx, task) => {
+      await tx
+        .insert(comments)
+        .values({ taskId: task.id, author: caller.name, agent: caller.agent ?? null, body });
+      return true;
+    });
+  }
+
+  async editComment(id: string, body: string, caller: Caller): Promise<TaskView> {
+    checkBody(body);
+    const comment = await this.#ownComment(id, caller);
+    return this.#change(await this.#refOf(comment.taskId), caller, 'commented', async (tx) => {
+      if (comment.body === body) {
+        return false;
+      }
+      await tx.update(comments).set({ body, updatedAt: new Date() }).where(eq(comments.id, id));
+      return true;
+    });
+  }
+
+  async deleteComment(id: string, caller: Caller): Promise<TaskView> {
+    const comment = await this.#ownComment(id, caller);
+    return this.#change(await this.#refOf(comment.taskId), caller, 'commented', async (tx) => {
+      await tx.delete(comments).where(eq(comments.id, id));
       return true;
     });
   }
@@ -441,16 +637,6 @@ export class Store {
     });
   }
 
-  addNote(ref: string, body: string, caller: Caller): Promise<TaskView> {
-    if (!body.trim()) {
-      throw invalid('a note needs a body');
-    }
-    return this.#change(ref, caller, 'note', async (tx, task, actor) => {
-      await this.#log(tx, task.id, 'note', actor, {}, body);
-      return true;
-    });
-  }
-
   addLink(ref: string, link: NewLink, caller: Caller): Promise<TaskView> {
     const target = link.ref.trim();
     if (!target) {
@@ -461,20 +647,25 @@ export class Store {
     }
 
     return this.#change(ref, caller, 'link', async (tx, task, actor) => {
+      const [board] = await tx
+        .select({ repo: boards.repo })
+        .from(boards)
+        .where(eq(boards.id, task.boardId));
+      const resolved = resolveLink(link.kind, target, link.url, board?.repo ?? null, this.#forgejo);
       const [row] = await tx
         .insert(links)
-        .values({ taskId: task.id, kind: link.kind, ref: target, url: link.url, title: link.title })
+        .values({ taskId: task.id, kind: link.kind, ...resolved, title: link.title })
         .onConflictDoUpdate({
           target: [links.taskId, links.kind, links.ref],
-          set: { url: link.url ?? null, title: link.title ?? null },
+          set: { url: resolved.url, title: link.title ?? null },
         })
         .returning();
       await this.#log(tx, task.id, 'link', actor, {
         action: 'add',
         id: row!.id,
         kind: link.kind,
-        ref: target,
-        url: link.url ?? null,
+        ref: resolved.ref,
+        url: resolved.url,
       });
       return true;
     });
@@ -487,10 +678,8 @@ export class Store {
     if (!link) {
       throw notFound('link');
     }
-    const task = (await this.taskById(link.taskId))!;
-
     return this.#change(
-      `${task.boardKey}-${task.number}`,
+      await this.#refOf(link.taskId),
       caller,
       'link',
       async (tx, _task, actor) => {
@@ -524,6 +713,109 @@ export class Store {
       await this.#log(tx, task.id, 'dependency', actor, { action: 'remove', blockedBy: other.ref });
       return true;
     });
+  }
+
+  async #refOf(taskId: string): Promise<string> {
+    const task = await this.taskById(taskId);
+    if (!task) {
+      throw notFound('task');
+    }
+    return `${task.boardKey}-${task.number}`;
+  }
+
+  async #ownComment(id: string, caller: Caller): Promise<Comment> {
+    const [comment] = isUuid(id)
+      ? await this.#db.select().from(comments).where(eq(comments.id, id))
+      : [];
+    if (!comment) {
+      throw notFound('comment');
+    }
+    if (comment.author !== caller.name) {
+      throw new GraphQLError('only its author can change a comment', {
+        extensions: { code: 'FORBIDDEN' },
+      });
+    }
+    return comment;
+  }
+
+  // the rank between the neighbours named, or null when none are; an unknown or misordered pair falls back to after
+  async #rankBetween(tx: Tx, task: Task, position: Position): Promise<string | null> {
+    if (!position.after && !position.before) {
+      return null;
+    }
+
+    const neighbour = async (ref: string) => {
+      const other = await this.#find(tx, ref);
+      if (other.boardId !== task.boardId) {
+        throw invalid(`${other.ref} is on another board`);
+      }
+      return other.id === task.id ? null : other.rank;
+    };
+    const near = async (rank: string, direction: 'after' | 'before') => {
+      const [row] = await tx
+        .select({ rank: tasks.rank })
+        .from(tasks)
+        .where(
+          and(
+            eq(tasks.boardId, task.boardId),
+            sql`${tasks.id} <> ${task.id}`,
+            direction === 'after' ? sql`${tasks.rank} > ${rank}` : sql`${tasks.rank} < ${rank}`,
+          ),
+        )
+        .orderBy(direction === 'after' ? asc(tasks.rank) : desc(tasks.rank))
+        .limit(1);
+      return row?.rank ?? null;
+    };
+
+    let low = position.after ? await neighbour(position.after) : null;
+    let high = position.before ? await neighbour(position.before) : null;
+    if (low !== null && (high === null || high <= low)) {
+      high = await near(low, 'after');
+    } else if (high !== null && low === null) {
+      low = await near(high, 'before');
+    }
+    if (low !== null && high !== null && low >= high) {
+      return null;
+    }
+    return generateKeyBetween(low, high);
+  }
+
+  // null clears the parent; a parent may not be the task or any of its descendants
+  async #setParent(
+    tx: Tx,
+    task: Task & { ref: string },
+    parentRef: string | null,
+    actor: string,
+  ): Promise<boolean> {
+    const parent = parentRef ? await this.#find(tx, parentRef) : null;
+    if (parent?.id === task.id) {
+      throw invalid('a task cannot be its own parent');
+    }
+    if ((parent?.id ?? null) === task.parentId) {
+      return false;
+    }
+
+    if (parent) {
+      const loop = await tx.execute<{ found: boolean }>(sql`
+        with recursive ancestors(id, parent_id) as (
+          select ${tasks.id}, ${tasks.parentId} from ${tasks} where ${tasks.id} = ${parent.id}
+          union
+          select t.id, t.parent_id from ${tasks} t join ancestors a on t.id = a.parent_id
+        )
+        select exists (select 1 from ancestors where id = ${task.id}) as found
+      `);
+      if (loop.rows[0]?.found) {
+        throw invalid(`${parent.ref} sits under ${task.ref}, so it cannot be its parent`);
+      }
+    }
+
+    const previous = task.parentId ? await this.#refOf(task.parentId) : null;
+    await tx
+      .update(tasks)
+      .set({ parentId: parent?.id ?? null })
+      .where(eq(tasks.id, task.id));
+    await this.#log(tx, task.id, 'parent', actor, { from: previous, to: parent?.ref ?? null });
+    return true;
   }
 
   #self(caller: Caller): AssigneeRef {
@@ -570,7 +862,7 @@ export class Store {
   async #change(
     ref: string,
     caller: Caller,
-    kind: EventKind,
+    kind: BoardEventKind,
     change: (tx: Tx, task: Task & { ref: string }, actor: string) => Promise<boolean>,
   ): Promise<TaskView> {
     const actor = actorOf(caller);

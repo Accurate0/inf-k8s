@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { linkTarget, parseAssignee, parseLinkKind, parseStatus, parseStatuses } from './parse.ts';
+import {
+  cleared,
+  commitRef,
+  parseDue,
+  parseEstimate,
+  parseTypes,
+  linkTarget,
+  parseAssignee,
+  parseLinkKind,
+  parsePriority,
+  parseStatus,
+  parseStatuses,
+} from './parse.ts';
 
 test('statuses accept the ways people write them', () => {
   assert.equal(parseStatus('in-progress'), 'in_progress');
@@ -28,4 +40,29 @@ test('link kinds are checked and forgejo urls get short refs', () => {
     url: 'https://git.anurag.sh/anurag/k8s/actions/runs/5765',
   });
   assert.deepEqual(linkTarget('main'), { ref: 'main' });
+});
+
+test('priorities are levels, and a prefix is enough', () => {
+  assert.equal(parsePriority('High'), 'HIGH');
+  assert.equal(parsePriority('crit'), 'CRITICAL');
+  assert.equal(parsePriority(undefined), undefined);
+  assert.throws(() => parsePriority('2'), /unknown priority/);
+});
+
+test('bare commit shas take the repo when one is given', () => {
+  assert.equal(commitRef('8a712501', 'anurag/k8s'), 'anurag/k8s@8a712501');
+  assert.equal(commitRef('8a712501', undefined), '8a712501');
+  assert.equal(commitRef('anurag/k8s@8a712501', 'other/repo'), 'anurag/k8s@8a712501');
+});
+
+test('types, due dates and estimates parse, and none clears', () => {
+  assert.deepEqual(parseTypes('epic,Bug'), ['EPIC', 'BUG']);
+  assert.throws(() => parseTypes('chore'), /unknown type/);
+  assert.equal(parseDue('2027-01-31'), '2027-01-31');
+  assert.throws(() => parseDue('2027-02-30'), /invalid due date/);
+  assert.equal(parseEstimate('5'), 5);
+  assert.throws(() => parseEstimate('1.5'), /invalid estimate/);
+  assert.equal(cleared('none', parseDue), null);
+  assert.equal(cleared(undefined, parseDue), undefined);
+  assert.equal(cleared('3', parseEstimate), 3);
 });

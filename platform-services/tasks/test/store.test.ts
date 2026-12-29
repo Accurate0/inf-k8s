@@ -34,10 +34,11 @@ const add = (title: string, overrides: Record<string, unknown> = {}) =>
       title,
       body: '',
       status: 'todo',
-      priority: 0,
+      priority: 'medium',
       labels: [],
       assignees: [],
       blockedBy: [],
+      type: 'task',
       ...overrides,
     },
     me,
@@ -83,7 +84,7 @@ test('dependencies block until the blocker closes, and cycles are refused', { sk
     [2],
   );
 
-  await env.store.moveTask('k8s-1', 'done', me);
+  await env.store.moveTask('k8s-1', 'done', {}, me);
   assert.equal((await env.store.task('k8s-2'))!.blocked, false);
   assert.deepEqual(
     (await env.store.blocking(base.id)).map((task) => task.number),
@@ -126,11 +127,11 @@ test('every change is logged and announced on the board once', { skip }, async (
   const stop = await env.bus.subscribe('k8s', (event) => seen.push(event));
 
   const task = await add('logged');
-  await env.store.updateTask('k8s-1', { title: 'renamed', priority: 3 }, agent);
+  await env.store.updateTask('k8s-1', { title: 'renamed', priority: 'critical' }, agent);
   await env.store.updateTask('k8s-1', { title: 'renamed' }, agent);
-  await env.store.moveTask('k8s-1', 'in_progress', agent);
-  await env.store.moveTask('k8s-1', 'in_progress', agent);
-  await env.store.addNote('k8s-1', 'handing off: rendered, not applied', agent);
+  await env.store.moveTask('k8s-1', 'in_progress', {}, agent);
+  await env.store.moveTask('k8s-1', 'in_progress', {}, agent);
+  await env.store.addComment('k8s-1', 'handing off: rendered, not applied', agent);
   const linked = await env.store.addLink(
     'k8s-1',
     { kind: 'pr', ref: 'anurag/k8s#12', url: 'https://git.anurag.sh/anurag/k8s/pulls/12' },
@@ -145,34 +146,34 @@ test('every change is logged and announced on the board once', { skip }, async (
     'created',
     'edited',
     'status',
-    'note',
     'link',
     'link',
   ]);
   assert.deepEqual(events.find((event) => event.kind === 'edited')!.detail, {
     fields: ['title', 'priority'],
   });
-  assert.equal(
-    events.find((event) => event.kind === 'note')!.body,
-    'handing off: rendered, not applied',
+  const [comment] = await env.store.comments(task.id);
+  assert.deepEqual(
+    [comment!.author, comment!.agent, comment!.body],
+    ['anurag', 'claude-k8s', 'handing off: rendered, not applied'],
   );
 
   assert.deepEqual(
     seen.map((event) => event.kind),
-    ['created', 'edited', 'status', 'note', 'link', 'link'],
+    ['created', 'edited', 'status', 'commented', 'link', 'link'],
   );
   assert.ok(seen.slice(1).every((event) => event.actor === 'anurag/claude-k8s'));
 });
 
-test('listing pages by priority then age, with a total', { skip }, async () => {
-  await add('low');
-  await add('high', { priority: 5 });
-  await add('mid', { priority: 2, status: 'backlog' });
+test('listing pages by rank, with a total', { skip }, async () => {
+  await add('first');
+  await add('second', { priority: 'critical' });
+  await add('third', { status: 'backlog' });
 
   const page = await env.store.list({ board: 'k8s' }, me, 2);
   assert.deepEqual(
     page.tasks.map((task) => task.title),
-    ['high', 'mid'],
+    ['first', 'second'],
   );
   assert.equal(page.total, 3);
   assert.equal(page.more, true);
@@ -180,12 +181,117 @@ test('listing pages by priority then age, with a total', { skip }, async () => {
   const next = await env.store.list({ board: 'k8s' }, me, 2, env.store.cursor(2));
   assert.deepEqual(
     next.tasks.map((task) => task.title),
-    ['low'],
+    ['third'],
   );
 
-  const todo = await env.store.list({ board: 'k8s', status: ['todo'], search: 'HIG' }, me, 10);
+  const todo = await env.store.list({ board: 'k8s', status: ['todo'], search: 'SEC' }, me, 10);
   assert.deepEqual(
     todo.tasks.map((task) => task.title),
-    ['high'],
+    ['second'],
+  );
+});
+
+test('moving ranks between neighbours without logging history', { skip }, async () => {
+  const titles = async () =>
+    (await env.store.list({ board: 'k8s' }, me, 50)).tasks.map((task) => task.title);
+  const first = await add('a');
+  await add('b');
+  await add('c');
+
+  await env.store.moveTask('k8s-3', null, { after: 'k8s-1', before: 'k8s-2' }, me);
+  assert.deepEqual(await titles(), ['a', 'c', 'b']);
+
+  await env.store.moveTask('k8s-1', 'review', { after: 'k8s-2' }, me);
+  assert.deepEqual(await titles(), ['c', 'b', 'a']);
+
+  await env.store.moveTask('k8s-1', null, { before: 'k8s-3' }, me);
+  assert.deepEqual(await titles(), ['a', 'c', 'b']);
+
+  const kinds = (await env.store.events(first.id, 10)).map((event) => event.kind);
+  assert.deepEqual(kinds, ['status', 'created']);
+
+  await env.store.createBoard('web', 'Web');
+  await env.store.createTask(
+    {
+      board: 'web',
+      title: 'elsewhere',
+      body: '',
+      status: 'todo',
+      priority: 'medium',
+      labels: [],
+      assignees: [],
+      blockedBy: [],
+      type: 'task',
+    },
+    me,
+  );
+  await assert.rejects(
+    env.store.moveTask('k8s-1', null, { after: 'web-1' }, me),
+    /on another board/,
+  );
+});
+
+test('epics parent tasks, and loops are refused', { skip }, async () => {
+  const epic = await add('epic', { type: 'epic' });
+  const child = await add('child', { parent: 'k8s-1', dueDate: '2027-01-31', estimate: 3 });
+  assert.equal(child.parentId, epic.id);
+  assert.equal(child.dueDate, '2027-01-31');
+  assert.equal(child.estimate, 3);
+
+  await add('grandchild', { parent: 'k8s-2' });
+  await assert.rejects(env.store.updateTask('k8s-1', { parent: 'k8s-3' }, me), /sits under/);
+  await assert.rejects(env.store.updateTask('k8s-1', { parent: 'k8s-1' }, me), /own parent/);
+  await assert.rejects(env.store.updateTask('k8s-2', { dueDate: '2027-02-30' }, me), /due date/);
+  await assert.rejects(env.store.updateTask('k8s-2', { estimate: -1 }, me), /estimate/);
+
+  assert.deepEqual(
+    (await env.store.children(epic.id)).map((task) => task.title),
+    ['child'],
+  );
+  const epics = await env.store.list({ board: 'k8s', type: ['epic'] }, me, 10);
+  assert.deepEqual(
+    epics.tasks.map((task) => task.title),
+    ['epic'],
+  );
+
+  const cleared = await env.store.updateTask(
+    'k8s-2',
+    { parent: null, dueDate: null, estimate: null },
+    me,
+  );
+  assert.deepEqual([cleared.parentId, cleared.dueDate, cleared.estimate], [null, null, null]);
+
+  const history = (await env.store.events(child.id, 10)).map((event) => [event.kind, event.detail]);
+  assert.deepEqual(history.slice(0, 3), [
+    ['edited', { fields: ['dueDate', 'estimate'] }],
+    ['parent', { from: 'k8s-1', to: null }],
+    ['parent', { from: null, to: 'k8s-1' }],
+  ]);
+});
+
+test('comments belong to their author', { skip }, async () => {
+  await add('discussed');
+  const task = await env.store.addComment('k8s-1', 'first thought', agent);
+  const [comment] = await env.store.comments(task.id);
+
+  await env.store.editComment(comment!.id, 'second thought', me);
+  assert.equal((await env.store.comments(task.id))[0]!.body, 'second thought');
+
+  await assert.rejects(env.store.editComment(comment!.id, 'mine now', { name: 'sam' }), /author/);
+  await assert.rejects(env.store.addComment('k8s-1', '   ', me), /1-20000/);
+
+  await env.store.deleteComment(comment!.id, me);
+  assert.equal((await env.store.comments(task.id)).length, 0);
+});
+
+test('board repos qualify bare links', { skip }, async () => {
+  await add('linked');
+  await assert.rejects(env.store.updateBoard('k8s', { repo: 'not a repo' }), /owner\/name/);
+  await env.store.updateBoard('k8s', { repo: 'anurag/k8s' });
+
+  const task = await env.store.addLink('k8s-1', { kind: 'commit', ref: '8a712501' }, me);
+  assert.deepEqual(
+    (await env.store.links(task.id)).map((link) => [link.ref, link.url]),
+    [['anurag/k8s@8a712501', 'https://git.anurag.sh/anurag/k8s/commit/8a712501']],
   );
 });

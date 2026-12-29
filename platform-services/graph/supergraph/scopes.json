@@ -878,16 +878,19 @@
         "graph"
       ],
       "fields": [
+        "Mutation.tasksAddComment",
         "Mutation.tasksAddDependency",
         "Mutation.tasksAddLink",
-        "Mutation.tasksAddNote",
         "Mutation.tasksAssign",
         "Mutation.tasksCreateBoard",
         "Mutation.tasksCreateTask",
+        "Mutation.tasksDeleteComment",
+        "Mutation.tasksEditComment",
         "Mutation.tasksMoveTask",
         "Mutation.tasksRemoveDependency",
         "Mutation.tasksRemoveLink",
         "Mutation.tasksUnassign",
+        "Mutation.tasksUpdateBoard",
         "Mutation.tasksUpdateTask"
       ]
     },

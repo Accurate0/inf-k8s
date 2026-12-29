@@ -1,0 +1,305 @@
+import { Bot, CalendarDays, Lock, X } from 'lucide-react';
+import { useFragment } from 'react-relay';
+import { Link } from 'react-router';
+import { Card, Empty, Tag } from '@/components/ui';
+import { cn } from '@/lib/cn';
+import type { task_card$key } from './__generated__/task_card.graphql';
+import {
+  dueState,
+  formatDue,
+  labelColor,
+  PRIORITY_META,
+  READ,
+  STATUS_DOT,
+  STATUS_LABEL,
+  STATUS_LOZENGE,
+  taskCardFragment,
+  TYPE_META,
+} from './task';
+
+export const NoAccess = () => (
+  <Card>
+    <Empty>
+      The graph returned nothing here; your token may lack the <Tag>{READ}</Tag> scope. Sign out and
+      back in after the scope is granted.
+    </Empty>
+  </Card>
+);
+
+export const StatusDot = ({ status, className }: { status: string; className?: string }) => (
+  <span
+    title={STATUS_LABEL[status] ?? status}
+    className={cn('inline-block size-2 shrink-0 rounded-full', STATUS_DOT[status], className)}
+  />
+);
+
+export const StatusLozenge = ({ status }: { status: string }) => (
+  <span
+    className={cn(
+      'inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-[11px] font-semibold tracking-wide uppercase',
+      STATUS_LOZENGE[status],
+    )}
+  >
+    {STATUS_LABEL[status] ?? status}
+  </span>
+);
+
+export function TypeIcon({ type, className }: { type: string; className?: string }) {
+  const meta = TYPE_META[type] ?? TYPE_META.TASK!;
+  const Icon = meta.icon;
+  return (
+    <span
+      title={meta.label}
+      className={cn(
+        'inline-flex size-4 shrink-0 items-center justify-center rounded-[3px]',
+        meta.className,
+        className,
+      )}
+    >
+      <Icon className="size-3" strokeWidth={2.5} />
+    </span>
+  );
+}
+
+export function PriorityIcon({ priority, className }: { priority: string; className?: string }) {
+  const meta = PRIORITY_META[priority] ?? PRIORITY_META.MEDIUM!;
+  const Icon = meta.icon;
+  return (
+    <span title={`${meta.label} priority`} className={cn('inline-flex shrink-0', meta.className)}>
+      <Icon className={cn('size-4', className)} strokeWidth={2.5} />
+    </span>
+  );
+}
+
+const AVATAR_COLORS = [
+  'bg-sky-600',
+  'bg-emerald-600',
+  'bg-violet-600',
+  'bg-amber-600',
+  'bg-pink-600',
+  'bg-teal-600',
+];
+
+export function Avatar({
+  kind,
+  name,
+  className,
+}: {
+  kind: string;
+  name: string;
+  className?: string;
+}) {
+  const color =
+    AVATAR_COLORS[[...name].reduce((sum, c) => sum + c.charCodeAt(0), 0) % AVATAR_COLORS.length];
+  return (
+    <span
+      title={`${kind === 'AGENT' ? 'agent' : 'user'} ${name}`}
+      className={cn(
+        'inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-white ring-2 ring-panel',
+        kind === 'AGENT' ? 'bg-accent' : color,
+        className,
+      )}
+    >
+      {kind === 'AGENT' ? <Bot className="size-3.5" /> : name.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+export function AssigneeChip({
+  kind,
+  name,
+  onRemove,
+}: {
+  kind: string;
+  name: string;
+  onRemove?: () => void;
+}) {
+  return (
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-subtle py-0.5 pr-2 pl-0.5 text-xs">
+      <Avatar kind={kind} name={name} className="size-5 ring-0" />
+      <span className="truncate">{name}</span>
+      {onRemove ? (
+        <button
+          type="button"
+          onClick={onRemove}
+          className="text-muted hover:text-bad"
+          aria-label={`unassign ${name}`}
+        >
+          <X className="size-3" />
+        </button>
+      ) : null}
+    </span>
+  );
+}
+
+export function LabelBadge({ label, onRemove }: { label: string; onRemove?: () => void }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex max-w-full items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset',
+        labelColor(label),
+      )}
+    >
+      <span className="truncate">{label}</span>
+      {onRemove ? (
+        <button
+          type="button"
+          onClick={onRemove}
+          className="opacity-60 hover:opacity-100"
+          aria-label={`remove label ${label}`}
+        >
+          <X className="size-3" />
+        </button>
+      ) : null}
+    </span>
+  );
+}
+
+export function DueBadge({ dueDate, status }: { dueDate: string; status: string }) {
+  const state = dueState(dueDate, status);
+  return (
+    <span
+      title={`due ${dueDate}`}
+      className={cn(
+        'inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11px]',
+        state === 'overdue' && 'bg-bad/15 font-medium text-bad',
+        state === 'today' && 'bg-warn/15 font-medium text-warn',
+        (state === 'later' || state === 'none') && 'text-muted',
+      )}
+    >
+      <CalendarDays className="size-3" />
+      {formatDue(dueDate)}
+    </span>
+  );
+}
+
+export const Estimate = ({ points }: { points: number }) => (
+  <span
+    title={`${points} story points`}
+    className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-subtle px-1.5 text-[11px] font-semibold text-muted"
+  >
+    {points}
+  </span>
+);
+
+export type DropSide = 'before' | 'after';
+
+export function TaskCard({
+  task,
+  draggable,
+  onDragStart,
+  onDragEnd,
+  onDragOver,
+  indicator,
+  showEpic = true,
+}: {
+  task: task_card$key;
+  draggable?: boolean;
+  onDragStart?: (ref: string) => void;
+  onDragEnd?: () => void;
+  onDragOver?: (ref: string, side: DropSide) => void;
+  indicator?: DropSide | null;
+  showEpic?: boolean;
+}) {
+  const data = useFragment(taskCardFragment, task);
+  return (
+    <div
+      className="relative"
+      onDragOver={(event) => {
+        if (!onDragOver) {
+          return;
+        }
+        const box = event.currentTarget.getBoundingClientRect();
+        onDragOver(data.ref, event.clientY < box.top + box.height / 2 ? 'before' : 'after');
+      }}
+    >
+      {indicator ? (
+        <span
+          className={cn(
+            'pointer-events-none absolute inset-x-0 z-10 h-0.5 rounded-full bg-accent',
+            indicator === 'before' ? '-top-1.5' : '-bottom-1.5',
+          )}
+        />
+      ) : null}
+      <Link
+        to={`/tasks/${data.ref}`}
+        draggable={draggable}
+        onDragStart={(event) => {
+          event.dataTransfer.setData('text/plain', data.ref);
+          event.dataTransfer.effectAllowed = 'move';
+          onDragStart?.(data.ref);
+        }}
+        onDragEnd={onDragEnd}
+        className="block rounded-md border border-line bg-panel p-2.5 shadow-xs transition-colors hover:bg-subtle/60"
+      >
+        <div className="text-sm leading-snug">{data.title}</div>
+        {data.labels.length || (showEpic && data.parent) ? (
+          <div className="mt-2 flex flex-wrap items-center gap-1">
+            {showEpic && data.parent ? (
+              <span
+                title={`${data.parent.ref} ${data.parent.title}`}
+                className="inline-flex max-w-40 items-center rounded bg-violet-500/15 px-1.5 py-0.5 text-[11px] font-medium text-violet-700 dark:text-violet-300"
+              >
+                <span className="truncate">{data.parent.title}</span>
+              </span>
+            ) : null}
+            {data.labels.map((label) => (
+              <LabelBadge key={label} label={label} />
+            ))}
+          </div>
+        ) : null}
+        <div className="mt-2.5 flex items-center gap-1.5">
+          <TypeIcon type={data.type} />
+          <span
+            className={cn('font-mono text-xs text-muted', data.status === 'DONE' && 'line-through')}
+          >
+            {data.ref}
+          </span>
+          {data.blocked ? (
+            <span title="waiting on another task" className="text-warn">
+              <Lock className="size-3.5" />
+            </span>
+          ) : null}
+          {data.dueDate ? <DueBadge dueDate={data.dueDate} status={data.status} /> : null}
+          <span className="ml-auto flex items-center gap-1.5">
+            {data.estimate !== null && data.estimate !== undefined ? (
+              <Estimate points={data.estimate} />
+            ) : null}
+            <PriorityIcon priority={data.priority} />
+            {data.assignees.length ? (
+              <span className="flex -space-x-1.5">
+                {data.assignees.slice(0, 3).map((assignee) => (
+                  <Avatar key={`${assignee.kind}:${assignee.name}`} {...assignee} />
+                ))}
+              </span>
+            ) : null}
+          </span>
+        </div>
+      </Link>
+    </div>
+  );
+}
+
+export function Header({
+  crumb,
+  title,
+  actions,
+}: {
+  crumb?: React.ReactNode;
+  title: React.ReactNode;
+  actions?: React.ReactNode;
+}) {
+  return (
+    <header className="border-b border-line bg-panel pb-5">
+      <div className="mx-auto max-w-[1800px] px-6 pt-5">
+        {crumb ? (
+          <nav className="mb-2 flex items-center gap-1.5 text-xs text-muted">{crumb}</nav>
+        ) : null}
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="min-w-0 text-xl font-semibold tracking-tight">{title}</h1>
+          <div className="ml-auto flex items-center gap-2">{actions}</div>
+        </div>
+      </div>
+    </header>
+  );
+}

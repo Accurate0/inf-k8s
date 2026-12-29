@@ -24,7 +24,12 @@ test(
     const stopOther = await two.subscribe('home', (event) => other.push(event));
     await new Promise((resolve) => setTimeout(resolve, 100));
 
-    const event: BoardEvent = { board: 'k8s', taskId: 't', kind: 'note', actor: 'anurag/claude' };
+    const event: BoardEvent = {
+      board: 'k8s',
+      taskId: 't',
+      kind: 'commented',
+      actor: 'anurag/claude',
+    };
     await one.publish(event);
     await arrived;
 
