@@ -1,7 +1,7 @@
-import { ChevronDown, ChevronRight, Plus, Search, Settings, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, Columns3, List, Plus, Search, Settings, X } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { graphql, useLazyLoadQuery } from 'react-relay';
-import { Navigate, useNavigate } from 'react-router';
+import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { Button, Card, Empty } from '@/components/ui';
 import { useAction } from '@/lib/action';
 import { cn } from '@/lib/cn';
@@ -35,6 +35,7 @@ import {
   useBoardEvents,
   WRITE,
 } from './task';
+import { TaskList } from './TaskList';
 
 const moveTask = graphql`
   mutation TasksPageMoveMutation(
@@ -105,6 +106,9 @@ export function TasksPage({ board }: { board?: string }) {
               labels
               rank
               estimate
+              dueDate
+              updatedAt
+              blocked
               parent {
                 ref
                 title
@@ -256,6 +260,8 @@ function Board({
   refresh: () => void;
 }) {
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const view = params.get('view') === 'list' ? 'list' : 'board';
   const [search, setSearch] = useState('');
   const [assignee, setAssignee] = useState('');
   const [label, setLabel] = useState('');
@@ -386,6 +392,40 @@ function Board({
       />
       <div className="mx-auto max-w-[1800px] space-y-4 p-6">
         <div className="flex flex-wrap items-center gap-3">
+          <div className="flex h-8 overflow-hidden rounded-md border border-line bg-panel text-sm">
+            {(
+              [
+                ['board', 'Board', Columns3],
+                ['list', 'List', List],
+              ] as const
+            ).map(([key, name, Icon]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() =>
+                  setParams(
+                    (current) => {
+                      const next = new URLSearchParams(current);
+                      if (key === 'list') {
+                        next.set('view', 'list');
+                      } else {
+                        next.delete('view');
+                      }
+                      return next;
+                    },
+                    { replace: true },
+                  )
+                }
+                className={cn(
+                  'flex items-center gap-1.5 px-2.5',
+                  view === key ? 'bg-subtle font-medium text-fg' : 'text-muted hover:text-fg',
+                )}
+              >
+                <Icon className="size-4" />
+                {name}
+              </button>
+            ))}
+          </div>
           <label className="flex h-8 w-64 items-center gap-2 rounded-md border border-line bg-panel px-2.5 text-sm">
             <Search className="size-4 text-muted" />
             <input
@@ -463,129 +503,145 @@ function Board({
           />
         ) : null}
 
-        <div className="overflow-x-auto">
-          <div
-            className="grid gap-3"
-            style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(15rem, 1fr))` }}
-          >
-            {columns.map((status) => {
-              const list = shown.filter((task) => task.status === status);
-              const total = points(list);
+        {view === 'list' ? (
+          <TaskList
+            groups={lanes.map((lane) => ({
+              ...lane,
+              tasks: lane.tasks.filter((task) => columns.includes(task.status as Status)),
+            }))}
+            showEpic={group !== 'epic'}
+            onStatus={
+              move.allowed
+                ? (ref, status) =>
+                    move.run({ ref, status }, `${ref} moved to ${STATUS_LABEL[status]}`)
+                : undefined
+            }
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <div
+              className="grid gap-3"
+              style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(15rem, 1fr))` }}
+            >
+              {columns.map((status) => {
+                const list = shown.filter((task) => task.status === status);
+                const total = points(list);
+                return (
+                  <header
+                    key={status}
+                    className="flex items-center gap-2 rounded-md bg-subtle/60 px-3 py-2 text-xs font-semibold tracking-wide text-muted uppercase"
+                  >
+                    <StatusDot status={status} />
+                    {STATUS_LABEL[status]}
+                    <span className="font-mono">{list.length}</span>
+                    {total ? (
+                      <span className="ml-auto font-mono normal-case" title="story points">
+                        {total} pts
+                      </span>
+                    ) : null}
+                  </header>
+                );
+              })}
+            </div>
+
+            {lanes.map((lane) => {
+              const closed = collapsed.has(lane.key);
               return (
-                <header
-                  key={status}
-                  className="flex items-center gap-2 rounded-md bg-subtle/60 px-3 py-2 text-xs font-semibold tracking-wide text-muted uppercase"
-                >
-                  <StatusDot status={status} />
-                  {STATUS_LABEL[status]}
-                  <span className="font-mono">{list.length}</span>
-                  {total ? (
-                    <span className="ml-auto font-mono normal-case" title="story points">
-                      {total} pts
-                    </span>
+                <div key={lane.key} className="mt-3">
+                  {lane.title !== null ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCollapsed((set) => {
+                          const next = new Set(set);
+                          if (next.has(lane.key)) {
+                            next.delete(lane.key);
+                          } else {
+                            next.add(lane.key);
+                          }
+                          return next;
+                        })
+                      }
+                      className="mb-2 flex items-center gap-2 text-sm font-medium"
+                    >
+                      {closed ? (
+                        <ChevronRight className="size-4 text-muted" />
+                      ) : (
+                        <ChevronDown className="size-4 text-muted" />
+                      )}
+                      {lane.title}
+                      <span className="text-xs font-normal text-muted">
+                        {lane.tasks.length} {lane.tasks.length === 1 ? 'issue' : 'issues'}
+                      </span>
+                    </button>
                   ) : null}
-                </header>
+                  {closed ? null : (
+                    <div
+                      className="grid gap-3"
+                      style={{
+                        gridTemplateColumns: `repeat(${columns.length}, minmax(15rem, 1fr))`,
+                      }}
+                    >
+                      {columns.map((status) => {
+                        const list = lane.tasks.filter((task) => task.status === status);
+                        const here = target?.status === status && target.lane === lane.key;
+                        return (
+                          <section
+                            key={status}
+                            onDragOver={(event) => {
+                              if (!dragging) {
+                                return;
+                              }
+                              event.preventDefault();
+                              if (!here || (!list.length && target?.ref)) {
+                                setTarget({ status, lane: lane.key });
+                              }
+                            }}
+                            onDrop={(event) => {
+                              event.preventDefault();
+                              drop(list);
+                            }}
+                            className={cn(
+                              'flex min-h-32 flex-col gap-2 rounded-md bg-subtle/30 p-1.5 transition-colors',
+                              here && 'bg-accent/5 ring-1 ring-accent/40',
+                            )}
+                          >
+                            {list.map((task) => (
+                              <TaskCard
+                                key={task.id}
+                                task={task}
+                                showEpic={group !== 'epic'}
+                                draggable={move.allowed}
+                                onDragStart={setDragging}
+                                onDragEnd={endDrag}
+                                onDragOver={(ref, side) => {
+                                  if (
+                                    dragging &&
+                                    (target?.ref !== ref ||
+                                      target.side !== side ||
+                                      target.status !== status ||
+                                      target.lane !== lane.key)
+                                  ) {
+                                    setTarget({ status, lane: lane.key, ref, side });
+                                  }
+                                }}
+                                indicator={
+                                  here && target?.ref === task.ref && dragging !== task.ref
+                                    ? target.side
+                                    : null
+                                }
+                              />
+                            ))}
+                          </section>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
-
-          {lanes.map((lane) => {
-            const closed = collapsed.has(lane.key);
-            return (
-              <div key={lane.key} className="mt-3">
-                {lane.title !== null ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCollapsed((set) => {
-                        const next = new Set(set);
-                        if (next.has(lane.key)) {
-                          next.delete(lane.key);
-                        } else {
-                          next.add(lane.key);
-                        }
-                        return next;
-                      })
-                    }
-                    className="mb-2 flex items-center gap-2 text-sm font-medium"
-                  >
-                    {closed ? (
-                      <ChevronRight className="size-4 text-muted" />
-                    ) : (
-                      <ChevronDown className="size-4 text-muted" />
-                    )}
-                    {lane.title}
-                    <span className="text-xs font-normal text-muted">
-                      {lane.tasks.length} {lane.tasks.length === 1 ? 'issue' : 'issues'}
-                    </span>
-                  </button>
-                ) : null}
-                {closed ? null : (
-                  <div
-                    className="grid gap-3"
-                    style={{
-                      gridTemplateColumns: `repeat(${columns.length}, minmax(15rem, 1fr))`,
-                    }}
-                  >
-                    {columns.map((status) => {
-                      const list = lane.tasks.filter((task) => task.status === status);
-                      const here = target?.status === status && target.lane === lane.key;
-                      return (
-                        <section
-                          key={status}
-                          onDragOver={(event) => {
-                            if (!dragging) {
-                              return;
-                            }
-                            event.preventDefault();
-                            if (!here || (!list.length && target?.ref)) {
-                              setTarget({ status, lane: lane.key });
-                            }
-                          }}
-                          onDrop={(event) => {
-                            event.preventDefault();
-                            drop(list);
-                          }}
-                          className={cn(
-                            'flex min-h-32 flex-col gap-2 rounded-md bg-subtle/30 p-1.5 transition-colors',
-                            here && 'bg-accent/5 ring-1 ring-accent/40',
-                          )}
-                        >
-                          {list.map((task) => (
-                            <TaskCard
-                              key={task.id}
-                              task={task}
-                              showEpic={group !== 'epic'}
-                              draggable={move.allowed}
-                              onDragStart={setDragging}
-                              onDragEnd={endDrag}
-                              onDragOver={(ref, side) => {
-                                if (
-                                  dragging &&
-                                  (target?.ref !== ref ||
-                                    target.side !== side ||
-                                    target.status !== status ||
-                                    target.lane !== lane.key)
-                                ) {
-                                  setTarget({ status, lane: lane.key, ref, side });
-                                }
-                              }}
-                              indicator={
-                                here && target?.ref === task.ref && dragging !== task.ref
-                                  ? target.side
-                                  : null
-                              }
-                            />
-                          ))}
-                        </section>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+        )}
       </div>
     </div>
   );

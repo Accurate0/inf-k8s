@@ -83,7 +83,6 @@ const LABEL_COLORS = [
   'bg-indigo-500/15 text-indigo-700 ring-indigo-500/30 dark:text-indigo-300',
 ];
 
-// the same label keeps the same colour everywhere
 export function labelColor(label: string): string {
   let hash = 0;
   for (const char of label) {
@@ -94,7 +93,6 @@ export function labelColor(label: string): string {
 
 export const isTaskRef = (value: string) => /^[a-z][a-z0-9]*-\d+$/i.test(value);
 
-// ranks compare by code unit, as the service's C collation does
 export const byRank = <T extends { readonly rank: string }>(a: T, b: T) =>
   a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0;
 
@@ -138,7 +136,6 @@ export const taskCardFragment = graphql`
   }
 `;
 
-// changed tasks refresh in place through the store; a new task or a new shape of the board means a refetch
 export function useBoardEvents(board: string | undefined, onStructure: () => void) {
   const config = useMemo<GraphQLSubscriptionConfig<taskBoardEventsSubscription>>(
     () => ({
