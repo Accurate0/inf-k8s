@@ -9,6 +9,7 @@ configMapGenerator:
       - supergraph/supergraph.graphql
       - supergraph/persisted-documents.json
       - supergraph/scopes.json
+      - supergraph/mcp.graphql
   - name: graph-router-dashboard
     namespace: graph
     files:

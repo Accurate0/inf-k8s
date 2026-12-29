@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-12-29T11:18:13.795Z
+# generated at 2026-12-29T12:08:33.860Z
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/helm.toolkit.fluxcd.io/helmrelease_v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -106,6 +106,8 @@ spec:
                   path: supergraph/persisted-documents.json
                 - key: scopes.json
                   path: supergraph/scopes.json
+                - key: mcp.graphql
+                  path: supergraph/mcp.graphql
         volumeMounts:
           - name: config
             mountPath: /etc/graph
@@ -148,6 +150,8 @@ spec:
                   path: supergraph/persisted-documents.json
                 - key: scopes.json
                   path: supergraph/scopes.json
+                - key: mcp.graphql
+                  path: supergraph/mcp.graphql
         volumeMounts:
           - name: config
             mountPath: /etc/graph
@@ -252,6 +256,12 @@ spec:
               - path:
                   type: PathPrefix
                   value: /v1/graphql
+              - path:
+                  type: PathPrefix
+                  value: /v1/mcp
+              - path:
+                  type: PathPrefix
+                  value: /.well-known/oauth-protected-resource
             timeouts:
               request: 0s
 ---

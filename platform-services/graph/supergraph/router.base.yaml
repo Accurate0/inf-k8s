@@ -105,5 +105,12 @@ plugins:
         anonymous: {budget: 5000, per: 1m}
   anonymous:
     enabled: true
+  mcp:
+    enabled: true
+    config:
+      resource: https://graph.ortzi.cloud/v1/mcp
+      authorization_servers: ["https://idm.anurag.sh/oauth2/openid/graph"]
+      scopes: [openid, email, profile, groups]
+      operations: /etc/graph/supergraph/mcp.graphql
 laboratory:
   enabled: false

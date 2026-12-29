@@ -13,6 +13,7 @@ resources:
       - supergraph/supergraph.graphql
       - supergraph/persisted-documents.json
       - supergraph/scopes.json
+      - supergraph/mcp.graphql
   - {name: passport, type: secret, secretName: graph-passport-secrets, generate: {SEED: {length: 64, symbols: 0}}}
   - {name: supergraph, type: bucket, provider: garage, bucket: graph-supergraph, secretName: supergraph-bucket-secrets}
   - {name: traces, type: platform, export: tracing}
@@ -33,7 +34,7 @@ resources:
     gateways:
       - {gateway: internal-gateway, hosts: [graph.ortzi.cloud], dns: {provider: cloudflare, proxied: false}}
     backend: {name: router, port: 80}
-    paths: [/v1/graphql]
+    paths: [/v1/graphql, /v1/mcp, /.well-known/oauth-protected-resource]
     timeouts: {request: 0s}
   - name: graph
     type: oidc
