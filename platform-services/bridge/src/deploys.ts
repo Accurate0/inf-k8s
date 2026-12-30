@@ -55,10 +55,28 @@ export function schemaApps(schema: GraphQLSchema): () => Promise<AppState[]> {
 
   return async () => {
     const result = await execute({ schema, document: QUERY, contextValue: { principal } });
-    if (result.errors?.length) {
-      throw new Error(result.errors.map((error) => error.message).join('; '));
+    const apps = ((result.data as { fluxApps?: AppState[] } | null)?.fluxApps ?? []) as AppState[];
+    if (!result.errors?.length) {
+      return apps;
     }
-    return ((result.data as { fluxApps?: AppState[] } | null)?.fluxApps ?? []) as AppState[];
+
+    const failed = new Set<number>();
+    const reasons = new Map<string, number>();
+    for (const error of result.errors) {
+      const [root, index] = error.path ?? [];
+      if (root !== 'fluxApps' || typeof index !== 'number') {
+        throw new Error(error.message);
+      }
+      failed.add(index);
+      const cause =
+        (error.originalError?.cause as { code?: string; message?: string } | undefined) ?? {};
+      const reason = `${error.path!.slice(2).join('.')}: ${error.message}${cause.code || cause.message ? ` (${cause.code ?? cause.message})` : ''}`;
+      reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
+    }
+    console.error(
+      `deploys: skipped ${failed.size} apps: ${[...reasons].map(([reason, count]) => `${reason} ×${count}`).join('; ')}`,
+    );
+    return apps.filter((app, index) => app && !failed.has(index));
   };
 }
 

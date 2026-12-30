@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
-import { type AppState, DeployNotifier, liveHeads } from '../src/deploys.ts';
+import { buildSchema } from 'graphql';
+import { type AppState, DeployNotifier, liveHeads, schemaApps } from '../src/deploys.ts';
 
 const SHA = '0132e744c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6';
 
@@ -78,4 +79,55 @@ test('the notifier posts each live state once and retries failures', async () =>
   states = [app({ revision: 'b'.repeat(40) }), app({ name: 'console' })];
   assert.equal(await notifier.check(), 2);
   assert.equal(posts.length, 4);
+});
+
+test('apps whose fields fail are skipped, the rest still come back', async () => {
+  const schema = buildSchema(`
+    type Image { repository: String! selectedTag: String runningTags: [String!]! stage: String }
+    type App { name: String! ready: Boolean! reconciling: Boolean! suspended: Boolean! revision: String images: [Image!]! }
+    type Query { fluxApps: [App!]! }
+  `);
+  const image = (stage: () => string | null) => ({
+    repository: 'registry.anurag.sh/containers/x',
+    selectedTag: 'v1',
+    runningTags: ['v1'],
+    stage,
+  });
+  schema.getQueryType()!.getFields().fluxApps!.resolve = () => [
+    {
+      name: 'good',
+      ready: true,
+      reconciling: false,
+      suspended: false,
+      revision: `main@sha1:${SHA}`,
+      images: [image(() => 'LIVE')],
+    },
+    {
+      name: 'broken',
+      ready: true,
+      reconciling: false,
+      suspended: false,
+      revision: `main@sha1:${SHA}`,
+      images: [
+        image(() => {
+          throw new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } });
+        }),
+      ],
+    },
+  ];
+
+  const logged: string[] = [];
+  const original = console.error;
+  console.error = (message: string) => logged.push(message);
+  try {
+    const apps = await schemaApps(schema)();
+    assert.deepEqual(
+      apps.map((one) => one.name),
+      ['good'],
+    );
+  } finally {
+    console.error = original;
+  }
+  assert.equal(logged.length, 1);
+  assert.match(logged[0]!, /skipped 1 apps: images\.0\.stage: fetch failed \(ECONNRESET\) ×1/);
 });
