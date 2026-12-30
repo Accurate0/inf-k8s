@@ -1,4 +1,5 @@
 import { Authenticator, parseConfig } from './auth.ts';
+import { DeployNotifier, schemaApps } from './deploys.ts';
 import { Forgejo } from './forgejo.ts';
 import { Kubernetes, watched } from './kubernetes.ts';
 import { Logs } from './logs.ts';
@@ -58,15 +59,28 @@ const schema = executableSchema(
     buildRepository: env('BUILD_REPOSITORY', 'anurag/k8s'),
   }),
 );
+const deploys =
+  process.env.TASKS_HOOK_URL && process.env.TASKS_HOOK_TOKEN
+    ? new DeployNotifier({
+        url: process.env.TASKS_HOOK_URL,
+        token: process.env.TASKS_HOOK_TOKEN,
+        buildRepository: env('BUILD_REPOSITORY', 'anurag/k8s'),
+        apps: schemaApps(schema),
+        changes: kubernetes.changes,
+      })
+    : undefined;
+
 const auth = new Authenticator(parseConfig(process.env.SUBGRAPH_AUTH));
 const port = Number(env('PORT', '4000'));
 
 const app = server(schema, auth);
 await app.listen({ port, host: '0.0.0.0' });
 console.log(`listening on :${port}`);
+deploys?.start();
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
+    deploys?.stop();
     kubernetes.stop();
     void app
       .close()
