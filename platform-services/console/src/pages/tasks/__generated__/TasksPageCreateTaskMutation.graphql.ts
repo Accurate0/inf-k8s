@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<012d772ad25af05097e65a05f338a696>>
+ * @generated SignedSource<<8081a710f3edc72d8af9a2e444034fb6>>
  * @lightSyntaxTransform
  */
 
@@ -14,6 +14,7 @@ export type TasksStatus = "BACKLOG" | "CANCELLED" | "DONE" | "IN_PROGRESS" | "RE
 export type TasksType = "BUG" | "EPIC" | "STORY" | "TASK" | "%future added value";
 export type TasksCreateTaskInput = {
   agent?: string | null | undefined;
+  applications?: ReadonlyArray<string>;
   assignees?: ReadonlyArray<TasksAssigneeInput>;
   blockedBy?: ReadonlyArray<string>;
   board: string;

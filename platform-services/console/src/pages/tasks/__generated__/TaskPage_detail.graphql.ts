@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<bb056200e3d96c2e7aa838493b0f507c>>
+ * @generated SignedSource<<bb710b785e3b1da68f63f2834f158c91>>
  * @lightSyntaxTransform
  */
 
@@ -16,6 +16,9 @@ export type TasksStatus = "BACKLOG" | "CANCELLED" | "DONE" | "IN_PROGRESS" | "RE
 export type TasksType = "BUG" | "EPIC" | "STORY" | "TASK" | "%future added value";
 import { FragmentRefs } from "relay-runtime";
 export type TaskPage_detail$data = {
+  readonly applications: ReadonlyArray<{
+    readonly name: string;
+  }>;
   readonly assignees: ReadonlyArray<{
     readonly assignedAt: string;
     readonly assignedBy: string;
@@ -165,28 +168,28 @@ v7 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "estimate",
+  "name": "name",
   "storageKey": null
 },
 v8 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "createdAt",
+  "name": "estimate",
   "storageKey": null
 },
 v9 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "updatedAt",
+  "name": "createdAt",
   "storageKey": null
 },
 v10 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "name",
+  "name": "updatedAt",
   "storageKey": null
 },
 v11 = {
@@ -232,6 +235,18 @@ return {
     {
       "alias": null,
       "args": null,
+      "concreteType": "FluxApp",
+      "kind": "LinkedField",
+      "name": "applications",
+      "plural": true,
+      "selections": [
+        (v7/*:: as any*/)
+      ],
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
       "kind": "ScalarField",
       "name": "blocked",
       "storageKey": null
@@ -243,7 +258,7 @@ return {
       "name": "dueDate",
       "storageKey": null
     },
-    (v7/*:: as any*/),
+    (v8/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -251,8 +266,8 @@ return {
       "name": "createdBy",
       "storageKey": null
     },
-    (v8/*:: as any*/),
     (v9/*:: as any*/),
+    (v10/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -268,7 +283,7 @@ return {
           "name": "key",
           "storageKey": null
         },
-        (v10/*:: as any*/)
+        (v7/*:: as any*/)
       ],
       "storageKey": null
     },
@@ -301,7 +316,7 @@ return {
         (v3/*:: as any*/),
         (v5/*:: as any*/),
         (v6/*:: as any*/),
-        (v7/*:: as any*/),
+        (v8/*:: as any*/),
         {
           "alias": null,
           "args": null,
@@ -311,7 +326,7 @@ return {
           "plural": true,
           "selections": [
             (v11/*:: as any*/),
-            (v10/*:: as any*/)
+            (v7/*:: as any*/)
           ],
           "storageKey": null
         }
@@ -327,7 +342,7 @@ return {
       "plural": true,
       "selections": [
         (v11/*:: as any*/),
-        (v10/*:: as any*/),
+        (v7/*:: as any*/),
         {
           "alias": null,
           "args": null,
@@ -455,8 +470,8 @@ return {
           "name": "editable",
           "storageKey": null
         },
-        (v8/*:: as any*/),
-        (v9/*:: as any*/)
+        (v9/*:: as any*/),
+        (v10/*:: as any*/)
       ],
       "storageKey": null
     },
@@ -490,7 +505,7 @@ return {
           "name": "detail",
           "storageKey": null
         },
-        (v8/*:: as any*/)
+        (v9/*:: as any*/)
       ],
       "storageKey": "events(first:100)"
     }
@@ -500,6 +515,6 @@ return {
 };
 })();
 
-(node as any).hash = "4a2430cd10e534d580eaacb44db3e3e8";
+(node as any).hash = "afe868f57b026b649a43f1201482f961";
 
 export default node;

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<187628e5cff1f2fc1e40e14804fa7af5>>
+ * @generated SignedSource<<a92521acae17a9d3314f5ff5bf6e6abe>>
  * @lightSyntaxTransform
  */
 
@@ -435,7 +435,20 @@ return {
                         ],
                         "storageKey": null
                       },
-                      (v20/*:: as any*/)
+                      (v20/*:: as any*/),
+                      {
+                        "alias": null,
+                        "args": null,
+                        "concreteType": "FluxApp",
+                        "kind": "LinkedField",
+                        "name": "applications",
+                        "plural": true,
+                        "selections": [
+                          (v2/*:: as any*/),
+                          (v4/*:: as any*/)
+                        ],
+                        "storageKey": null
+                      }
                     ],
                     "storageKey": null
                   }
@@ -450,12 +463,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "3c8aeedf54ce33e48cee0286466691c3",
+    "cacheID": "011ed9c9ea58004ead5a019fdf365c8a",
     "id": null,
     "metadata": {},
     "name": "TasksPageQuery",
     "operationKind": "query",
-    "text": "query TasksPageQuery(\n  $board: String!\n  $hasBoard: Boolean!\n) {\n  tasksUsers(includeDisabled: true) {\n    kind\n    name\n    displayName\n    disabled\n  }\n  tasksBoards {\n    id\n    key\n    name\n    repo\n  }\n  tasksTasks(filter: {board: $board}, first: 500) @include(if: $hasBoard) {\n    totalCount\n    edges {\n      node {\n        id\n        ref\n        type\n        title\n        body\n        status\n        priority\n        labels\n        rank\n        estimate\n        dueDate\n        updatedAt\n        blocked\n        parent {\n          ref\n          title\n          type\n          id\n        }\n        assignees {\n          kind\n          name\n        }\n        ...task_card\n      }\n    }\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    type\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
+    "text": "query TasksPageQuery(\n  $board: String!\n  $hasBoard: Boolean!\n) {\n  tasksUsers(includeDisabled: true) {\n    kind\n    name\n    displayName\n    disabled\n  }\n  tasksBoards {\n    id\n    key\n    name\n    repo\n  }\n  tasksTasks(filter: {board: $board}, first: 500) @include(if: $hasBoard) {\n    totalCount\n    edges {\n      node {\n        id\n        ref\n        type\n        title\n        body\n        status\n        priority\n        labels\n        rank\n        estimate\n        dueDate\n        updatedAt\n        blocked\n        parent {\n          ref\n          title\n          type\n          id\n        }\n        assignees {\n          kind\n          name\n        }\n        ...task_card\n      }\n    }\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  applications {\n    name\n    id\n  }\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    type\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
   }
 };
 })();

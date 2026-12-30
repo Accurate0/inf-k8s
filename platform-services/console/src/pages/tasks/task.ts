@@ -121,6 +121,9 @@ export const taskCardFragment = graphql`
     status
     priority
     labels
+    applications {
+      name
+    }
     blocked
     rank
     dueDate

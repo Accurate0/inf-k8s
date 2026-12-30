@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<e1cd311b2d356971d97d306b36819a87>>
+ * @generated SignedSource<<0e0df72098eaa4de4066684907ff0404>>
  * @lightSyntaxTransform
  */
 
@@ -96,6 +96,13 @@ v8 = {
   "kind": "ScalarField",
   "name": "title",
   "storageKey": null
+},
+v9 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "name",
+  "storageKey": null
 };
 return {
   "fragment": {
@@ -176,6 +183,19 @@ return {
           {
             "alias": null,
             "args": null,
+            "concreteType": "FluxApp",
+            "kind": "LinkedField",
+            "name": "applications",
+            "plural": true,
+            "selections": [
+              (v9/*:: as any*/),
+              (v5/*:: as any*/)
+            ],
+            "storageKey": null
+          },
+          {
+            "alias": null,
+            "args": null,
             "kind": "ScalarField",
             "name": "blocked",
             "storageKey": null
@@ -238,13 +258,7 @@ return {
                 "name": "kind",
                 "storageKey": null
               },
-              {
-                "alias": null,
-                "args": null,
-                "kind": "ScalarField",
-                "name": "name",
-                "storageKey": null
-              }
+              (v9/*:: as any*/)
             ],
             "storageKey": null
           }
@@ -254,12 +268,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "3f405ffbed064e9ab6541522bad2fd00",
+    "cacheID": "ad38c4ebd17f6f0ac72ab63a8b2c6660",
     "id": null,
     "metadata": {},
     "name": "TasksPageMoveMutation",
     "operationKind": "mutation",
-    "text": "mutation TasksPageMoveMutation(\n  $ref: String!\n  $status: TasksStatus\n  $after: String\n  $before: String\n) {\n  tasksMoveTask(ref: $ref, status: $status, after: $after, before: $before) {\n    ...task_card\n    id\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    type\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
+    "text": "mutation TasksPageMoveMutation(\n  $ref: String!\n  $status: TasksStatus\n  $after: String\n  $before: String\n) {\n  tasksMoveTask(ref: $ref, status: $status, after: $after, before: $before) {\n    ...task_card\n    id\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  applications {\n    name\n    id\n  }\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    type\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
   }
 };
 })();

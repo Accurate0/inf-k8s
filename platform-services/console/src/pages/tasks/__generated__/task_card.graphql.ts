@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<f62c099c7cb3726d851da02d33157e4d>>
+ * @generated SignedSource<<829224df10be04464e4d30e14d34fece>>
  * @lightSyntaxTransform
  */
 
@@ -14,6 +14,9 @@ export type TasksStatus = "BACKLOG" | "CANCELLED" | "DONE" | "IN_PROGRESS" | "RE
 export type TasksType = "BUG" | "EPIC" | "STORY" | "TASK" | "%future added value";
 import { FragmentRefs } from "relay-runtime";
 export type task_card$data = {
+  readonly applications: ReadonlyArray<{
+    readonly name: string;
+  }>;
   readonly assignees: ReadonlyArray<{
     readonly kind: TasksAssigneeKind;
     readonly name: string;
@@ -63,6 +66,13 @@ v2 = {
   "kind": "ScalarField",
   "name": "title",
   "storageKey": null
+},
+v3 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "name",
+  "storageKey": null
 };
 return {
   "argumentDefinitions": [],
@@ -99,6 +109,18 @@ return {
       "args": null,
       "kind": "ScalarField",
       "name": "labels",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "FluxApp",
+      "kind": "LinkedField",
+      "name": "applications",
+      "plural": true,
+      "selections": [
+        (v3/*:: as any*/)
+      ],
       "storageKey": null
     },
     {
@@ -165,13 +187,7 @@ return {
           "name": "kind",
           "storageKey": null
         },
-        {
-          "alias": null,
-          "args": null,
-          "kind": "ScalarField",
-          "name": "name",
-          "storageKey": null
-        }
+        (v3/*:: as any*/)
       ],
       "storageKey": null
     }
@@ -181,6 +197,6 @@ return {
 };
 })();
 
-(node as any).hash = "84e505d7e6a3c980722cb102fee8834c";
+(node as any).hash = "6422c9db44ba90b2f95397d999f32fa2";
 
 export default node;

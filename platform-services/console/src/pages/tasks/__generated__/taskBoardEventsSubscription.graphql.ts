@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<c650ccd2804249c0e5dc4b6bf31fb981>>
+ * @generated SignedSource<<7c7fa1a0edca3ed390b23f4e24cb0cf3>>
  * @lightSyntaxTransform
  */
 
@@ -121,6 +121,13 @@ v9 = {
   "kind": "ScalarField",
   "name": "type",
   "storageKey": null
+},
+v10 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "name",
+  "storageKey": null
 };
 return {
   "fragment": {
@@ -216,6 +223,19 @@ return {
               {
                 "alias": null,
                 "args": null,
+                "concreteType": "FluxApp",
+                "kind": "LinkedField",
+                "name": "applications",
+                "plural": true,
+                "selections": [
+                  (v10/*:: as any*/),
+                  (v5/*:: as any*/)
+                ],
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
                 "kind": "ScalarField",
                 "name": "blocked",
                 "storageKey": null
@@ -272,13 +292,7 @@ return {
                 "plural": true,
                 "selections": [
                   (v2/*:: as any*/),
-                  {
-                    "alias": null,
-                    "args": null,
-                    "kind": "ScalarField",
-                    "name": "name",
-                    "storageKey": null
-                  }
+                  (v10/*:: as any*/)
                 ],
                 "storageKey": null
               },
@@ -293,12 +307,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "196165f3b5daffa9cb5cb75294c28f1e",
+    "cacheID": "dc301088054bd911a4f06bf00bee119e",
     "id": null,
     "metadata": {},
     "name": "taskBoardEventsSubscription",
     "operationKind": "subscription",
-    "text": "subscription taskBoardEventsSubscription(\n  $board: String!\n) {\n  tasksBoardEvents(board: $board) {\n    kind\n    actor\n    task {\n      ...task_card\n      body\n      links {\n        id\n        kind\n        ref\n        url\n        title\n      }\n      id\n    }\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    type\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
+    "text": "subscription taskBoardEventsSubscription(\n  $board: String!\n) {\n  tasksBoardEvents(board: $board) {\n    kind\n    actor\n    task {\n      ...task_card\n      body\n      links {\n        id\n        kind\n        ref\n        url\n        title\n      }\n      id\n    }\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  applications {\n    name\n    id\n  }\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    type\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
   }
 };
 })();

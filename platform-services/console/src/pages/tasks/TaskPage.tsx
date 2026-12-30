@@ -3,6 +3,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import Markdown from 'react-markdown';
 import { graphql, useFragment, useLazyLoadQuery } from 'react-relay';
 import { NavLink } from 'react-router';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { Button, Card, Empty, External, Pill, Tag } from '@/components/ui';
 import { useAction } from '@/lib/action';
 import { cn } from '@/lib/cn';
@@ -27,7 +28,9 @@ import type { TaskPageRemoveLinkMutation } from './__generated__/TaskPageRemoveL
 import type { TaskPageUnassignMutation } from './__generated__/TaskPageUnassignMutation.graphql';
 import type { TaskPageUsersQuery } from './__generated__/TaskPageUsersQuery.graphql';
 import type { TaskPageUpdateMutation } from './__generated__/TaskPageUpdateMutation.graphql';
+import type { TaskPageAppsQuery } from './__generated__/TaskPageAppsQuery.graphql';
 import {
+  AppBadge,
   AssigneeChip,
   Avatar,
   Estimate,
@@ -68,6 +71,9 @@ const detailFragment = graphql`
     status
     priority
     labels
+    applications {
+      name
+    }
     blocked
     dueDate
     estimate
@@ -865,6 +871,13 @@ function Details({ task }: { task: Detail }) {
             onChange={(labels) => save({ labels }, 'labels saved')}
           />
         </Row>
+        <Row label="Applications">
+          <Applications
+            applications={task.applications.map((app) => app.name)}
+            disabled={!update.allowed}
+            onChange={(applications) => save({ applications }, 'applications saved')}
+          />
+        </Row>
         <Row label="Priority">
           <div className="flex items-center gap-1.5">
             <PriorityIcon priority={task.priority} />
@@ -1068,6 +1081,100 @@ function Labels({
         />
       )}
     </div>
+  );
+}
+
+function Applications({
+  applications,
+  disabled,
+  onChange,
+}: {
+  applications: string[];
+  disabled: boolean;
+  onChange: (applications: string[]) => void;
+}) {
+  const [draft, setDraft] = useState('');
+  const add = () => {
+    const next = draft
+      .split(',')
+      .map((name) => name.trim().toLowerCase())
+      .filter((name) => name && !applications.includes(name));
+    setDraft('');
+    if (next.length) {
+      onChange([...applications, ...next]);
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      {applications.length ? (
+        <div className="flex flex-wrap gap-1">
+          {applications.map((name) => (
+            <NavLink key={name} to={`/apps/${name}`} className="max-w-full hover:underline">
+              <AppBadge
+                name={name}
+                onRemove={
+                  disabled
+                    ? undefined
+                    : () => onChange(applications.filter((other) => other !== name))
+                }
+              />
+            </NavLink>
+          ))}
+        </div>
+      ) : null}
+      {disabled ? (
+        applications.length ? null : (
+          <span className="text-muted">None</span>
+        )
+      ) : (
+        <>
+          <input
+            value={draft}
+            list="task-applications"
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ',') {
+                e.preventDefault();
+                add();
+              }
+            }}
+            onBlur={add}
+            placeholder={applications.length ? 'Add application' : 'None; type to add'}
+            className={cn(inputClass, 'h-7 w-full text-xs')}
+          />
+          <ErrorBoundary fallback={() => null}>
+            <Suspense fallback={null}>
+              <AppOptions exclude={applications} />
+            </Suspense>
+          </ErrorBoundary>
+        </>
+      )}
+    </div>
+  );
+}
+
+function AppOptions({ exclude }: { exclude: string[] }) {
+  const data = useLazyLoadQuery<TaskPageAppsQuery>(
+    graphql`
+      query TaskPageAppsQuery {
+        fluxApps {
+          name
+        }
+      }
+    `,
+    {},
+    { fetchPolicy: 'store-or-network' },
+  );
+
+  return (
+    <datalist id="task-applications">
+      {(data.fluxApps ?? [])
+        .filter((app) => !exclude.includes(app.name))
+        .map((app) => (
+          <option key={app.name} value={app.name} />
+        ))}
+    </datalist>
   );
 }
 

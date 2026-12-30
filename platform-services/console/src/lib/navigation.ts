@@ -70,6 +70,7 @@ export const APP_TABS = [
   { id: 'storage', label: 'Storage' },
   { id: 'secrets', label: 'Secrets' },
   { id: 'pulls', label: 'Pull requests' },
+  { id: 'tasks', label: 'Tasks' },
   { id: 'spec', label: 'app.yaml' },
   { id: 'history', label: 'History' },
 ] as const;

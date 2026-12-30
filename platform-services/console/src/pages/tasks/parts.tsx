@@ -1,4 +1,4 @@
-import { Bot, CalendarDays, Lock, X } from 'lucide-react';
+import { Bot, Boxes, CalendarDays, Lock, X } from 'lucide-react';
 import { useFragment } from 'react-relay';
 import { Link, useLocation, type Location, type LinkProps } from 'react-router';
 import { Card, Empty, Tag } from '@/components/ui';
@@ -152,6 +152,25 @@ export function LabelBadge({ label, onRemove }: { label: string; onRemove?: () =
   );
 }
 
+export function AppBadge({ name, onRemove }: { name: string; onRemove?: () => void }) {
+  return (
+    <span className="inline-flex max-w-full items-center gap-1 rounded-md border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-[11px] font-medium text-fg">
+      <Boxes className="size-3 shrink-0 text-accent" />
+      <span className="truncate">{name}</span>
+      {onRemove ? (
+        <button
+          type="button"
+          onClick={onRemove}
+          className="opacity-60 hover:opacity-100"
+          aria-label={`remove application ${name}`}
+        >
+          <X className="size-3" />
+        </button>
+      ) : null}
+    </span>
+  );
+}
+
 export function ParentBadge({
   parent,
 }: {
@@ -252,8 +271,11 @@ export function TaskCard({
           </div>
         ) : null}
         <div className="text-sm leading-snug">{data.title}</div>
-        {data.labels.length ? (
+        {data.labels.length || data.applications.length ? (
           <div className="mt-2 flex flex-wrap items-center gap-1">
+            {data.applications.map((app) => (
+              <AppBadge key={app.name} name={app.name} />
+            ))}
             {data.labels.map((label) => (
               <LabelBadge key={label} label={label} />
             ))}
