@@ -861,6 +861,7 @@
         "graph"
       ],
       "fields": [
+        "FluxApp.tasks",
         "Query.tasksBoard",
         "Query.tasksBoards",
         "Query.tasksTask",

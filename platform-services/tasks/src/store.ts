@@ -80,6 +80,7 @@ export interface NewTask {
   status: Status;
   priority: Priority;
   labels: string[];
+  applications: string[];
   assignees: AssigneeRef[];
   blockedBy: string[];
   type: TaskType;
@@ -93,6 +94,7 @@ export interface TaskChanges {
   body?: string | null;
   priority?: Priority | null;
   labels?: string[] | null;
+  applications?: string[] | null;
   type?: TaskType | null;
   // undefined leaves these alone, null clears them
   parent?: string | null;
@@ -218,6 +220,20 @@ function checkDisplayName(value: string | null): string | null {
 const checkLabels = (labels: string[]) => [
   ...new Set(labels.map((label) => checkName(label, 'a label').toLowerCase())),
 ];
+
+const APPLICATION = /^[a-z0-9][a-z0-9-]{0,62}$/;
+
+function checkApplications(applications: string[]): string[] {
+  const names = [...new Set(applications.map((name) => name.trim().toLowerCase()))];
+  for (const name of names) {
+    if (!APPLICATION.test(name)) {
+      throw invalid(
+        `invalid application ${JSON.stringify(name)}: lowercase letters, digits and dashes, up to 63`,
+      );
+    }
+  }
+  return names;
+}
 
 const blocker = alias(tasks, 'blocker');
 
@@ -563,6 +579,21 @@ export class Store {
     return this.#hydrate(rows);
   }
 
+  async forApplication(name: string, includeClosed: boolean): Promise<TaskView[]> {
+    const rows = await this.#db
+      .select()
+      .from(tasks)
+      .where(
+        and(
+          arrayContains(tasks.applications, [name.toLowerCase()]),
+          includeClosed ? undefined : notInArray(tasks.status, CLOSED),
+        ),
+      )
+      .orderBy(desc(tasks.priority), asc(tasks.rank), asc(tasks.number))
+      .limit(MAX_PAGE);
+    return this.#hydrate(rows);
+  }
+
   comments(taskId: string): Promise<Comment[]> {
     return this.#db
       .select()
@@ -584,6 +615,7 @@ export class Store {
     const actor = actorOf(caller);
     const title = checkTitle(input.title);
     const labels = checkLabels(input.labels);
+    const applications = checkApplications(input.applications);
     const dueDate = checkDueDate(input.dueDate ?? null);
     const estimate = checkEstimate(input.estimate ?? null);
 
@@ -623,6 +655,7 @@ export class Store {
           status: input.status,
           priority: input.priority,
           labels,
+          applications,
           createdBy: actor,
         })
         .returning();
@@ -664,6 +697,9 @@ export class Store {
       }
       if (changes.labels !== undefined && changes.labels !== null) {
         set.labels = checkLabels(changes.labels);
+      }
+      if (changes.applications !== undefined && changes.applications !== null) {
+        set.applications = checkApplications(changes.applications);
       }
       if (changes.type !== undefined && changes.type !== null) {
         set.type = changes.type;

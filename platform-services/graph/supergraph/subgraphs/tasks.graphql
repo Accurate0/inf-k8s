@@ -172,6 +172,10 @@ type TasksTask implements Node @key(fields: "id") {
   priority: TasksPriority!
   labels: [String!]!
   """
+  The Flux apps the task affects.
+  """
+  applications: [FluxApp!]! @listSize(assumedSize: 3)
+  """
   The task this one sits under, usually an epic.
   """
   parent: TasksTask
@@ -282,6 +286,16 @@ type TasksLink {
   The pull request, for links like `anurag/k8s#12`.
   """
   pullRequest: ForgejoPullRequest
+}
+
+type FluxApp @key(fields: "name") {
+  name: String!
+  """
+  Tasks whose applications name this app, most urgent first; open ones unless `includeClosed`.
+  """
+  tasks(includeClosed: Boolean = false): [TasksTask!]!
+    @requiresScopes(scopes: [["tasks:task:read"]])
+    @listSize(assumedSize: 10)
 }
 
 type ForgejoRepository @key(fields: "fullName", resolvable: false) {
@@ -447,6 +461,10 @@ input TasksCreateTaskInput {
   status: TasksStatus! = TODO
   priority: TasksPriority! = MEDIUM
   labels: [String!]! = []
+  """
+  Names of the Flux apps the task affects.
+  """
+  applications: [String!]! = []
   assignees: [TasksAssigneeInput!]! = []
   """
   References of tasks this one waits on.
@@ -470,6 +488,10 @@ input TasksUpdateTaskInput {
   body: String
   priority: TasksPriority
   labels: [String!]
+  """
+  Replaces the whole list of Flux app names.
+  """
+  applications: [String!]
   type: TasksType
   """
   Null clears the parent, due date or estimate; leaving them out keeps them.

@@ -257,6 +257,39 @@ test('entities resolve by global id', { skip }, async () => {
   assert.deepEqual(resolved.body.data._entities, [{ ref: 'k8s-1' }, null]);
 });
 
+test('flux apps resolve to the tasks that affect them', { skip }, async () => {
+  const created = await graphql(CREATE, {
+    input: { board: 'k8s', title: 'app work', applications: ['Tasks'] },
+  });
+  assert.equal(created.body.errors, undefined, JSON.stringify(created.body.errors));
+
+  const resolved = await graphql(
+    `
+      query ($representations: [_Any!]!) {
+        _entities(representations: $representations) {
+          ... on FluxApp {
+            name
+            tasks {
+              ref
+              applications {
+                name
+              }
+            }
+          }
+        }
+      }
+    `,
+    { representations: [{ __typename: 'FluxApp', name: 'tasks' }] },
+  );
+  assert.equal(resolved.body.errors, undefined, JSON.stringify(resolved.body.errors));
+  assert.deepEqual(resolved.body.data._entities, [
+    {
+      name: 'tasks',
+      tasks: [{ ref: 'k8s-1', applications: [{ name: 'tasks' }] }],
+    },
+  ]);
+});
+
 test('board subscriptions push each committed change', { skip }, async () => {
   const principal = {
     kind: 'user',

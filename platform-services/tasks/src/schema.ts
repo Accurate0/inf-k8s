@@ -25,7 +25,7 @@ directive @cost(weight: Int!) on ARGUMENT_DEFINITION | ENUM | FIELD_DEFINITION |
 directive @listSize(assumedSize: Int, slicingArguments: [String!], sizedFields: [String!], requireOneSlicingArgument: Boolean = true) on FIELD_DEFINITION
 scalar _Any
 type _Service { sdl: String! }
-union _Entity = TasksBoard | TasksTask
+union _Entity = TasksBoard | TasksTask | FluxApp
 extend type Query {
   _entities(representations: [_Any!]!): [_Entity]!
   _service: _Service!

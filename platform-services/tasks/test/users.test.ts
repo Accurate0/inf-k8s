@@ -81,6 +81,7 @@ const add = (title: string) =>
       status: 'todo',
       priority: 'medium',
       labels: [],
+      applications: [],
       assignees: [],
       blockedBy: [],
       type: 'task',
@@ -169,6 +170,7 @@ test('renaming an agent carries its assignments and history', { skip }, async ()
       status: 'todo',
       priority: 'medium',
       labels: [],
+      applications: [],
       assignees: [{ kind: 'agent', name: 'claude-code' }],
       blockedBy: [],
       type: 'task',
@@ -209,6 +211,7 @@ test('the migration folds claude-k8s into claude-code', { skip }, async () => {
       status: 'todo',
       priority: 'medium',
       labels: [],
+      applications: [],
       assignees: [
         { kind: 'agent', name: 'claude-k8s' },
         { kind: 'agent', name: 'claude-code' },

@@ -36,6 +36,7 @@ const add = (title: string, overrides: Record<string, unknown> = {}) =>
       status: 'todo',
       priority: 'medium',
       labels: [],
+      applications: [],
       assignees: [],
       blockedBy: [],
       type: 'task',
@@ -62,6 +63,31 @@ test('tasks number per board and log their creation', { skip }, async () => {
   assert.deepEqual(
     events.map((event) => [event.kind, event.actor]),
     [['created', 'anurag']],
+  );
+});
+
+test('applications normalise, replace on edit and list their open tasks', { skip }, async () => {
+  const first = await add('one', { applications: ['Registry', 'registry', ' graph '] });
+  const second = await add('two', { applications: ['registry'] });
+  await add('three');
+
+  assert.deepEqual(first.applications, ['registry', 'graph']);
+  await assert.rejects(add('bad', { applications: ['not an app'] }), /invalid application/);
+
+  const edited = await env.store.updateTask('k8s-1', { applications: ['console'] }, me);
+  assert.deepEqual(edited.applications, ['console']);
+  const events = await env.store.events(first.id, 1);
+  assert.deepEqual(events[0]!.detail, { fields: ['applications'] });
+
+  await env.store.moveTask('k8s-2', 'done', {}, me);
+  assert.deepEqual(await env.store.forApplication('registry', false), []);
+  assert.deepEqual(
+    (await env.store.forApplication('Registry', true)).map((task) => task.id),
+    [second.id],
+  );
+  assert.deepEqual(
+    (await env.store.forApplication('console', false)).map((task) => task.title),
+    ['one'],
   );
 });
 
@@ -219,6 +245,7 @@ test('moving ranks between neighbours without logging history', { skip }, async 
       status: 'todo',
       priority: 'medium',
       labels: [],
+      applications: [],
       assignees: [],
       blockedBy: [],
       type: 'task',

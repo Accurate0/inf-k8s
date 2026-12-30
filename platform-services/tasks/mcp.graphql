@@ -24,6 +24,9 @@ fragment McpTaskSummary on TasksTask {
   status
   priority
   labels
+  applications {
+    name
+  }
   blocked
   dueDate
   estimate
@@ -133,7 +136,7 @@ mutation McpTasksCreate($input: TasksCreateTaskInput!)
 @mcpTool(
   name: "tasks_create"
   title: "Create a task"
-  description: "Creates a task, bug, story or epic on a board. Set input.agent to your agent name so the board shows you acted for the user."
+  description: "Creates a task, bug, story or epic on a board, optionally naming the Flux apps it affects in input.applications. Set input.agent to your agent name so the board shows you acted for the user."
   path: "tasksCreateTask"
 ) {
   tasksCreateTask(input: $input) {
@@ -145,7 +148,7 @@ mutation McpTasksUpdate($input: TasksUpdateTaskInput!)
 @mcpTool(
   name: "tasks_update"
   title: "Edit a task"
-  description: "Changes a task's title, description, type, priority, labels, parent, due date or estimate. Fields left out stay as they are; null clears parent, due date or estimate. Labels replace the whole list."
+  description: "Changes a task's title, description, type, priority, labels, affected applications, parent, due date or estimate. Fields left out stay as they are; null clears parent, due date or estimate. Labels and applications replace the whole list."
   path: "tasksUpdateTask"
   idempotent: true
 ) {

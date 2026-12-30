@@ -81,6 +81,10 @@ export const tasks = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'`),
+    applications: text('applications')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     dueDate: date('due_date'),
     estimate: integer('estimate'),
     rank: text('rank').notNull(),
@@ -97,6 +101,7 @@ export const tasks = pgTable(
       table.number,
     ),
     index('tasks_tasks_labels').using('gin', table.labels),
+    index('tasks_tasks_applications').using('gin', table.applications),
     index('tasks_tasks_board_rank').on(table.boardId, table.rank),
     index('tasks_tasks_parent').on(table.parentId),
     check('tasks_tasks_estimate', sql`${table.estimate} >= 0`),

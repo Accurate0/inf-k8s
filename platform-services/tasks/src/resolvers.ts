@@ -57,6 +57,7 @@ function caller(context: Context, agent?: string | null): Caller {
 const board = (row: Board) => ({ __typename: 'TasksBoard', ...row });
 
 const repository = (fullName: string) => ({ __typename: 'ForgejoRepository', fullName });
+const fluxApp = (name: string) => ({ __typename: 'FluxApp', name });
 const task = (view: TaskView) => ({ __typename: 'TasksTask', ...view });
 
 const commitOf = (repo: string, sha: string) => ({
@@ -152,7 +153,7 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
     return found;
   };
 
-  const entity = async (representation: { __typename?: string; id?: string }) => {
+  const entity = async (representation: { __typename?: string; id?: string; name?: string }) => {
     const value = representation.id ?? '';
     switch (representation.__typename) {
       case 'TasksBoard': {
@@ -167,6 +168,8 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
           : undefined;
         return view ? task(view) : null;
       }
+      case 'FluxApp':
+        return representation.name ? fluxApp(representation.name) : null;
       default:
         return null;
     }
@@ -215,8 +218,10 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
       },
       tasksUsers: (_, args: { kind?: string | null; includeDisabled?: boolean | null }) =>
         store.users(args.kind ? lower(args.kind) : null, args.includeDisabled ?? false),
-      _entities: (_, args: { representations: { __typename?: string; id?: string }[] }) =>
-        Promise.all(args.representations.map(entity)),
+      _entities: (
+        _,
+        args: { representations: { __typename?: string; id?: string; name?: string }[] },
+      ) => Promise.all(args.representations.map(entity)),
       _service: () => ({ sdl: '' }),
     },
 
@@ -262,6 +267,7 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
             status: string;
             priority: string;
             labels: string[];
+            applications: string[];
             assignees: AssigneeInput[];
             blockedBy: string[];
             parent?: string | null;
@@ -293,6 +299,7 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
             body?: string;
             priority?: string;
             labels?: string[];
+            applications?: string[];
             type?: string;
             parent?: string | null;
             dueDate?: string | null;
@@ -438,6 +445,7 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
         const parent = view.parentId ? await store.taskById(view.parentId) : undefined;
         return parent ? task(parent) : null;
       },
+      applications: (view: TaskView) => view.applications.map(fluxApp),
       children: async (view: TaskView) => (await store.children(view.id)).map(task),
       comments: (view: TaskView) => store.comments(view.id),
       blockedBy: async (view: TaskView) => (await store.blockedBy(view.id)).map(task),
@@ -448,6 +456,11 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
       events: (view: TaskView, args: { first: number }) => store.events(view.id, args.first),
       createdAt: (view: TaskView) => view.createdAt.toISOString(),
       updatedAt: (view: TaskView) => view.updatedAt.toISOString(),
+    },
+
+    FluxApp: {
+      tasks: async (row: { name: string }, args: { includeClosed?: boolean | null }) =>
+        (await store.forApplication(row.name, args.includeClosed ?? false)).map(task),
     },
 
     TasksUser: {
