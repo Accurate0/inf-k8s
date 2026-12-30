@@ -163,6 +163,24 @@ const ws = createClient({
 });
 onTokenRenewed(() => ws.terminate());
 
+const reconnectListeners = new Set<() => void>();
+let connected = false;
+ws.on('connected', () => {
+  if (connected) {
+    for (const listener of reconnectListeners) {
+      listener();
+    }
+  }
+  connected = true;
+});
+
+export const onReconnected = (listener: () => void) => {
+  reconnectListeners.add(listener);
+  return () => {
+    reconnectListeners.delete(listener);
+  };
+};
+
 const subscribeFn: SubscribeFunction = (request, variables) =>
   Observable.create((sink) =>
     ws.subscribe(

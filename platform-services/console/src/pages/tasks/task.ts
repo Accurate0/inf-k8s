@@ -10,8 +10,9 @@ import {
   Zap,
 } from 'lucide-react';
 import { useMemo } from 'react';
-import { graphql, useSubscription } from 'react-relay';
+import { graphql } from 'react-relay';
 import type { GraphQLSubscriptionConfig } from 'relay-runtime';
+import { useLiveSubscription } from '../../lib/subscription';
 import type { taskBoardEventsSubscription } from './__generated__/taskBoardEventsSubscription.graphql';
 
 export const READ = 'tasks:task:read';
@@ -173,5 +174,5 @@ export function useBoardEvents(board: string | undefined, onStructure: () => voi
     }),
     [board, onStructure],
   );
-  useSubscription(config);
+  useLiveSubscription(config, onStructure);
 }
