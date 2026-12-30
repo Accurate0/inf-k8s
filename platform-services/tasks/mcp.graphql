@@ -59,16 +59,23 @@ query McpTasksBoards
   }
 }
 
-query McpTasksList($filter: TasksFilter!, $first: Int)
+query McpTasksList($filter: TasksFilter!, $first: Int, $after: String)
 @mcpTool(
   name: "tasks_list"
   title: "List tasks"
-  description: "Lists tasks in board order. Filter by board, statuses, label, assignee, type, parent epic, blocked or free text. Set filter.mine with filter.agent to see what is assigned to you. Leave status out to include done tasks; pass [BACKLOG, TODO, IN_PROGRESS, REVIEW] for open work."
+  description: "Lists tasks in board order. Filter by board, statuses, label, assignee, type, parent epic, blocked or free text. Set filter.mine with filter.agent to see what is assigned to you. Leave status out to include done tasks; pass [BACKLOG, TODO, IN_PROGRESS, REVIEW] for open work. Past one page, pass pageInfo.endCursor back as cursor."
   path: "tasksTasks"
-  args: {first: {name: "limit", description: "How many tasks to return, at most 200.", default: 50}}
+  args: {
+    first: {name: "limit", description: "How many tasks to return, at most 200.", default: 50}
+    after: {name: "cursor", description: "pageInfo.endCursor from the previous call, to fetch the next page when pageInfo.hasNextPage is true."}
+  }
 ) {
-  tasksTasks(filter: $filter, first: $first) {
+  tasksTasks(filter: $filter, first: $first, after: $after) {
     totalCount
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
     edges {
       node {
         ...McpTaskSummary
