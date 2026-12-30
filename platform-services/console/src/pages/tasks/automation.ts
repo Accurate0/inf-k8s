@@ -14,6 +14,8 @@ export const TRIGGER_LABEL: Record<string, string> = {
   ALERT_RESOLVED: 'Alert resolved',
   COMMIT_PUSHED: 'Commit pushed',
   APP_LIVE: 'App live',
+  PR_OPENED: 'Pull request opened',
+  PR_CLOSED: 'Pull request closed',
 };
 
 export const triggerLabel = (trigger: string) => TRIGGER_LABEL[trigger] ?? trigger;
@@ -50,7 +52,17 @@ export const ACTION_LABEL: Record<string, string> = {
   label: 'Change labels',
   add_applications: 'Add affected apps',
   link_commit: 'Link the commit',
+  link_pr: 'Link the pull request',
 };
+
+export const PR_TRIGGERS = new Set(['PR_OPENED', 'PR_CLOSED']);
+
+export const actionFits = (type: string, trigger: string) =>
+  type === 'link_commit'
+    ? trigger === 'COMMIT_PUSHED'
+    : type === 'link_pr'
+      ? PR_TRIGGERS.has(trigger)
+      : true;
 
 export const ACTION_TYPES = Object.keys(ACTION_LABEL);
 
@@ -88,6 +100,8 @@ export function describeAction(action: Record<string, unknown>): string {
       return `add apps ${joinList(action.applications)}`;
     case 'link_commit':
       return 'link the commit';
+    case 'link_pr':
+      return 'link the pull request';
     default:
       return String(action.type);
   }

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<1351633e67495c7ab0198b43011aa68b>>
+ * @generated SignedSource<<c39ee2911d624cd4f803f5faec3a8969>>
  * @lightSyntaxTransform
  */
 
@@ -8,7 +8,7 @@
 // @ts-nocheck
 
 import { ConcreteRequest } from 'relay-runtime';
-export type TasksAutomationTrigger = "ALERT_FIRING" | "ALERT_RESOLVED" | "APP_LIVE" | "COMMIT_PUSHED" | "TASK_ASSIGNED" | "TASK_CREATED" | "TASK_LINKED" | "TASK_LIVE" | "TASK_STATUS" | "%future added value";
+export type TasksAutomationTrigger = "ALERT_FIRING" | "ALERT_RESOLVED" | "APP_LIVE" | "COMMIT_PUSHED" | "PR_CLOSED" | "PR_OPENED" | "TASK_ASSIGNED" | "TASK_CREATED" | "TASK_LINKED" | "TASK_LIVE" | "TASK_STATUS" | "%future added value";
 export type TasksUpdateAutomationInput = {
   actions?: unknown | null | undefined;
   conditions?: unknown | null | undefined;

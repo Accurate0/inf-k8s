@@ -21,6 +21,7 @@ import type {
 import {
   ACTION_LABEL,
   ACTION_TYPES,
+  actionFits,
   AUTOMATION_WRITE,
   joinList,
   LIST_OPERATORS,
@@ -277,8 +278,8 @@ export function AutomationEditor({
               onChange={(e) =>
                 set({
                   trigger: e.target.value,
-                  actions: draft.actions.filter(
-                    (action) => action.type !== 'link_commit' || e.target.value === 'COMMIT_PUSHED',
+                  actions: draft.actions.filter((action) =>
+                    actionFits(String(action.type), e.target.value),
                   ),
                 })
               }
@@ -561,9 +562,7 @@ function ActionCard({
     </Labeled>
   );
 
-  const types = ACTION_TYPES.filter(
-    (type) => type !== 'link_commit' || trigger === 'COMMIT_PUSHED',
-  );
+  const types = ACTION_TYPES.filter((type) => actionFits(type, trigger));
 
   return (
     <li className="rounded-md border border-line p-3">
@@ -653,6 +652,9 @@ function ActionCard({
           <p className="text-xs text-muted">
             Links the pushed commit to every task on this board its message names.
           </p>
+        ) : null}
+        {action.type === 'link_pr' ? (
+          <p className="text-xs text-muted">Links the pull request to the task.</p>
         ) : null}
       </div>
     </li>
