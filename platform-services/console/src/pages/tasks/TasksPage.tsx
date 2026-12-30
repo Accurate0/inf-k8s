@@ -371,9 +371,10 @@ function Board({
   };
 
   const points = (list: BoardTask[]) => list.reduce((sum, task) => sum + (task.estimate ?? 0), 0);
+  const single = lanes.length === 1 && lanes[0]!.title === null;
 
   return (
-    <div>
+    <div className={cn(tab === 'board' && 'flex h-screen flex-col')}>
       <Header
         title={
           boards.length > 1 ? (
@@ -455,7 +456,7 @@ function Board({
           </Suspense>
         </div>
       ) : (
-        <div className="mx-auto max-w-[1800px] space-y-4 p-6">
+        <div className="mx-auto flex min-h-0 w-full max-w-[1800px] flex-1 flex-col gap-4 p-6">
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex h-8 overflow-hidden rounded-md border border-line bg-panel text-sm">
               {(
@@ -575,21 +576,23 @@ function Board({
           ) : null}
 
           {view === 'list' ? (
-            <TaskList
-              groups={lanes.map((lane) => ({
-                ...lane,
-                tasks: lane.tasks.filter((task) => columns.includes(task.status as Status)),
-              }))}
-              showEpic={group !== 'epic'}
-              onStatus={
-                move.allowed
-                  ? (ref, status) =>
-                      move.run({ ref, status }, `${ref} moved to ${STATUS_LABEL[status]}`)
-                  : undefined
-              }
-            />
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <TaskList
+                groups={lanes.map((lane) => ({
+                  ...lane,
+                  tasks: lane.tasks.filter((task) => columns.includes(task.status as Status)),
+                }))}
+                showEpic={group !== 'epic'}
+                onStatus={
+                  move.allowed
+                    ? (ref, status) =>
+                        move.run({ ref, status }, `${ref} moved to ${STATUS_LABEL[status]}`)
+                    : undefined
+                }
+              />
+            </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="flex min-h-0 flex-1 flex-col overflow-auto">
               <div
                 className="grid gap-3"
                 style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(15rem, 1fr))` }}
@@ -618,7 +621,10 @@ function Board({
               {lanes.map((lane) => {
                 const closed = collapsed.has(lane.key);
                 return (
-                  <div key={lane.key} className="mt-3">
+                  <div
+                    key={lane.key}
+                    className={cn('mt-3', single && 'flex min-h-0 flex-1 flex-col')}
+                  >
                     {lane.title !== null ? (
                       <button
                         type="button"
@@ -648,9 +654,10 @@ function Board({
                     ) : null}
                     {closed ? null : (
                       <div
-                        className="grid gap-3"
+                        className={cn('grid gap-3', single && 'min-h-0 flex-1')}
                         style={{
                           gridTemplateColumns: `repeat(${columns.length}, minmax(15rem, 1fr))`,
+                          gridTemplateRows: single ? 'minmax(0, 1fr)' : undefined,
                         }}
                       >
                         {columns.map((status) => {
@@ -673,7 +680,8 @@ function Board({
                                 drop(list);
                               }}
                               className={cn(
-                                'flex max-h-[calc(100vh-13rem)] min-h-32 flex-col gap-2 overflow-y-auto rounded-md bg-subtle/30 p-1.5 transition-colors',
+                                'flex flex-col gap-2 overflow-y-auto rounded-md bg-subtle/30 p-1.5 transition-colors',
+                                single ? 'min-h-0' : 'max-h-[70vh] min-h-32',
                                 here && 'bg-accent/5 ring-1 ring-accent/40',
                               )}
                             >
