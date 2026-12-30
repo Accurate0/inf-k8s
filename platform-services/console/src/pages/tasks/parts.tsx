@@ -337,7 +337,7 @@ export function Header({
         {crumb ? (
           <nav className="mb-2 flex items-center gap-1.5 text-xs text-muted">{crumb}</nav>
         ) : null}
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex min-h-8 flex-wrap items-center gap-3">
           <h1 className="min-w-0 text-xl font-semibold tracking-tight">{title}</h1>
           <div className="ml-auto flex items-center gap-2">{actions}</div>
         </div>
