@@ -14,7 +14,7 @@ import {
   type SQL,
   sql,
 } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, alias } from 'drizzle-orm/pg-core';
 import { generateKeyBetween } from 'fractional-indexing';
 import { GraphQLError } from 'graphql';
 import type { BoardEvent, BoardEventKind, Bus } from './bus.ts';
@@ -40,6 +40,8 @@ import {
   tasks,
   type Task,
   type TaskType,
+  type User,
+  users,
 } from './tables.ts';
 
 export interface TaskView extends Task {
@@ -110,7 +112,15 @@ export interface NewLink {
   title?: string | null;
 }
 
+export interface UserChanges {
+  name?: string | null;
+  displayName?: string | null;
+  disabled?: boolean | null;
+}
+
 const CLOSED: Status[] = ['done', 'cancelled'];
+const SEEN_TTL_MS = 5 * 60_000;
+const AGENT_NAME = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 const MAX_PAGE = 200;
 
 export const notFound = (what: string) =>
@@ -187,6 +197,24 @@ function checkBody(body: string): string {
   return body;
 }
 
+function checkAgentName(name: string): string {
+  const trimmed = name.trim();
+  if (!AGENT_NAME.test(trimmed)) {
+    throw invalid(
+      `invalid agent name ${JSON.stringify(name)}: lowercase letters, digits, dots, dashes and underscores, up to 100`,
+    );
+  }
+  return trimmed;
+}
+
+function checkDisplayName(value: string | null): string | null {
+  const trimmed = value?.trim() || null;
+  if (trimmed !== null && trimmed.length > 100) {
+    throw invalid('a display name must be at most 100 characters');
+  }
+  return trimmed;
+}
+
 const checkLabels = (labels: string[]) => [
   ...new Set(labels.map((label) => checkName(label, 'a label').toLowerCase())),
 ];
@@ -210,11 +238,124 @@ export class Store {
   readonly #db: Db;
   readonly #bus: Bus;
   readonly #forgejo: string;
+  readonly #seen = new Map<string, number>();
 
   constructor(db: Db, bus: Bus, forgejo = 'https://git.anurag.sh') {
     this.#db = db;
     this.#bus = bus;
     this.#forgejo = forgejo;
+  }
+
+  async touchUser(name: string): Promise<void> {
+    const now = Date.now();
+    if (now - (this.#seen.get(name) ?? 0) < SEEN_TTL_MS) {
+      return;
+    }
+
+    await this.#db
+      .insert(users)
+      .values({ kind: 'user', name, createdBy: name, lastSeenAt: new Date(now) })
+      .onConflictDoUpdate({
+        target: [users.kind, users.name],
+        set: { lastSeenAt: new Date(now) },
+      });
+    this.#seen.set(name, now);
+  }
+
+  users(kind?: AssigneeKind | null, includeDisabled = false): Promise<User[]> {
+    return this.#db
+      .select()
+      .from(users)
+      .where(
+        and(
+          kind ? eq(users.kind, kind) : undefined,
+          includeDisabled ? undefined : eq(users.disabled, false),
+        ),
+      )
+      .orderBy(asc(users.kind), asc(users.name));
+  }
+
+  async user(kind: AssigneeKind, name: string): Promise<User | undefined> {
+    const [row] = await this.#db
+      .select()
+      .from(users)
+      .where(and(eq(users.kind, kind), eq(users.name, name)));
+    return row;
+  }
+
+  async createAgent(
+    name: string,
+    displayName: string | null | undefined,
+    caller: Caller,
+  ): Promise<User> {
+    const [row] = await this.#db
+      .insert(users)
+      .values({
+        kind: 'agent',
+        name: checkAgentName(name),
+        displayName: checkDisplayName(displayName ?? null),
+        createdBy: actorOf(caller),
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (!row) {
+      throw invalid(`agent ${name.trim()} already exists`);
+    }
+    return row;
+  }
+
+  // renaming an agent carries its assignments by cascade and rewrites its history to the new name
+  async updateUser(kind: AssigneeKind, name: string, changes: UserChanges): Promise<User> {
+    return this.#db.transaction(async (tx) => {
+      const [current] = await tx
+        .select()
+        .from(users)
+        .where(and(eq(users.kind, kind), eq(users.name, name.trim())))
+        .for('update');
+      if (!current) {
+        throw notFound(`${kind} ${name}`);
+      }
+
+      const set: Partial<User> = {};
+      if (changes.displayName !== undefined) {
+        set.displayName = checkDisplayName(changes.displayName);
+      }
+      if (changes.disabled !== undefined && changes.disabled !== null) {
+        if (kind === 'user') {
+          throw invalid('only agents can be disabled');
+        }
+        set.disabled = changes.disabled;
+      }
+
+      const renamed =
+        changes.name !== undefined && changes.name !== null && changes.name.trim() !== current.name;
+      if (renamed) {
+        if (kind === 'user') {
+          throw invalid('users are named by kanidm and cannot be renamed');
+        }
+        set.name = checkAgentName(changes.name!);
+        const [taken] = await tx
+          .select({ name: users.name })
+          .from(users)
+          .where(and(eq(users.kind, 'agent'), eq(users.name, set.name)));
+        if (taken) {
+          throw invalid(`agent ${set.name} already exists`);
+        }
+      }
+      if (!Object.keys(set).length) {
+        return current;
+      }
+
+      const [row] = await tx
+        .update(users)
+        .set(set)
+        .where(and(eq(users.kind, kind), eq(users.name, current.name)))
+        .returning();
+      if (renamed) {
+        await this.#renameAgent(tx, current.name, set.name!);
+      }
+      return row!;
+    });
   }
 
   boards(): Promise<Board[]> {
@@ -447,6 +588,7 @@ export class Store {
     const estimate = checkEstimate(input.estimate ?? null);
 
     const { id, board } = await this.#db.transaction(async (tx) => {
+      await this.#checkAgent(tx, caller);
       const [numbered] = await tx
         .update(boards)
         .set({ nextNumber: sql`${boards.nextNumber} + 1` })
@@ -867,6 +1009,7 @@ export class Store {
   ): Promise<TaskView> {
     const actor = actorOf(caller);
     const { task, changed } = await this.#db.transaction(async (tx) => {
+      await this.#checkAgent(tx, caller);
       const task = await this.#find(tx, ref);
       const changed = await change(tx, task, actor);
       if (changed) {
@@ -881,8 +1024,62 @@ export class Store {
     return (await this.taskById(task.id))!;
   }
 
+  async #checkAgent(tx: Tx, caller: Caller): Promise<void> {
+    if (caller.agent) {
+      await this.#known(tx, { kind: 'agent', name: caller.agent });
+    }
+  }
+
+  async #known(tx: Tx, ref: AssigneeRef): Promise<User> {
+    const [row] = await tx
+      .select()
+      .from(users)
+      .where(and(eq(users.kind, ref.kind), eq(users.name, ref.name)));
+    if (!row) {
+      throw invalid(
+        ref.kind === 'agent'
+          ? `unknown agent ${ref.name}; register it first`
+          : `unknown user ${ref.name}; they appear once they have signed in`,
+      );
+    }
+    if (row.disabled) {
+      throw invalid(`agent ${ref.name} is disabled`);
+    }
+    return row;
+  }
+
+  async #renameAgent(tx: Tx, from: string, to: string): Promise<void> {
+    const suffixed = (column: AnyPgColumn) => sql`split_part(${column}, '/', 1) || '/' || ${to}`;
+    const agentOf = (column: AnyPgColumn) => sql`split_part(${column}, '/', 2) = ${from}`;
+
+    await tx
+      .update(assignees)
+      .set({ assignedBy: suffixed(assignees.assignedBy) })
+      .where(agentOf(assignees.assignedBy));
+    await tx.update(comments).set({ agent: to }).where(eq(comments.agent, from));
+    await tx
+      .update(tasks)
+      .set({ createdBy: suffixed(tasks.createdBy) })
+      .where(agentOf(tasks.createdBy));
+    await tx
+      .update(events)
+      .set({ actor: suffixed(events.actor) })
+      .where(agentOf(events.actor));
+    await tx
+      .update(events)
+      .set({ detail: sql`jsonb_set(${events.detail}, '{name}', to_jsonb(${to}::text))` })
+      .where(
+        and(
+          inArray(events.kind, ['assigned', 'unassigned']),
+          sql`${events.detail}->>'kind' = 'agent'`,
+          sql`${events.detail}->>'name' = ${from}`,
+        ),
+      );
+  }
+
   async #assign(tx: Tx, taskId: string, assignee: AssigneeRef, actor: string): Promise<boolean> {
     const name = checkName(assignee.name, 'an assignee name');
+    await this.#known(tx, { kind: assignee.kind, name });
     const added = await tx
       .insert(assignees)
       .values({ taskId, kind: assignee.kind, name, assignedBy: actor })

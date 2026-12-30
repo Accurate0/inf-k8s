@@ -5,7 +5,7 @@ import { parseRef } from '../src/store.ts';
 import { fresh, skip } from './setup.ts';
 
 const me = { name: 'anurag' };
-const agent = { name: 'anurag', agent: 'claude-k8s' };
+const agent = { name: 'anurag', agent: 'claude-code' };
 
 let env: Awaited<ReturnType<typeof fresh>>;
 
@@ -103,7 +103,7 @@ test('users and agents are assignees, and mine finds either', { skip }, async ()
   const assigned = await env.store.assign('k8s-3', null, agent);
   assert.deepEqual(
     assigned.assignees.map((row) => [row.kind, row.name, row.assignedBy]),
-    [['agent', 'claude-k8s', 'anurag/claude-k8s']],
+    [['agent', 'claude-code', 'anurag/claude-code']],
   );
 
   const mine = await env.store.list({ mine: true }, me, 50);
@@ -155,14 +155,14 @@ test('every change is logged and announced on the board once', { skip }, async (
   const [comment] = await env.store.comments(task.id);
   assert.deepEqual(
     [comment!.author, comment!.agent, comment!.body],
-    ['anurag', 'claude-k8s', 'handing off: rendered, not applied'],
+    ['anurag', 'claude-code', 'handing off: rendered, not applied'],
   );
 
   assert.deepEqual(
     seen.map((event) => event.kind),
     ['created', 'edited', 'status', 'commented', 'link', 'link'],
   );
-  assert.ok(seen.slice(1).every((event) => event.actor === 'anurag/claude-k8s'));
+  assert.ok(seen.slice(1).every((event) => event.actor === 'anurag/claude-code'));
 });
 
 test('listing pages by rank, with a total', { skip }, async () => {

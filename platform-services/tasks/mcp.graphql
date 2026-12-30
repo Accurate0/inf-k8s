@@ -259,3 +259,17 @@ mutation McpTasksUnblock($ref: String!, $blockedBy: String!, $agent: String)
     ...McpTaskSummary
   }
 }
+
+query McpTasksUsers($kind: TasksAssigneeKind)
+@mcpTool(
+  name: "tasks_users"
+  title: "List assignable users"
+  description: "Lists the people and registered agents tasks can be assigned to. Assignees and the agent you act as must be one of these; ask the user to register a new agent in the console rather than inventing a name."
+  path: "tasksUsers"
+) {
+  tasksUsers(kind: $kind) {
+    kind
+    name
+    displayName
+  }
+}

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<070e7d4e392690209d573298fd14e678>>
+ * @generated SignedSource<<fb108e80acccc70ce85ef2f68a4e6731>>
  * @lightSyntaxTransform
  */
 
@@ -53,6 +53,12 @@ export type TasksPageQuery$data = {
     }>;
     readonly totalCount: number;
   } | null | undefined;
+  readonly tasksUsers: ReadonlyArray<{
+    readonly disabled: boolean;
+    readonly displayName: string | null | undefined;
+    readonly kind: TasksAssigneeKind;
+    readonly name: string;
+  }> | null | undefined;
 };
 export type TasksPageQuery = {
   response: TasksPageQuery$data;
@@ -76,7 +82,7 @@ v1 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "id",
+  "name": "kind",
   "storageKey": null
 },
 v2 = {
@@ -88,13 +94,53 @@ v2 = {
 },
 v3 = {
   "alias": null,
+  "args": [
+    {
+      "kind": "Literal",
+      "name": "includeDisabled",
+      "value": true
+    }
+  ],
+  "concreteType": "TasksUser",
+  "kind": "LinkedField",
+  "name": "tasksUsers",
+  "plural": true,
+  "selections": [
+    (v1/*:: as any*/),
+    (v2/*:: as any*/),
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "displayName",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "disabled",
+      "storageKey": null
+    }
+  ],
+  "storageKey": "tasksUsers(includeDisabled:true)"
+},
+v4 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "id",
+  "storageKey": null
+},
+v5 = {
+  "alias": null,
   "args": null,
   "concreteType": "TasksBoard",
   "kind": "LinkedField",
   "name": "tasksBoards",
   "plural": true,
   "selections": [
-    (v1/*:: as any*/),
+    (v4/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -113,7 +159,7 @@ v3 = {
   ],
   "storageKey": null
 },
-v4 = [
+v6 = [
   {
     "fields": [
       {
@@ -131,98 +177,98 @@ v4 = [
     "value": 500
   }
 ],
-v5 = {
+v7 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "totalCount",
   "storageKey": null
 },
-v6 = {
+v8 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "ref",
   "storageKey": null
 },
-v7 = {
+v9 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "type",
   "storageKey": null
 },
-v8 = {
+v10 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "title",
   "storageKey": null
 },
-v9 = {
+v11 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "body",
   "storageKey": null
 },
-v10 = {
+v12 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "status",
   "storageKey": null
 },
-v11 = {
+v13 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "priority",
   "storageKey": null
 },
-v12 = {
+v14 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "labels",
   "storageKey": null
 },
-v13 = {
+v15 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "rank",
   "storageKey": null
 },
-v14 = {
+v16 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "estimate",
   "storageKey": null
 },
-v15 = {
+v17 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "dueDate",
   "storageKey": null
 },
-v16 = {
+v18 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "updatedAt",
   "storageKey": null
 },
-v17 = {
+v19 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "blocked",
   "storageKey": null
 },
-v18 = {
+v20 = {
   "alias": null,
   "args": null,
   "concreteType": "TasksAssignee",
@@ -230,13 +276,7 @@ v18 = {
   "name": "assignees",
   "plural": true,
   "selections": [
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "kind",
-      "storageKey": null
-    },
+    (v1/*:: as any*/),
     (v2/*:: as any*/)
   ],
   "storageKey": null
@@ -249,6 +289,7 @@ return {
     "name": "TasksPageQuery",
     "selections": [
       (v3/*:: as any*/),
+      (v5/*:: as any*/),
       {
         "condition": "hasBoard",
         "kind": "Condition",
@@ -256,13 +297,13 @@ return {
         "selections": [
           {
             "alias": null,
-            "args": (v4/*:: as any*/),
+            "args": (v6/*:: as any*/),
             "concreteType": "TasksTaskConnection",
             "kind": "LinkedField",
             "name": "tasksTasks",
             "plural": false,
             "selections": [
-              (v5/*:: as any*/),
+              (v7/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -279,9 +320,7 @@ return {
                     "name": "node",
                     "plural": false,
                     "selections": [
-                      (v1/*:: as any*/),
-                      (v6/*:: as any*/),
-                      (v7/*:: as any*/),
+                      (v4/*:: as any*/),
                       (v8/*:: as any*/),
                       (v9/*:: as any*/),
                       (v10/*:: as any*/),
@@ -292,6 +331,8 @@ return {
                       (v15/*:: as any*/),
                       (v16/*:: as any*/),
                       (v17/*:: as any*/),
+                      (v18/*:: as any*/),
+                      (v19/*:: as any*/),
                       {
                         "alias": null,
                         "args": null,
@@ -300,12 +341,12 @@ return {
                         "name": "parent",
                         "plural": false,
                         "selections": [
-                          (v6/*:: as any*/),
-                          (v8/*:: as any*/)
+                          (v8/*:: as any*/),
+                          (v10/*:: as any*/)
                         ],
                         "storageKey": null
                       },
-                      (v18/*:: as any*/),
+                      (v20/*:: as any*/),
                       {
                         "args": null,
                         "kind": "FragmentSpread",
@@ -333,6 +374,7 @@ return {
     "name": "TasksPageQuery",
     "selections": [
       (v3/*:: as any*/),
+      (v5/*:: as any*/),
       {
         "condition": "hasBoard",
         "kind": "Condition",
@@ -340,13 +382,13 @@ return {
         "selections": [
           {
             "alias": null,
-            "args": (v4/*:: as any*/),
+            "args": (v6/*:: as any*/),
             "concreteType": "TasksTaskConnection",
             "kind": "LinkedField",
             "name": "tasksTasks",
             "plural": false,
             "selections": [
-              (v5/*:: as any*/),
+              (v7/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -363,9 +405,7 @@ return {
                     "name": "node",
                     "plural": false,
                     "selections": [
-                      (v1/*:: as any*/),
-                      (v6/*:: as any*/),
-                      (v7/*:: as any*/),
+                      (v4/*:: as any*/),
                       (v8/*:: as any*/),
                       (v9/*:: as any*/),
                       (v10/*:: as any*/),
@@ -376,6 +416,8 @@ return {
                       (v15/*:: as any*/),
                       (v16/*:: as any*/),
                       (v17/*:: as any*/),
+                      (v18/*:: as any*/),
+                      (v19/*:: as any*/),
                       {
                         "alias": null,
                         "args": null,
@@ -384,13 +426,13 @@ return {
                         "name": "parent",
                         "plural": false,
                         "selections": [
-                          (v6/*:: as any*/),
                           (v8/*:: as any*/),
-                          (v1/*:: as any*/)
+                          (v10/*:: as any*/),
+                          (v4/*:: as any*/)
                         ],
                         "storageKey": null
                       },
-                      (v18/*:: as any*/)
+                      (v20/*:: as any*/)
                     ],
                     "storageKey": null
                   }
@@ -405,16 +447,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "0229f3104b325dab53e9a8430fdb4ea7",
+    "cacheID": "5890c2462e5a9bdd7def03aae6f8afe4",
     "id": null,
     "metadata": {},
     "name": "TasksPageQuery",
     "operationKind": "query",
-    "text": "query TasksPageQuery(\n  $board: String!\n  $hasBoard: Boolean!\n) {\n  tasksBoards {\n    id\n    key\n    name\n    repo\n  }\n  tasksTasks(filter: {board: $board}, first: 500) @include(if: $hasBoard) {\n    totalCount\n    edges {\n      node {\n        id\n        ref\n        type\n        title\n        body\n        status\n        priority\n        labels\n        rank\n        estimate\n        dueDate\n        updatedAt\n        blocked\n        parent {\n          ref\n          title\n          id\n        }\n        assignees {\n          kind\n          name\n        }\n        ...task_card\n      }\n    }\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
+    "text": "query TasksPageQuery(\n  $board: String!\n  $hasBoard: Boolean!\n) {\n  tasksUsers(includeDisabled: true) {\n    kind\n    name\n    displayName\n    disabled\n  }\n  tasksBoards {\n    id\n    key\n    name\n    repo\n  }\n  tasksTasks(filter: {board: $board}, first: 500) @include(if: $hasBoard) {\n    totalCount\n    edges {\n      node {\n        id\n        ref\n        type\n        title\n        body\n        status\n        priority\n        labels\n        rank\n        estimate\n        dueDate\n        updatedAt\n        blocked\n        parent {\n          ref\n          title\n          id\n        }\n        assignees {\n          kind\n          name\n        }\n        ...task_card\n      }\n    }\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "0c98e37d4774a315e43a740bd181527d";
+(node as any).hash = "bc33c96f03cddb16c912301c3bdf43c1";
 
 export default node;

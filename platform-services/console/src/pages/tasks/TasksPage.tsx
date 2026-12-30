@@ -6,11 +6,13 @@ import { Button, Card, Empty } from '@/components/ui';
 import { useAction } from '@/lib/action';
 import { cn } from '@/lib/cn';
 import { inputClass } from '../flags/flags';
+import type { TasksPageCreateAgentMutation } from './__generated__/TasksPageCreateAgentMutation.graphql';
 import type { TasksPageCreateBoardMutation } from './__generated__/TasksPageCreateBoardMutation.graphql';
 import type { TasksPageCreateTaskMutation } from './__generated__/TasksPageCreateTaskMutation.graphql';
 import type { TasksPageMoveMutation } from './__generated__/TasksPageMoveMutation.graphql';
 import type { TasksPageQuery } from './__generated__/TasksPageQuery.graphql';
 import type { TasksPageUpdateBoardMutation } from './__generated__/TasksPageUpdateBoardMutation.graphql';
+import type { TasksPageUpdateUserMutation } from './__generated__/TasksPageUpdateUserMutation.graphql';
 import {
   Avatar,
   type DropSide,
@@ -66,6 +68,26 @@ const createBoard = graphql`
   }
 `;
 
+const createAgent = graphql`
+  mutation TasksPageCreateAgentMutation($input: TasksCreateAgentInput!) {
+    tasksCreateAgent(input: $input) {
+      kind
+      name
+    }
+  }
+`;
+
+const updateUser = graphql`
+  mutation TasksPageUpdateUserMutation($input: TasksUpdateUserInput!) {
+    tasksUpdateUser(input: $input) {
+      kind
+      name
+      displayName
+      disabled
+    }
+  }
+`;
+
 const updateBoard = graphql`
   mutation TasksPageUpdateBoardMutation($input: TasksUpdateBoardInput!) {
     tasksUpdateBoard(input: $input) {
@@ -86,6 +108,12 @@ export function TasksPage({ board }: { board?: string }) {
   const data = useLazyLoadQuery<TasksPageQuery>(
     graphql`
       query TasksPageQuery($board: String!, $hasBoard: Boolean!) {
+        tasksUsers(includeDisabled: true) {
+          kind
+          name
+          displayName
+          disabled
+        }
         tasksBoards {
           id
           key
@@ -161,11 +189,14 @@ export function TasksPage({ board }: { board?: string }) {
     <Board
       board={current}
       boards={data.tasksBoards}
+      users={data.tasksUsers ?? []}
       tasks={data.tasksTasks?.edges.map((edge) => edge.node) ?? []}
       refresh={refresh}
     />
   );
 }
+
+type BoardUser = NonNullable<TasksPageQuery['response']['tasksUsers']>[number];
 
 type BoardTask = NonNullable<TasksPageQuery['response']['tasksTasks']>['edges'][number]['node'];
 
@@ -251,11 +282,13 @@ function lanesOf(group: Group, tasks: BoardTask[], epics: BoardTask[]): Lane[] {
 function Board({
   board,
   boards,
+  users,
   tasks,
   refresh,
 }: {
   board: { key: string; name: string; repo: string | null | undefined };
   boards: readonly { key: string; name: string }[];
+  users: readonly BoardUser[];
   tasks: readonly BoardTask[];
   refresh: () => void;
 }) {
@@ -278,13 +311,12 @@ function Board({
 
   const sorted = useMemo(() => [...tasks].sort(byRank), [tasks]);
   const epics = useMemo(() => sorted.filter((task) => task.type === 'EPIC'), [sorted]);
-  const assignees = useMemo(
-    () =>
-      [
-        ...new Set(tasks.flatMap((task) => task.assignees.map((a) => `${a.kind}:${a.name}`))),
-      ].sort(),
-    [tasks],
-  );
+  const assignees = useMemo(() => {
+    const assigned = new Set(
+      tasks.flatMap((task) => task.assignees.map((a) => `${a.kind}:${a.name}`)),
+    );
+    return users.filter((user) => !user.disabled || assigned.has(`${user.kind}:${user.name}`));
+  }, [users, tasks]);
   const labels = useMemo(() => [...new Set(tasks.flatMap((task) => task.labels))].sort(), [tasks]);
 
   const needle = search.trim().toLowerCase();
@@ -453,10 +485,16 @@ function Board({
             className={inputClass}
           >
             <option value="">Anyone</option>
-            {assignees.map((a) => (
-              <option key={a} value={a}>
-                {a.startsWith('AGENT:') ? `agent ${a.slice(6)}` : a.slice(5)}
-              </option>
+            {(['USER', 'AGENT'] as const).map((kind) => (
+              <optgroup key={kind} label={kind === 'USER' ? 'People' : 'Agents'}>
+                {assignees
+                  .filter((user) => user.kind === kind)
+                  .map((user) => (
+                    <option key={`${kind}:${user.name}`} value={`${kind}:${user.name}`}>
+                      {user.displayName ? `${user.displayName} (${user.name})` : user.name}
+                    </option>
+                  ))}
+              </optgroup>
             ))}
           </select>
           <select value={label} onChange={(e) => setLabel(e.target.value)} className={inputClass}>
@@ -490,7 +528,12 @@ function Board({
           </label>
         </div>
 
-        {settings ? <BoardSettings board={board} onDone={() => setSettings(false)} /> : null}
+        {settings ? (
+          <>
+            <BoardSettings board={board} onDone={() => setSettings(false)} />
+            <Agents agents={users.filter((user) => user.kind === 'AGENT')} onChange={refresh} />
+          </>
+        ) : null}
 
         {creating ? (
           <NewTask
@@ -858,6 +901,119 @@ function BoardSettings({
         </Button>
       </form>
     </Card>
+  );
+}
+
+function Agents({ agents, onChange }: { agents: readonly BoardUser[]; onChange: () => void }) {
+  const create = useAction<TasksPageCreateAgentMutation>(createAgent, WRITE);
+  const [name, setName] = useState('');
+  const [displayName, setDisplayName] = useState('');
+
+  return (
+    <Card title="Agents">
+      <ul className="divide-y divide-line">
+        {agents.map((agent) => (
+          <AgentRow key={agent.name} agent={agent} onChange={onChange} />
+        ))}
+      </ul>
+      <form
+        className="flex flex-wrap items-end gap-3 border-t border-line p-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          create.run(
+            { input: { name: name.trim(), displayName: displayName.trim() || null } },
+            `agent ${name.trim()} registered`,
+            () => {
+              setName('');
+              setDisplayName('');
+              onChange();
+            },
+          );
+        }}
+      >
+        <Labeled label="Name, as agents pass it">
+          <input
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value.toLowerCase())}
+            placeholder="claude-code"
+            pattern="[a-z0-9][a-z0-9._\-]{0,99}"
+            className={cn(inputClass, 'w-56 font-mono')}
+          />
+        </Labeled>
+        <Labeled label="Display name">
+          <input
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            placeholder="optional"
+            className={cn(inputClass, 'w-56')}
+          />
+        </Labeled>
+        <Button variant="primary" type="submit" busy={create.busy} disabled={!create.allowed}>
+          Register agent
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
+function AgentRow({ agent, onChange }: { agent: BoardUser; onChange: () => void }) {
+  const update = useAction<TasksPageUpdateUserMutation>(updateUser, WRITE);
+  const [name, setName] = useState(agent.name);
+  const [displayName, setDisplayName] = useState(agent.displayName ?? '');
+  const changed = name.trim() !== agent.name || displayName.trim() !== (agent.displayName ?? '');
+
+  return (
+    <li
+      className={cn('flex flex-wrap items-center gap-3 px-4 py-2', agent.disabled && 'opacity-60')}
+    >
+      <input
+        value={name}
+        onChange={(e) => setName(e.target.value.toLowerCase())}
+        aria-label="agent name"
+        className={cn(inputClass, 'h-7 w-56 font-mono text-xs')}
+      />
+      <input
+        value={displayName}
+        onChange={(e) => setDisplayName(e.target.value)}
+        placeholder="display name"
+        aria-label="display name"
+        className={cn(inputClass, 'h-7 w-56 text-xs')}
+      />
+      <Button
+        disabled={!changed || !update.allowed}
+        busy={update.busy}
+        onClick={() =>
+          update.run(
+            {
+              input: {
+                kind: 'AGENT',
+                name: agent.name,
+                rename: name.trim(),
+                displayName: displayName.trim() || null,
+              },
+            },
+            name.trim() === agent.name ? 'agent saved' : `renamed ${agent.name} to ${name.trim()}`,
+            onChange,
+          )
+        }
+      >
+        Save
+      </Button>
+      <Button
+        variant="ghost"
+        disabled={!update.allowed}
+        onClick={() =>
+          update.run(
+            { input: { kind: 'AGENT', name: agent.name, disabled: !agent.disabled } },
+            `${agent.name} ${agent.disabled ? 'enabled' : 'disabled'}`,
+            onChange,
+          )
+        }
+      >
+        {agent.disabled ? 'Enable' : 'Disable'}
+      </Button>
+    </li>
   );
 }
 

@@ -8,7 +8,7 @@ import {
   specifiedRules,
   validate,
 } from 'graphql';
-import { AuthError, type Authenticator, PASSPORT_HEADER } from './auth.ts';
+import { AuthError, type Authenticator, PASSPORT_HEADER, type Principal } from './auth.ts';
 import { socket } from './socket.ts';
 import { collectCalls, collected, failed, SpanKind, traced, withParent } from './tracing.ts';
 
@@ -29,7 +29,11 @@ function send(reply: FastifyReply, status: number, payload: unknown): FastifyRep
   return reply.code(status).type('application/json').send(payload);
 }
 
-export function server(schema: GraphQLSchema, auth: Authenticator): FastifyInstance {
+export function server(
+  schema: GraphQLSchema,
+  auth: Authenticator,
+  seen: (principal: Principal) => Promise<void> = async () => {},
+): FastifyInstance {
   const app = Fastify({ bodyLimit: 1 << 20 });
   const operations = new WeakMap<object, { name?: string; subject?: string }>();
 
@@ -81,6 +85,11 @@ export function server(schema: GraphQLSchema, auth: Authenticator): FastifyInsta
             }
 
             operations.set(request, { subject: principal.subject });
+            try {
+              await seen(principal);
+            } catch (error) {
+              console.error(`register ${principal.name}: ${(error as Error).message}`);
+            }
 
             const { query, variables, operationName } = request.body ?? {};
             if (!query) {

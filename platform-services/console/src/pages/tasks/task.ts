@@ -175,15 +175,3 @@ export function useBoardEvents(board: string | undefined, onStructure: () => voi
   );
   useSubscription(config);
 }
-
-export function parseAssignee(value: string): { kind: 'USER' | 'AGENT'; name: string } | null {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    return null;
-  }
-  const [kind, ...rest] = trimmed.split(':');
-  if (rest.length && (kind === 'agent' || kind === 'user')) {
-    return { kind: kind === 'agent' ? 'AGENT' : 'USER', name: rest.join(':') };
-  }
-  return { kind: 'USER', name: trimmed };
-}

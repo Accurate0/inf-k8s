@@ -2,7 +2,9 @@ import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
   bigint,
+  boolean,
   check,
+  foreignKey,
   date,
   index,
   integer,
@@ -102,6 +104,23 @@ export const tasks = pgTable(
   ],
 );
 
+export const users = pgTable(
+  'tasks_users',
+  {
+    kind: assigneeKindEnum('kind').notNull(),
+    name: text('name').notNull(),
+    displayName: text('display_name'),
+    disabled: boolean('disabled').notNull().default(false),
+    createdBy: text('created_by').notNull(),
+    createdAt: createdAt(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.kind, table.name] }),
+    check('tasks_users_name_length', sql`length(${table.name}) between 1 and 100`),
+  ],
+);
+
 export const assignees = pgTable(
   'tasks_assignees',
   {
@@ -116,6 +135,11 @@ export const assignees = pgTable(
   (table) => [
     primaryKey({ columns: [table.taskId, table.kind, table.name] }),
     index('tasks_assignees_name').on(table.kind, table.name),
+    foreignKey({
+      name: 'tasks_assignees_user',
+      columns: [table.kind, table.name],
+      foreignColumns: [users.kind, users.name],
+    }).onUpdate('cascade'),
     check('tasks_assignees_name_length', sql`length(${table.name}) between 1 and 100`),
   ],
 );
@@ -191,6 +215,7 @@ export const comments = pgTable(
 
 export type Board = typeof boards.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
+export type User = typeof users.$inferSelect;
 export type Assignee = typeof assignees.$inferSelect;
 export type Link = typeof links.$inferSelect;
 export type Event = typeof events.$inferSelect;

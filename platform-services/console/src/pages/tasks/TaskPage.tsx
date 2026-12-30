@@ -1,5 +1,5 @@
 import { Bot, ChevronRight, Link2, Lock, Pencil, Plus, Trash2, User, X } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import Markdown from 'react-markdown';
 import { graphql, useFragment, useLazyLoadQuery } from 'react-relay';
 import { NavLink } from 'react-router';
@@ -25,6 +25,7 @@ import type { TaskPageQuery } from './__generated__/TaskPageQuery.graphql';
 import type { TaskPageRemoveDependencyMutation } from './__generated__/TaskPageRemoveDependencyMutation.graphql';
 import type { TaskPageRemoveLinkMutation } from './__generated__/TaskPageRemoveLinkMutation.graphql';
 import type { TaskPageUnassignMutation } from './__generated__/TaskPageUnassignMutation.graphql';
+import type { TaskPageUsersQuery } from './__generated__/TaskPageUsersQuery.graphql';
 import type { TaskPageUpdateMutation } from './__generated__/TaskPageUpdateMutation.graphql';
 import {
   AssigneeChip,
@@ -43,7 +44,6 @@ import {
   dueState,
   isClosed,
   LINK_KINDS,
-  parseAssignee,
   PRIORITIES,
   type Priority,
   PRIORITY_META,
@@ -182,6 +182,16 @@ const unassign = graphql`
     tasksUnassign(ref: $ref, assignee: $assignee) {
       ...TaskPage_detail
       ...task_card
+    }
+  }
+`;
+
+const usersQuery = graphql`
+  query TaskPageUsersQuery {
+    tasksUsers {
+      kind
+      name
+      displayName
     }
   }
 `;
@@ -1069,7 +1079,6 @@ function Assignees({ taskRef, assignees }: { taskRef: string; assignees: Detail[
   const me = useMe();
   const add = useAction<TaskPageAssignMutation>(assign, WRITE);
   const remove = useAction<TaskPageUnassignMutation>(unassign, WRITE);
-  const [draft, setDraft] = useState('');
   const assignedToMe = assignees.some((a) => a.kind === 'USER' && a.name === me.username);
 
   return (
@@ -1101,22 +1110,21 @@ function Assignees({ taskRef, assignees }: { taskRef: string; assignees: Detail[
         <p className="pt-1.5 text-muted">Unassigned</p>
       )}
       {add.allowed ? (
-        <form
-          className="flex items-center gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const assignee = parseAssignee(draft);
-            if (assignee) {
-              add.run({ ref: taskRef, assignee }, `assigned ${assignee.name}`, () => setDraft(''));
+        <div className="flex items-center gap-2">
+          <Suspense
+            fallback={
+              <select disabled className={cn(inputClass, 'h-7 min-w-0 flex-1 text-xs')}>
+                <option>Loading…</option>
+              </select>
             }
-          }}
-        >
-          <input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="name or agent:name"
-            className={cn(inputClass, 'h-7 min-w-0 flex-1 text-xs')}
-          />
+          >
+            <AssigneePicker
+              assigned={assignees}
+              onPick={(assignee) =>
+                add.run({ ref: taskRef, assignee }, `assigned ${assignee.name}`)
+              }
+            />
+          </Suspense>
           {assignedToMe ? null : (
             <button
               type="button"
@@ -1126,9 +1134,55 @@ function Assignees({ taskRef, assignees }: { taskRef: string; assignees: Detail[
               Assign to me
             </button>
           )}
-        </form>
+        </div>
       ) : null}
     </div>
+  );
+}
+
+function AssigneePicker({
+  assigned,
+  onPick,
+}: {
+  assigned: Detail['assignees'];
+  onPick: (assignee: { kind: 'USER' | 'AGENT'; name: string }) => void;
+}) {
+  const { tasksUsers } = useLazyLoadQuery<TaskPageUsersQuery>(
+    usersQuery,
+    {},
+    { fetchPolicy: 'store-and-network' },
+  );
+
+  const taken = new Set(assigned.map((a) => `${a.kind}:${a.name}`));
+  const free = (tasksUsers ?? []).filter((user) => !taken.has(`${user.kind}:${user.name}`));
+  const groups = [
+    { label: 'People', users: free.filter((user) => user.kind === 'USER') },
+    { label: 'Agents', users: free.filter((user) => user.kind === 'AGENT') },
+  ].filter((group) => group.users.length);
+
+  return (
+    <select
+      value=""
+      disabled={!free.length}
+      onChange={(e) => {
+        const [kind, ...name] = e.target.value.split(':');
+        if (kind === 'USER' || kind === 'AGENT') {
+          onPick({ kind, name: name.join(':') });
+        }
+      }}
+      className={cn(inputClass, 'h-7 min-w-0 flex-1 text-xs')}
+    >
+      <option value="">{free.length ? 'Add assignee…' : 'Everyone is assigned'}</option>
+      {groups.map((group) => (
+        <optgroup key={group.label} label={group.label}>
+          {group.users.map((user) => (
+            <option key={`${user.kind}:${user.name}`} value={`${user.kind}:${user.name}`}>
+              {user.displayName ? `${user.displayName} (${user.name})` : user.name}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </select>
   );
 }
 

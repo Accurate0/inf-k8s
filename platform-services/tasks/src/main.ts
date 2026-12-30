@@ -27,7 +27,9 @@ const schema = executableSchema(resolvers(store, bus));
 const auth = new Authenticator(parseConfig(process.env.SUBGRAPH_AUTH));
 const port = Number(env('PORT', '4000'));
 
-const app = server(schema, auth);
+const app = server(schema, auth, (principal) =>
+  principal.kind === 'user' ? store.touchUser(principal.name) : Promise.resolve(),
+);
 await app.listen({ port, host: '0.0.0.0' });
 console.log(`listening on :${port}`);
 

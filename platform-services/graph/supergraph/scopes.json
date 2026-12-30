@@ -865,6 +865,7 @@
         "Query.tasksBoards",
         "Query.tasksTask",
         "Query.tasksTasks",
+        "Query.tasksUsers",
         "Subscription.tasksBoardEvents"
       ]
     },
@@ -884,6 +885,7 @@
         "Mutation.tasksAddDependency",
         "Mutation.tasksAddLink",
         "Mutation.tasksAssign",
+        "Mutation.tasksCreateAgent",
         "Mutation.tasksCreateBoard",
         "Mutation.tasksCreateTask",
         "Mutation.tasksDeleteComment",
@@ -893,7 +895,8 @@
         "Mutation.tasksRemoveLink",
         "Mutation.tasksUnassign",
         "Mutation.tasksUpdateBoard",
-        "Mutation.tasksUpdateTask"
+        "Mutation.tasksUpdateTask",
+        "Mutation.tasksUpdateUser"
       ]
     },
     {

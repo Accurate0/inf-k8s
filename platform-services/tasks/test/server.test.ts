@@ -85,7 +85,7 @@ test('an agent creates, assigns, links and finds its task', { skip }, async () =
       priority: 'HIGH',
       labels: ['garage'],
       assignees: [{ kind: 'USER', name: 'anurag' }],
-      agent: 'claude-k8s',
+      agent: 'claude-code',
     },
   });
   assert.equal(created.status, 200);
@@ -94,13 +94,13 @@ test('an agent creates, assigns, links and finds its task', { skip }, async () =
     ref: 'k8s-1',
     status: 'TODO',
     blocked: false,
-    assignees: [{ kind: 'USER', name: 'anurag', assignedBy: 'anurag/claude-k8s' }],
+    assignees: [{ kind: 'USER', name: 'anurag', assignedBy: 'anurag/claude-code' }],
   });
   assert.match(created.body.data.tasksCreateTask.id, /^tasks:task:/);
 
   await graphql(`
     mutation {
-      tasksAssign(ref: "k8s-1", agent: "claude-k8s") {
+      tasksAssign(ref: "k8s-1", agent: "claude-code") {
         ref
       }
       tasksAddLink(ref: "k8s-1", link: { kind: PR, ref: "anurag/k8s#3" }) {
@@ -159,14 +159,14 @@ test('an agent creates, assigns, links and finds its task', { skip }, async () =
         }
       }
     `,
-    { filter: { mine: true, agent: 'claude-k8s', status: ['IN_PROGRESS'] } },
+    { filter: { mine: true, agent: 'claude-code', status: ['IN_PROGRESS'] } },
   );
   const page = found.body.data.tasksTasks;
   assert.equal(page.totalCount, 1);
   assert.equal(page.pageInfo.hasNextPage, false);
   assert.deepEqual(page.edges[0].node.assignees, [
     { kind: 'USER', name: 'anurag' },
-    { kind: 'AGENT', name: 'claude-k8s' },
+    { kind: 'AGENT', name: 'claude-code' },
   ]);
   assert.deepEqual(page.edges[0].node.links, [
     {
@@ -273,12 +273,12 @@ test('board subscriptions push each committed change', { skip }, async () => {
     contextValue: { principal },
   })) as AsyncIterableIterator<{ data: unknown }>;
 
-  await graphql(CREATE, { input: { board: 'k8s', title: 'live', agent: 'claude' } });
+  await graphql(CREATE, { input: { board: 'k8s', title: 'live', agent: 'claude-code' } });
   const first = await stream.next();
   assert.deepEqual(JSON.parse(JSON.stringify(first.value.data)), {
     tasksBoardEvents: {
       kind: 'CREATED',
-      actor: 'anurag/claude',
+      actor: 'anurag/claude-code',
       task: { ref: 'k8s-1', title: 'live' },
     },
   });

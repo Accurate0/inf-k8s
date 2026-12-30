@@ -20,6 +20,7 @@ import type {
   Priority,
   Status,
   TaskType,
+  User,
 } from './tables.ts';
 
 const upper = (value: string) => value.toUpperCase();
@@ -212,12 +213,36 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
           totalCount: page.total,
         };
       },
+      tasksUsers: (_, args: { kind?: string | null; includeDisabled?: boolean | null }) =>
+        store.users(args.kind ? lower(args.kind) : null, args.includeDisabled ?? false),
       _entities: (_, args: { representations: { __typename?: string; id?: string }[] }) =>
         Promise.all(args.representations.map(entity)),
       _service: () => ({ sdl: '' }),
     },
 
     Mutation: {
+      tasksCreateAgent: (
+        _,
+        args: { input: { name: string; displayName?: string | null } },
+        context,
+      ) => store.createAgent(args.input.name, args.input.displayName, caller(context)),
+      tasksUpdateUser: (
+        _,
+        args: {
+          input: {
+            kind: string;
+            name: string;
+            rename?: string | null;
+            displayName?: string | null;
+            disabled?: boolean | null;
+          };
+        },
+      ) =>
+        store.updateUser(lower(args.input.kind), args.input.name, {
+          name: args.input.rename,
+          displayName: args.input.displayName,
+          disabled: args.input.disabled,
+        }),
       tasksCreateBoard: async (
         _,
         args: { input: { key: string; name: string; repo?: string | null } },
@@ -425,8 +450,24 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
       updatedAt: (view: TaskView) => view.updatedAt.toISOString(),
     },
 
+    TasksUser: {
+      kind: (row: User) => upper(row.kind),
+      createdAt: (row: User) => row.createdAt.toISOString(),
+      lastSeenAt: (row: User) => row.lastSeenAt?.toISOString() ?? null,
+    },
+
     TasksAssignee: {
       kind: (row: Assignee) => upper(row.kind),
+      user: async (row: Assignee) =>
+        (await store.user(row.kind, row.name)) ?? {
+          kind: row.kind,
+          name: row.name,
+          displayName: null,
+          disabled: false,
+          createdBy: row.assignedBy,
+          createdAt: row.assignedAt,
+          lastSeenAt: null,
+        },
       assignedAt: (row: Assignee) => row.assignedAt.toISOString(),
     },
 

@@ -33,12 +33,28 @@ type Query {
   tasksTasks(filter: TasksFilter! = {}, first: Int = 50, after: String): TasksTaskConnection!
     @requiresScopes(scopes: [["tasks:task:read"]])
     @listSize(slicingArguments: ["first"], sizedFields: ["edges"])
+  """
+  The people and agents tasks can be assigned to, humans before agents. People appear once they have signed in.
+  """
+  tasksUsers(kind: TasksAssigneeKind, includeDisabled: Boolean = false): [TasksUser!]!
+    @requiresScopes(scopes: [["tasks:task:read"]])
+    @listSize(assumedSize: 50)
 }
 
 type Mutation {
   tasksCreateBoard(input: TasksCreateBoardInput!): TasksBoard!
     @requiresScopes(scopes: [["tasks:task:write"]])
   tasksUpdateBoard(input: TasksUpdateBoardInput!): TasksBoard!
+    @requiresScopes(scopes: [["tasks:task:write"]])
+  """
+  Registers an agent so tasks can be assigned to it and callers can act as it.
+  """
+  tasksCreateAgent(input: TasksCreateAgentInput!): TasksUser!
+    @requiresScopes(scopes: [["tasks:task:write"]])
+  """
+  Sets a display name, or renames or disables an agent. A rename carries its assignments and history.
+  """
+  tasksUpdateUser(input: TasksUpdateUserInput!): TasksUser!
     @requiresScopes(scopes: [["tasks:task:write"]])
   tasksCreateTask(input: TasksCreateTaskInput!): TasksTask!
     @requiresScopes(scopes: [["tasks:task:write"]])
@@ -206,12 +222,32 @@ enum TasksAssigneeKind {
   AGENT
 }
 
+type TasksUser {
+  kind: TasksAssigneeKind!
+  """
+  A kanidm username for people, a registered name for agents.
+  """
+  name: String!
+  displayName: String
+  """
+  Disabled agents cannot be assigned or acted as.
+  """
+  disabled: Boolean!
+  createdBy: String!
+  createdAt: DateTime!
+  """
+  When a person last called the API; null for agents.
+  """
+  lastSeenAt: DateTime
+}
+
 type TasksAssignee {
   kind: TasksAssigneeKind!
   """
-  A kanidm username for users, a free-form session name for agents.
+  A kanidm username for people, a registered agent name for agents.
   """
   name: String!
+  user: TasksUser!
   assignedBy: String!
   assignedAt: DateTime!
 }
@@ -299,7 +335,7 @@ type TasksEvent {
   id: ID!
   kind: TasksEventKind!
   """
-  The caller, with the agent acting for them when one was named: `anurag` or `anurag/claude-k8s`.
+  The caller, with the agent acting for them when one was named: `anurag` or `anurag/claude-code`.
   """
   actor: String!
   detail: JSON!
@@ -361,6 +397,31 @@ input TasksFilter {
 input TasksAssigneeInput {
   kind: TasksAssigneeKind!
   name: String!
+}
+
+input TasksCreateAgentInput {
+  """
+  Lowercase letters, digits, dots, dashes and underscores, like `claude-code`.
+  """
+  name: String!
+  displayName: String
+}
+
+input TasksUpdateUserInput {
+  kind: TasksAssigneeKind!
+  name: String!
+  """
+  A new name; agents only.
+  """
+  rename: String
+  """
+  Null clears it; leaving it out keeps it.
+  """
+  displayName: String
+  """
+  Agents only.
+  """
+  disabled: Boolean
 }
 
 input TasksCreateBoardInput {
