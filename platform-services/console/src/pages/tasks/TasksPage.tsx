@@ -602,7 +602,7 @@ function Board({
                               drop(list);
                             }}
                             className={cn(
-                              'flex min-h-32 flex-col gap-2 rounded-md bg-subtle/30 p-1.5 transition-colors',
+                              'flex max-h-[calc(100vh-13rem)] min-h-32 flex-col gap-2 overflow-y-auto rounded-md bg-subtle/30 p-1.5 transition-colors',
                               here && 'bg-accent/5 ring-1 ring-accent/40',
                             )}
                           >
