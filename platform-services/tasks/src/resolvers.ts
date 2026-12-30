@@ -571,6 +571,8 @@ export function resolvers(store: Store, bus: Bus, services?: AutomationServices)
           status: upper(entry.status),
           count: entry.count,
         })),
+      labels: (row: Board) => store.labels(row.id),
+      assignees: (row: Board) => store.boardAssignees(row.id),
     },
 
     TasksTask: {

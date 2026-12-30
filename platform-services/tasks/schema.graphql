@@ -166,6 +166,14 @@ type TasksBoard implements Node @key(fields: "id") {
   Open tasks by status, for the board's columns.
   """
   counts: [TasksStatusCount!]!
+  """
+  Every label used on the board's tasks, sorted.
+  """
+  labels: [String!]! @listSize(assumedSize: 50)
+  """
+  The people and agents assigned to any of the board's tasks, disabled ones included.
+  """
+  assignees: [TasksUser!]! @listSize(assumedSize: 50)
 }
 
 type TasksStatusCount {
@@ -586,7 +594,7 @@ input TasksFilter {
   agent: String
   blocked: Boolean
   """
-  Matches title and body.
+  Matches title and body, and a ref like `k8s-42` or a bare number; ref matches sort first.
   """
   search: String
   type: [TasksType!]
@@ -594,6 +602,10 @@ input TasksFilter {
   Only the children of this task.
   """
   parent: String
+  """
+  Only tasks naming this Flux app.
+  """
+  application: String
 }
 
 input TasksAssigneeInput {

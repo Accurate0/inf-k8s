@@ -103,6 +103,8 @@ export const tasks = pgTable(
     ),
     index('tasks_tasks_labels').using('gin', table.labels),
     index('tasks_tasks_applications').using('gin', table.applications),
+    index('tasks_tasks_title_trgm').using('gin', sql`${table.title} gin_trgm_ops`),
+    index('tasks_tasks_body_trgm').using('gin', sql`${table.body} gin_trgm_ops`),
     index('tasks_tasks_board_rank').on(table.boardId, table.rank),
     index('tasks_tasks_parent').on(table.parentId),
     index('tasks_tasks_automation_key')

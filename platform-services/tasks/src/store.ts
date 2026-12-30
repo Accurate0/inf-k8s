@@ -74,6 +74,7 @@ export interface Filter {
   search?: string | null;
   type?: TaskType[] | null;
   parent?: string | null;
+  application?: string | null;
 }
 
 export interface NewTask {
@@ -550,18 +551,29 @@ export class Store {
       }
       conditions.push(eq(tasks.parentId, parent.id));
     }
-    if (filter.search) {
-      const pattern = `%${filter.search.replace(/[\\%_]/g, '\\$&')}%`;
-      conditions.push(or(ilike(tasks.title, pattern), ilike(tasks.body, pattern)));
+    if (filter.application) {
+      conditions.push(arrayContains(tasks.applications, [filter.application.toLowerCase()]));
+    }
+    const needle = filter.search?.trim();
+    let exact: SQL | undefined;
+    if (needle) {
+      const pattern = `%${needle.replace(/[\\%_]/g, '\\$&')}%`;
+      const matches: SQL[] = [ilike(tasks.title, pattern), ilike(tasks.body, pattern)];
+      exact = this.#refMatch(needle);
+      if (exact) {
+        matches.push(exact);
+      }
+      conditions.push(or(...matches));
     }
 
     const where = and(...conditions);
+    const order = [asc(tasks.rank), asc(tasks.createdAt), asc(tasks.id)];
     const [rows, [total]] = await Promise.all([
       this.#db
         .select()
         .from(tasks)
         .where(where)
-        .orderBy(asc(tasks.rank), asc(tasks.createdAt), asc(tasks.id))
+        .orderBy(...(exact ? [desc(sql`${exact}`), ...order] : order))
         .limit(limit + 1)
         .offset(offset),
       this.#db.select({ count: count() }).from(tasks).where(where),
@@ -1081,6 +1093,58 @@ export class Store {
       .from(dependencies)
       .innerJoin(blocker, eq(blocker.id, dependencies.blockedById))
       .where(and(eq(dependencies.taskId, tasks.id), notInArray(blocker.status, CLOSED)));
+  }
+
+  #refMatch(needle: string): SQL | undefined {
+    const match = /^(?:([a-z][a-z0-9]{0,15})-)?(\d{1,9})$/i.exec(needle);
+    if (!match) {
+      return undefined;
+    }
+
+    const number = eq(tasks.number, Number(match[2]));
+    if (!match[1]) {
+      return number;
+    }
+    return and(
+      number,
+      inArray(
+        tasks.boardId,
+        this.#db
+          .select({ id: boards.id })
+          .from(boards)
+          .where(eq(boards.key, match[1].toLowerCase())),
+      ),
+    );
+  }
+
+  async labels(boardId: string): Promise<string[]> {
+    const rows = await this.#db
+      .selectDistinct({ label: sql<string>`unnest(${tasks.labels})` })
+      .from(tasks)
+      .where(eq(tasks.boardId, boardId));
+    return rows.map((row) => row.label).sort();
+  }
+
+  boardAssignees(boardId: string): Promise<User[]> {
+    return this.#db
+      .select()
+      .from(users)
+      .where(
+        exists(
+          this.#db
+            .select({ one: sql`1` })
+            .from(assignees)
+            .innerJoin(tasks, eq(tasks.id, assignees.taskId))
+            .where(
+              and(
+                eq(tasks.boardId, boardId),
+                eq(assignees.kind, users.kind),
+                eq(assignees.name, users.name),
+              ),
+            ),
+        ),
+      )
+      .orderBy(asc(users.kind), asc(users.name));
   }
 
   #assignedTo(list: AssigneeRef[]): SQL {

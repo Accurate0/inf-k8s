@@ -10,6 +10,8 @@ export const TRIGGERS = [
   'alert.firing',
   'alert.resolved',
   'commit.pushed',
+  'pr.opened',
+  'pr.closed',
   'app.live',
 ] as const;
 
@@ -22,6 +24,8 @@ export const TASK_TRIGGERS: readonly Trigger[] = [
   'task.linked',
   'task.live',
 ];
+
+export const PR_TRIGGERS: readonly Trigger[] = ['pr.opened', 'pr.closed'];
 
 export const OPERATORS = [
   'eq',
@@ -66,7 +70,8 @@ export type Action =
   | { type: 'assign'; kind: 'USER' | 'AGENT'; name: string }
   | { type: 'label'; add?: string[]; remove?: string[] }
   | { type: 'add_applications'; applications: string[] }
-  | { type: 'link_commit' };
+  | { type: 'link_commit' }
+  | { type: 'link_pr' };
 
 export const ACTION_TYPES = [
   'create_task',
@@ -76,6 +81,7 @@ export const ACTION_TYPES = [
   'label',
   'add_applications',
   'link_commit',
+  'link_pr',
 ] as const;
 
 export interface Definition {
@@ -242,6 +248,11 @@ export function checkActions(value: unknown, trigger: Trigger): Action[] {
           type,
           applications: texts(action.applications, `${where}.applications`) ?? [],
         };
+      case 'link_pr':
+        if (!PR_TRIGGERS.includes(trigger)) {
+          throw invalid(`${where}: link_pr only works on the pr.opened and pr.closed triggers`);
+        }
+        return { type: 'link_pr' };
       default:
         if (trigger !== 'commit.pushed') {
           throw invalid(`${where}: link_commit only works on the commit.pushed trigger`);

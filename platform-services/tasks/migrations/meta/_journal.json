@@ -50,6 +50,13 @@
       "when": 1798651358025,
       "tag": "0006_automation_user",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798653494182,
+      "tag": "0007_search_trgm",
+      "breakpoints": true
     }
   ]
 }

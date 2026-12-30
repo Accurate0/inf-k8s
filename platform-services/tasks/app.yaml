@@ -6,7 +6,7 @@ exports:
   - {name: api, workload: tasks, port: http}
 resources:
   - {name: hooks, type: secret, secretName: tasks-hooks}
-  - {name: tasks, type: database, secretName: tasks-db-credentials}
+  - {name: tasks, type: database, secretName: tasks-db-credentials, extensions: [pg_trgm]}
   - {name: cache, type: cache}
   - {name: traces, type: platform, export: tracing}
   - name: tasks

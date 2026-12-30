@@ -217,6 +217,27 @@ test('listing pages by rank, with a total', { skip }, async () => {
   );
 });
 
+test('search matches refs first, and filters by application', { skip }, async () => {
+  await add('mentions 3 in the title', { applications: ['console'] });
+  await add('second');
+  await add('third', { labels: ['infra'], assignees: [{ kind: 'user', name: 'anurag' }] });
+
+  const titles = async (filter: Record<string, unknown>) =>
+    (await env.store.list({ board: 'k8s', ...filter }, me, 10)).tasks.map((task) => task.title);
+
+  assert.deepEqual(await titles({ search: '3' }), ['third', 'mentions 3 in the title']);
+  assert.deepEqual(await titles({ search: 'K8S-2' }), ['second']);
+  assert.deepEqual(await titles({ search: 'other-2' }), []);
+  assert.deepEqual(await titles({ application: 'Console' }), ['mentions 3 in the title']);
+
+  const board = (await env.store.board('k8s'))!;
+  assert.deepEqual(await env.store.labels(board.id), ['infra']);
+  assert.deepEqual(
+    (await env.store.boardAssignees(board.id)).map((user) => `${user.kind}:${user.name}`),
+    ['user:anurag'],
+  );
+});
+
 test('moving ranks between neighbours without logging history', { skip }, async () => {
   const titles = async () =>
     (await env.store.list({ board: 'k8s' }, me, 50)).tasks.map((task) => task.title);
