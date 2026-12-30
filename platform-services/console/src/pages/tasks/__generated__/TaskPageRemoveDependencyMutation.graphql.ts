@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<d852684e206184a227faa2e2bb251059>>
+ * @generated SignedSource<<e61d45b11f269753e5657ef5087280c5>>
  * @lightSyntaxTransform
  */
 
@@ -489,12 +489,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "edfa7b03e1272d44163daf85bef7c62f",
+    "cacheID": "16bf303892169168705860d976dc0a59",
     "id": null,
     "metadata": {},
     "name": "TaskPageRemoveDependencyMutation",
     "operationKind": "mutation",
-    "text": "mutation TaskPageRemoveDependencyMutation(\n  $ref: String!\n  $blockedBy: String!\n) {\n  tasksRemoveDependency(ref: $ref, blockedBy: $blockedBy) {\n    ...TaskPage_detail\n    ...task_card\n    id\n  }\n}\n\nfragment TaskPage_detail on TasksTask {\n  id\n  ref\n  type\n  title\n  body\n  status\n  priority\n  labels\n  blocked\n  dueDate\n  estimate\n  createdBy\n  createdAt\n  updatedAt\n  board {\n    key\n    name\n    id\n  }\n  parent {\n    ref\n    title\n    type\n    status\n    id\n  }\n  children {\n    id\n    ref\n    type\n    title\n    status\n    priority\n    estimate\n    assignees {\n      kind\n      name\n    }\n  }\n  assignees {\n    kind\n    name\n    assignedBy\n    assignedAt\n  }\n  blockedBy {\n    id\n    ref\n    title\n    status\n  }\n  blocking {\n    id\n    ref\n    title\n    status\n  }\n  links {\n    id\n    kind\n    ref\n    url\n    title\n  }\n  workflowRuns {\n    id\n    number\n    workflow\n    title\n    sha\n    status\n    startedAt\n    url\n  }\n  comments {\n    id\n    author\n    agent\n    body\n    editable\n    createdAt\n    updatedAt\n  }\n  events(first: 100) {\n    id\n    kind\n    actor\n    detail\n    createdAt\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
+    "text": "mutation TaskPageRemoveDependencyMutation(\n  $ref: String!\n  $blockedBy: String!\n) {\n  tasksRemoveDependency(ref: $ref, blockedBy: $blockedBy) {\n    ...TaskPage_detail\n    ...task_card\n    id\n  }\n}\n\nfragment TaskPage_detail on TasksTask {\n  id\n  ref\n  type\n  title\n  body\n  status\n  priority\n  labels\n  blocked\n  dueDate\n  estimate\n  createdBy\n  createdAt\n  updatedAt\n  board {\n    key\n    name\n    id\n  }\n  parent {\n    ref\n    title\n    type\n    status\n    id\n  }\n  children {\n    id\n    ref\n    type\n    title\n    status\n    priority\n    estimate\n    assignees {\n      kind\n      name\n    }\n  }\n  assignees {\n    kind\n    name\n    assignedBy\n    assignedAt\n  }\n  blockedBy {\n    id\n    ref\n    title\n    status\n  }\n  blocking {\n    id\n    ref\n    title\n    status\n  }\n  links {\n    id\n    kind\n    ref\n    url\n    title\n  }\n  workflowRuns {\n    id\n    number\n    workflow\n    title\n    sha\n    status\n    startedAt\n    url\n  }\n  comments {\n    id\n    author\n    agent\n    body\n    editable\n    createdAt\n    updatedAt\n  }\n  events(first: 100) {\n    id\n    kind\n    actor\n    detail\n    createdAt\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    type\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
   }
 };
 })();

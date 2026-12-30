@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<40b1cec19689f136a6b6c4e350a2c0c3>>
+ * @generated SignedSource<<c650ccd2804249c0e5dc4b6bf31fb981>>
  * @lightSyntaxTransform
  */
 
@@ -114,6 +114,13 @@ v8 = {
     (v7/*:: as any*/)
   ],
   "storageKey": null
+},
+v9 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "type",
+  "storageKey": null
 };
 return {
   "fragment": {
@@ -183,13 +190,7 @@ return {
             "selections": [
               (v5/*:: as any*/),
               (v6/*:: as any*/),
-              {
-                "alias": null,
-                "args": null,
-                "kind": "ScalarField",
-                "name": "type",
-                "storageKey": null
-              },
+              (v9/*:: as any*/),
               (v7/*:: as any*/),
               {
                 "alias": null,
@@ -257,6 +258,7 @@ return {
                 "selections": [
                   (v6/*:: as any*/),
                   (v7/*:: as any*/),
+                  (v9/*:: as any*/),
                   (v5/*:: as any*/)
                 ],
                 "storageKey": null
@@ -291,12 +293,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "6de883955bd34ce0878ebf54e9c62f37",
+    "cacheID": "196165f3b5daffa9cb5cb75294c28f1e",
     "id": null,
     "metadata": {},
     "name": "taskBoardEventsSubscription",
     "operationKind": "subscription",
-    "text": "subscription taskBoardEventsSubscription(\n  $board: String!\n) {\n  tasksBoardEvents(board: $board) {\n    kind\n    actor\n    task {\n      ...task_card\n      body\n      links {\n        id\n        kind\n        ref\n        url\n        title\n      }\n      id\n    }\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
+    "text": "subscription taskBoardEventsSubscription(\n  $board: String!\n) {\n  tasksBoardEvents(board: $board) {\n    kind\n    actor\n    task {\n      ...task_card\n      body\n      links {\n        id\n        kind\n        ref\n        url\n        title\n      }\n      id\n    }\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    type\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
   }
 };
 })();

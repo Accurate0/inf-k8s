@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<69758551133dfe6b21b766c11e3e8c51>>
+ * @generated SignedSource<<e1cd311b2d356971d97d306b36819a87>>
  * @lightSyntaxTransform
  */
 
@@ -87,6 +87,13 @@ v7 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
+  "name": "type",
+  "storageKey": null
+},
+v8 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
   "name": "title",
   "storageKey": null
 };
@@ -143,14 +150,8 @@ return {
         "selections": [
           (v5/*:: as any*/),
           (v6/*:: as any*/),
-          {
-            "alias": null,
-            "args": null,
-            "kind": "ScalarField",
-            "name": "type",
-            "storageKey": null
-          },
           (v7/*:: as any*/),
+          (v8/*:: as any*/),
           {
             "alias": null,
             "args": null,
@@ -216,6 +217,7 @@ return {
             "plural": false,
             "selections": [
               (v6/*:: as any*/),
+              (v8/*:: as any*/),
               (v7/*:: as any*/),
               (v5/*:: as any*/)
             ],
@@ -252,12 +254,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "b1de092a9c84a3f1ee62db703e1732f2",
+    "cacheID": "3f405ffbed064e9ab6541522bad2fd00",
     "id": null,
     "metadata": {},
     "name": "TasksPageMoveMutation",
     "operationKind": "mutation",
-    "text": "mutation TasksPageMoveMutation(\n  $ref: String!\n  $status: TasksStatus\n  $after: String\n  $before: String\n) {\n  tasksMoveTask(ref: $ref, status: $status, after: $after, before: $before) {\n    ...task_card\n    id\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
+    "text": "mutation TasksPageMoveMutation(\n  $ref: String!\n  $status: TasksStatus\n  $after: String\n  $before: String\n) {\n  tasksMoveTask(ref: $ref, status: $status, after: $after, before: $before) {\n    ...task_card\n    id\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    type\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
   }
 };
 })();

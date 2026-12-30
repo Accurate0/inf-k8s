@@ -140,6 +140,7 @@ export function TasksPage({ board }: { board?: string }) {
               parent {
                 ref
                 title
+                type
               }
               assignees {
                 kind

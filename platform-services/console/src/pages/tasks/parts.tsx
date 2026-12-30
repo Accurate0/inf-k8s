@@ -135,12 +135,8 @@ export function AssigneeChip({
 
 export function LabelBadge({ label, onRemove }: { label: string; onRemove?: () => void }) {
   return (
-    <span
-      className={cn(
-        'inline-flex max-w-full items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset',
-        labelColor(label),
-      )}
-    >
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-subtle/50 px-2 py-0.5 text-[11px] font-medium text-muted">
+      <span className={cn('size-1.5 shrink-0 rounded-full', labelColor(label))} />
       <span className="truncate">{label}</span>
       {onRemove ? (
         <button
@@ -152,6 +148,23 @@ export function LabelBadge({ label, onRemove }: { label: string; onRemove?: () =
           <X className="size-3" />
         </button>
       ) : null}
+    </span>
+  );
+}
+
+export function ParentBadge({
+  parent,
+}: {
+  parent: { readonly ref: string; readonly title: string; readonly type: string };
+}) {
+  return (
+    <span
+      title={`parent ${parent.ref} ${parent.title}`}
+      className="flex min-w-0 items-center gap-1.5 text-xs text-fg/80"
+    >
+      <TypeIcon type={parent.type} className="size-3.5" />
+      <span className="shrink-0 font-mono text-muted">{parent.ref}</span>
+      <span className="truncate">{parent.title}</span>
     </span>
   );
 }
@@ -233,17 +246,14 @@ export function TaskCard({
         onDragEnd={onDragEnd}
         className="block rounded-md border border-line bg-panel p-2.5 shadow-xs transition-colors hover:bg-subtle/60"
       >
+        {showEpic && data.parent ? (
+          <div className="mb-1.5">
+            <ParentBadge parent={data.parent} />
+          </div>
+        ) : null}
         <div className="text-sm leading-snug">{data.title}</div>
-        {data.labels.length || (showEpic && data.parent) ? (
+        {data.labels.length ? (
           <div className="mt-2 flex flex-wrap items-center gap-1">
-            {showEpic && data.parent ? (
-              <span
-                title={`${data.parent.ref} ${data.parent.title}`}
-                className="inline-flex max-w-40 items-center rounded bg-violet-500/15 px-1.5 py-0.5 text-[11px] font-medium text-violet-700 dark:text-violet-300"
-              >
-                <span className="truncate">{data.parent.title}</span>
-              </span>
-            ) : null}
             {data.labels.map((label) => (
               <LabelBadge key={label} label={label} />
             ))}

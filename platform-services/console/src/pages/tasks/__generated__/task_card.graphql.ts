@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<81e1fbc2f6ccca7b5f63a43db0232eef>>
+ * @generated SignedSource<<f62c099c7cb3726d851da02d33157e4d>>
  * @lightSyntaxTransform
  */
 
@@ -26,6 +26,7 @@ export type task_card$data = {
   readonly parent: {
     readonly ref: string;
     readonly title: string;
+    readonly type: TasksType;
   } | null | undefined;
   readonly priority: TasksPriority;
   readonly rank: string;
@@ -53,6 +54,13 @@ v1 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
+  "name": "type",
+  "storageKey": null
+},
+v2 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
   "name": "title",
   "storageKey": null
 };
@@ -70,14 +78,8 @@ return {
       "storageKey": null
     },
     (v0/*:: as any*/),
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "type",
-      "storageKey": null
-    },
     (v1/*:: as any*/),
+    (v2/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -143,6 +145,7 @@ return {
       "plural": false,
       "selections": [
         (v0/*:: as any*/),
+        (v2/*:: as any*/),
         (v1/*:: as any*/)
       ],
       "storageKey": null
@@ -178,6 +181,6 @@ return {
 };
 })();
 
-(node as any).hash = "0d1891adb2d6b59bae6b333a4f6b611b";
+(node as any).hash = "84e505d7e6a3c980722cb102fee8834c";
 
 export default node;

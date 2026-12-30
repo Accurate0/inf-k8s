@@ -2,7 +2,15 @@ import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Lock } from 'lucide-reac
 import { useState } from 'react';
 import { absolute, ago } from '@/lib/format';
 import { cn } from '@/lib/cn';
-import { Avatar, DueBadge, LabelBadge, PriorityIcon, TaskLink, TypeIcon } from './parts';
+import {
+  Avatar,
+  DueBadge,
+  LabelBadge,
+  ParentBadge,
+  PriorityIcon,
+  TaskLink,
+  TypeIcon,
+} from './parts';
 import {
   PRIORITIES,
   PRIORITY_META,
@@ -25,7 +33,8 @@ export interface ListTask {
   readonly dueDate: string | null | undefined;
   readonly updatedAt: string;
   readonly blocked: boolean;
-  readonly parent: { readonly ref: string; readonly title: string } | null | undefined;
+  readonly parent:
+    { readonly ref: string; readonly title: string; readonly type: string } | null | undefined;
   readonly assignees: readonly { readonly kind: string; readonly name: string }[];
 }
 
@@ -217,10 +226,9 @@ function Row({
           {showEpic && task.parent ? (
             <TaskLink
               to={`/tasks/${task.parent.ref}`}
-              title={task.parent.ref}
-              className="max-w-40 shrink-0 truncate rounded bg-violet-500/15 px-1.5 py-0.5 text-[11px] font-medium text-violet-700 dark:text-violet-300"
+              className="max-w-56 shrink-0 hover:underline"
             >
-              {task.parent.title}
+              <ParentBadge parent={task.parent} />
             </TaskLink>
           ) : null}
           <span className="flex shrink-0 gap-1">
