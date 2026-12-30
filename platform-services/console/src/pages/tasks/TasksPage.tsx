@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, Columns3, List, Plus, Search, Settings, X } from 'lucide-react';
-import { Suspense, useCallback, useMemo, useState } from 'react';
+import { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { graphql, useLazyLoadQuery } from 'react-relay';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { Button, Card, Empty, Spinner } from '@/components/ui';
@@ -90,13 +90,68 @@ const TABS = [
   ['automations', 'Automations'],
 ] as const;
 
+export interface Filters {
+  search: string;
+  assignee: string;
+  label: string;
+  type: TaskType | '';
+}
+
+const NO_FILTERS: Filters = { search: '', assignee: '', label: '', type: '' };
+
+function filterOf(board: string, filters: Filters, tab: string) {
+  if (tab !== 'board') {
+    return { board };
+  }
+
+  const [kind, ...name] = filters.assignee.split(':');
+  return {
+    board,
+    search: filters.search.trim() || null,
+    label: filters.label || null,
+    type: filters.type ? [filters.type] : TYPES.filter((t) => t !== 'EPIC'),
+    assignee: filters.assignee
+      ? { kind: kind as 'USER' | 'AGENT' | 'AUTOMATION', name: name.join(':') }
+      : null,
+  };
+}
+
 export function TasksPage({ board }: { board?: string }) {
   const [bump, setBump] = useState(0);
   const refresh = useCallback(() => setBump((n) => n + 1), []);
+  const [params] = useSearchParams();
+  const tab = TABS.find(([key]) => key === params.get('tab'))?.[0] ?? 'board';
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setFilters((f) => (f.search === search ? f : { ...f, search })),
+      250,
+    );
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const [filtered, setFiltered] = useState(board);
+  if (filtered !== board) {
+    setFiltered(board);
+    setFilters(NO_FILTERS);
+    setSearch('');
+  }
+
+  const variables = useMemo(
+    () => ({
+      board: board ?? '',
+      hasBoard: Boolean(board),
+      filter: filterOf(board ?? '', filters, tab),
+    }),
+    [board, filters, tab],
+  );
+  const deferred = useDeferredValue(variables);
 
   const data = useLazyLoadQuery<TasksPageQuery>(
     graphql`
-      query TasksPageQuery($board: String!, $hasBoard: Boolean!) {
+      query TasksPageQuery($board: String!, $hasBoard: Boolean!, $filter: TasksFilter!) {
         tasksUsers(includeDisabled: true) {
           kind
           name
@@ -110,7 +165,24 @@ export function TasksPage({ board }: { board?: string }) {
           name
           repo
         }
-        tasksTasks(filter: { board: $board }, first: 500) @include(if: $hasBoard) {
+        tasksBoard(key: $board) @include(if: $hasBoard) {
+          labels
+          assignees {
+            kind
+            name
+          }
+        }
+        epics: tasksTasks(filter: { board: $board, type: [EPIC] }, first: 500)
+          @include(if: $hasBoard) {
+          edges {
+            node {
+              ref
+              title
+              type
+            }
+          }
+        }
+        tasksTasks(filter: $filter, first: 500) @include(if: $hasBoard) {
           totalCount
           edges {
             node {
@@ -118,7 +190,6 @@ export function TasksPage({ board }: { board?: string }) {
               ref
               type
               title
-              body
               status
               priority
               labels
@@ -142,7 +213,7 @@ export function TasksPage({ board }: { board?: string }) {
         }
       }
     `,
-    { board: board ?? '', hasBoard: Boolean(board) },
+    deferred,
     { fetchKey: bump, fetchPolicy: 'store-and-network' },
   );
 
@@ -182,6 +253,16 @@ export function TasksPage({ board }: { board?: string }) {
       boards={data.tasksBoards}
       users={data.tasksUsers ?? []}
       tasks={data.tasksTasks?.edges.map((edge) => edge.node) ?? []}
+      total={data.tasksTasks?.totalCount ?? 0}
+      epics={data.epics?.edges.map((edge) => edge.node) ?? []}
+      labels={data.tasksBoard?.labels ?? []}
+      assigned={data.tasksBoard?.assignees ?? []}
+      tab={tab}
+      filters={filters}
+      search={search}
+      onSearch={setSearch}
+      onFilters={(change) => setFilters((f) => ({ ...f, ...change }))}
+      stale={deferred !== variables}
       refresh={refresh}
     />
   );
@@ -190,6 +271,8 @@ export function TasksPage({ board }: { board?: string }) {
 type BoardUser = NonNullable<TasksPageQuery['response']['tasksUsers']>[number];
 
 type BoardTask = NonNullable<TasksPageQuery['response']['tasksTasks']>['edges'][number]['node'];
+
+type Epic = NonNullable<TasksPageQuery['response']['epics']>['edges'][number]['node'];
 
 interface Lane {
   key: string;
@@ -204,7 +287,7 @@ interface Target {
   side?: DropSide;
 }
 
-function lanesOf(group: Group, tasks: BoardTask[], epics: BoardTask[]): Lane[] {
+function lanesOf(group: Group, tasks: BoardTask[], epics: readonly Epic[]): Lane[] {
   switch (group) {
     case 'none':
       return [{ key: 'all', title: null, tasks }];
@@ -275,22 +358,38 @@ function Board({
   boards,
   users,
   tasks,
+  total,
+  epics,
+  labels,
+  assigned,
+  tab,
+  filters,
+  search,
+  onSearch,
+  onFilters,
+  stale,
   refresh,
 }: {
   board: { key: string; name: string; repo: string | null | undefined };
   boards: readonly { key: string; name: string }[];
   users: readonly BoardUser[];
   tasks: readonly BoardTask[];
+  total: number;
+  epics: readonly Epic[];
+  labels: readonly string[];
+  assigned: readonly { kind: string; name: string }[];
+  tab: (typeof TABS)[number][0];
+  filters: Filters;
+  search: string;
+  onSearch: (search: string) => void;
+  onFilters: (change: Partial<Filters>) => void;
+  stale: boolean;
   refresh: () => void;
 }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const view = params.get('view') === 'list' ? 'list' : 'board';
-  const tab = TABS.find(([key]) => key === params.get('tab'))?.[0] ?? 'board';
-  const [search, setSearch] = useState('');
-  const [assignee, setAssignee] = useState('');
-  const [label, setLabel] = useState('');
-  const [type, setType] = useState<TaskType | ''>('');
+  const { assignee, label, type } = filters;
   const [group, setGroup] = useState<Group>('none');
   const [cancelled, setCancelled] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -301,27 +400,11 @@ function Board({
   const move = useAction<TasksPageMoveMutation>(moveTask, WRITE);
   useBoardEvents(board.key, refresh);
 
-  const sorted = useMemo(() => [...tasks].sort(byRank), [tasks]);
-  const epics = useMemo(() => sorted.filter((task) => task.type === 'EPIC'), [sorted]);
+  const shown = useMemo(() => [...tasks].sort(byRank), [tasks]);
   const assignees = useMemo(() => {
-    const assigned = new Set(
-      tasks.flatMap((task) => task.assignees.map((a) => `${a.kind}:${a.name}`)),
-    );
-    return users.filter((user) => !user.disabled || assigned.has(`${user.kind}:${user.name}`));
-  }, [users, tasks]);
-  const labels = useMemo(() => [...new Set(tasks.flatMap((task) => task.labels))].sort(), [tasks]);
-
-  const needle = search.trim().toLowerCase();
-  const shown = sorted.filter(
-    (task) =>
-      (type ? task.type === type : task.type !== 'EPIC') &&
-      (!needle ||
-        task.title.toLowerCase().includes(needle) ||
-        task.ref.includes(needle) ||
-        task.body.toLowerCase().includes(needle)) &&
-      (!assignee || task.assignees.some((a) => `${a.kind}:${a.name}` === assignee)) &&
-      (!label || task.labels.includes(label)),
-  );
+    const keys = new Set(assigned.map((a) => `${a.kind}:${a.name}`));
+    return users.filter((user) => !user.disabled || keys.has(`${user.kind}:${user.name}`));
+  }, [users, assigned]);
   const columns = STATUSES.filter((status) => cancelled || status !== 'CANCELLED');
   const lanes = lanesOf(group, shown, epics);
 
@@ -496,14 +579,14 @@ function Board({
               <Search className="size-4 text-muted" />
               <input
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => onSearch(e.target.value)}
                 placeholder="Search this board"
                 className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
               />
             </label>
             <select
               value={type}
-              onChange={(e) => setType(e.target.value as TaskType | '')}
+              onChange={(e) => onFilters({ type: e.target.value as TaskType | '' })}
               className={inputClass}
             >
               <option value="">All but epics</option>
@@ -515,7 +598,7 @@ function Board({
             </select>
             <select
               value={assignee}
-              onChange={(e) => setAssignee(e.target.value)}
+              onChange={(e) => onFilters({ assignee: e.target.value })}
               className={inputClass}
             >
               <option value="">Anyone</option>
@@ -531,7 +614,11 @@ function Board({
                 </optgroup>
               ))}
             </select>
-            <select value={label} onChange={(e) => setLabel(e.target.value)} className={inputClass}>
+            <select
+              value={label}
+              onChange={(e) => onFilters({ label: e.target.value })}
+              className={inputClass}
+            >
               <option value="">Any label</option>
               {labels.map((l) => (
                 <option key={l} value={l}>
@@ -560,6 +647,11 @@ function Board({
               />
               Cancelled
             </label>
+            {total > tasks.length ? (
+              <span className="text-sm text-muted">
+                showing {tasks.length} of {total}
+              </span>
+            ) : null}
           </div>
 
           {settings ? <BoardSettings board={board} onDone={() => setSettings(false)} /> : null}
@@ -576,7 +668,7 @@ function Board({
           ) : null}
 
           {view === 'list' ? (
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className={cn('min-h-0 flex-1 overflow-y-auto', stale && 'opacity-60')}>
               <TaskList
                 groups={lanes.map((lane) => ({
                   ...lane,
@@ -592,7 +684,9 @@ function Board({
               />
             </div>
           ) : (
-            <div className="flex min-h-0 flex-1 flex-col overflow-auto">
+            <div
+              className={cn('flex min-h-0 flex-1 flex-col overflow-auto', stale && 'opacity-60')}
+            >
               <div
                 className="grid gap-3"
                 style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(15rem, 1fr))` }}
@@ -733,7 +827,7 @@ function NewTask({
   onDone,
 }: {
   board: string;
-  epics: readonly BoardTask[];
+  epics: readonly Epic[];
   onDone: () => void;
 }) {
   const navigate = useNavigate();

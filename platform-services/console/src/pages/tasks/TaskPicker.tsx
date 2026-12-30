@@ -1,9 +1,9 @@
 import { Search } from 'lucide-react';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useDeferredValue, useEffect, useState } from 'react';
 import { graphql, useLazyLoadQuery } from 'react-relay';
 import { cn } from '@/lib/cn';
 import { inputClass } from '../flags/flags';
-import type { TaskPickerQuery } from './__generated__/TaskPickerQuery.graphql';
+import type { TaskPickerQuery, TasksType } from './__generated__/TaskPickerQuery.graphql';
 import { StatusDot, TypeIcon } from './parts';
 import { isClosed } from './task';
 
@@ -22,7 +22,7 @@ export function TaskPicker({
   exclude: readonly string[];
   placeholder: string;
   autoFocus?: boolean;
-  prefer?: string;
+  prefer?: TasksType;
   onPick: (ref: string) => void;
   onCancel?: () => void;
 }) {
@@ -30,6 +30,13 @@ export function TaskPicker({
   const [open, setOpen] = useState(Boolean(autoFocus));
   const [active, setActive] = useState(0);
   const [matches, setMatches] = useState<readonly string[]>([]);
+  const [search, setSearch] = useState('');
+  const deferred = useDeferredValue(search);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(query.trim()), 200);
+    return () => clearTimeout(timer);
+  }, [query]);
 
   const pick = (ref: string) => {
     setQuery('');
@@ -82,7 +89,7 @@ export function TaskPicker({
           <Suspense fallback={<p className="px-3 py-2 text-sm text-muted">Loading tasks…</p>}>
             <Results
               board={board}
-              query={query}
+              query={deferred}
               exclude={exclude}
               prefer={prefer}
               active={active}
@@ -108,15 +115,32 @@ function Results({
   board: string;
   query: string;
   exclude: readonly string[];
-  prefer?: string;
+  prefer?: TasksType;
   active: number;
   onMatches: (refs: readonly string[]) => void;
   onPick: (ref: string) => void;
 }) {
   const data = useLazyLoadQuery<TaskPickerQuery>(
     graphql`
-      query TaskPickerQuery($board: String!) {
-        tasksTasks(filter: { board: $board }, first: 200) {
+      query TaskPickerQuery(
+        $board: String!
+        $search: String
+        $prefer: [TasksType!]
+        $hasPrefer: Boolean!
+      ) {
+        preferred: tasksTasks(filter: { board: $board, search: $search, type: $prefer }, first: 20)
+          @include(if: $hasPrefer) {
+          edges {
+            node {
+              id
+              ref
+              type
+              title
+              status
+            }
+          }
+        }
+        tasksTasks(filter: { board: $board, search: $search }, first: 20) {
           edges {
             node {
               id
@@ -129,23 +153,25 @@ function Results({
         }
       }
     `,
-    { board },
+    {
+      board,
+      search: query || null,
+      prefer: prefer ? [prefer] : null,
+      hasPrefer: Boolean(prefer),
+    },
     { fetchPolicy: 'store-or-network' },
   );
 
-  const needle = query.trim().toLowerCase();
+  const needle = query.toLowerCase();
   const skip = new Set(exclude.map((ref) => ref.toLowerCase()));
   const rank = (task: { type: string; status: string; ref: string }) =>
     (task.ref === needle ? 0 : 4) +
     (prefer && task.type === prefer ? 0 : 2) +
     (isClosed(task.status) ? 1 : 0);
-  const found = (data.tasksTasks?.edges ?? [])
+  const found = [...(data.preferred?.edges ?? []), ...(data.tasksTasks?.edges ?? [])]
     .map((edge) => edge.node)
-    .filter(
-      (task) =>
-        !skip.has(task.ref) &&
-        (!needle || task.ref.includes(needle) || task.title.toLowerCase().includes(needle)),
-    )
+    .filter((task, index, all) => all.findIndex((t) => t.id === task.id) === index)
+    .filter((task) => !skip.has(task.ref))
     .sort((a, b) => rank(a) - rank(b))
     .slice(0, LIMIT);
 

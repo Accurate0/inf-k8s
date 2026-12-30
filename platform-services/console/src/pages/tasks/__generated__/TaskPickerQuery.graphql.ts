@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<f3899b648decf5607423576bc10882c2>>
+ * @generated SignedSource<<2cff4d28da8b88c9f582ba62f804dfc0>>
  * @lightSyntaxTransform
  */
 
@@ -12,8 +12,22 @@ export type TasksStatus = "BACKLOG" | "CANCELLED" | "DONE" | "IN_PROGRESS" | "RE
 export type TasksType = "BUG" | "EPIC" | "STORY" | "TASK" | "UPGRADE" | "%future added value";
 export type TaskPickerQuery$variables = {
   board: string;
+  hasPrefer: boolean;
+  prefer?: ReadonlyArray<TasksType> | null | undefined;
+  search?: string | null | undefined;
 };
 export type TaskPickerQuery$data = {
+  readonly preferred?: {
+    readonly edges: ReadonlyArray<{
+      readonly node: {
+        readonly id: string;
+        readonly ref: string;
+        readonly status: TasksStatus;
+        readonly title: string;
+        readonly type: TasksType;
+      };
+    }>;
+  } | null | undefined;
   readonly tasksTasks: {
     readonly edges: ReadonlyArray<{
       readonly node: {
@@ -32,91 +46,91 @@ export type TaskPickerQuery = {
 };
 
 const node: ConcreteRequest = (function(){
-var v0 = [
-  {
-    "defaultValue": null,
-    "kind": "LocalArgument",
-    "name": "board"
-  }
-],
-v1 = [
+var v0 = {
+  "defaultValue": null,
+  "kind": "LocalArgument",
+  "name": "board"
+},
+v1 = {
+  "defaultValue": null,
+  "kind": "LocalArgument",
+  "name": "hasPrefer"
+},
+v2 = {
+  "defaultValue": null,
+  "kind": "LocalArgument",
+  "name": "prefer"
+},
+v3 = {
+  "defaultValue": null,
+  "kind": "LocalArgument",
+  "name": "search"
+},
+v4 = {
+  "kind": "Variable",
+  "name": "board",
+  "variableName": "board"
+},
+v5 = {
+  "kind": "Variable",
+  "name": "search",
+  "variableName": "search"
+},
+v6 = {
+  "kind": "Literal",
+  "name": "first",
+  "value": 20
+},
+v7 = [
   {
     "alias": null,
-    "args": [
-      {
-        "fields": [
-          {
-            "kind": "Variable",
-            "name": "board",
-            "variableName": "board"
-          }
-        ],
-        "kind": "ObjectValue",
-        "name": "filter"
-      },
-      {
-        "kind": "Literal",
-        "name": "first",
-        "value": 200
-      }
-    ],
-    "concreteType": "TasksTaskConnection",
+    "args": null,
+    "concreteType": "TasksTaskEdge",
     "kind": "LinkedField",
-    "name": "tasksTasks",
-    "plural": false,
+    "name": "edges",
+    "plural": true,
     "selections": [
       {
         "alias": null,
         "args": null,
-        "concreteType": "TasksTaskEdge",
+        "concreteType": "TasksTask",
         "kind": "LinkedField",
-        "name": "edges",
-        "plural": true,
+        "name": "node",
+        "plural": false,
         "selections": [
           {
             "alias": null,
             "args": null,
-            "concreteType": "TasksTask",
-            "kind": "LinkedField",
-            "name": "node",
-            "plural": false,
-            "selections": [
-              {
-                "alias": null,
-                "args": null,
-                "kind": "ScalarField",
-                "name": "id",
-                "storageKey": null
-              },
-              {
-                "alias": null,
-                "args": null,
-                "kind": "ScalarField",
-                "name": "ref",
-                "storageKey": null
-              },
-              {
-                "alias": null,
-                "args": null,
-                "kind": "ScalarField",
-                "name": "type",
-                "storageKey": null
-              },
-              {
-                "alias": null,
-                "args": null,
-                "kind": "ScalarField",
-                "name": "title",
-                "storageKey": null
-              },
-              {
-                "alias": null,
-                "args": null,
-                "kind": "ScalarField",
-                "name": "status",
-                "storageKey": null
-              }
-            ],
+            "kind": "ScalarField",
+            "name": "id",
+            "storageKey": null
+          },
+          {
+            "alias": null,
+            "args": null,
+            "kind": "ScalarField",
+            "name": "ref",
+            "storageKey": null
+          },
+          {
+            "alias": null,
+            "args": null,
+            "kind": "ScalarField",
+            "name": "type",
+            "storageKey": null
+          },
+          {
+            "alias": null,
+            "args": null,
+            "kind": "ScalarField",
+            "name": "title",
+            "storageKey": null
+          },
+          {
+            "alias": null,
+            "args": null,
+            "kind": "ScalarField",
+            "name": "status",
             "storageKey": null
           }
         ],
@@ -125,35 +139,99 @@ v1 = [
     ],
     "storageKey": null
   }
+],
+v8 = [
+  {
+    "condition": "hasPrefer",
+    "kind": "Condition",
+    "passingValue": true,
+    "selections": [
+      {
+        "alias": "preferred",
+        "args": [
+          {
+            "fields": [
+              (v4/*:: as any*/),
+              (v5/*:: as any*/),
+              {
+                "kind": "Variable",
+                "name": "type",
+                "variableName": "prefer"
+              }
+            ],
+            "kind": "ObjectValue",
+            "name": "filter"
+          },
+          (v6/*:: as any*/)
+        ],
+        "concreteType": "TasksTaskConnection",
+        "kind": "LinkedField",
+        "name": "tasksTasks",
+        "plural": false,
+        "selections": (v7/*:: as any*/),
+        "storageKey": null
+      }
+    ]
+  },
+  {
+    "alias": null,
+    "args": [
+      {
+        "fields": [
+          (v4/*:: as any*/),
+          (v5/*:: as any*/)
+        ],
+        "kind": "ObjectValue",
+        "name": "filter"
+      },
+      (v6/*:: as any*/)
+    ],
+    "concreteType": "TasksTaskConnection",
+    "kind": "LinkedField",
+    "name": "tasksTasks",
+    "plural": false,
+    "selections": (v7/*:: as any*/),
+    "storageKey": null
+  }
 ];
 return {
   "fragment": {
-    "argumentDefinitions": (v0/*:: as any*/),
+    "argumentDefinitions": [
+      (v0/*:: as any*/),
+      (v1/*:: as any*/),
+      (v2/*:: as any*/),
+      (v3/*:: as any*/)
+    ],
     "kind": "Fragment",
     "metadata": null,
     "name": "TaskPickerQuery",
-    "selections": (v1/*:: as any*/),
+    "selections": (v8/*:: as any*/),
     "type": "Query",
     "abstractKey": null
   },
   "kind": "Request",
   "operation": {
-    "argumentDefinitions": (v0/*:: as any*/),
+    "argumentDefinitions": [
+      (v0/*:: as any*/),
+      (v3/*:: as any*/),
+      (v2/*:: as any*/),
+      (v1/*:: as any*/)
+    ],
     "kind": "Operation",
     "name": "TaskPickerQuery",
-    "selections": (v1/*:: as any*/)
+    "selections": (v8/*:: as any*/)
   },
   "params": {
-    "cacheID": "7ebd6c300b74c026ec6da1e37f1f5802",
+    "cacheID": "697230bbbbd7723b04daeba512a81317",
     "id": null,
     "metadata": {},
     "name": "TaskPickerQuery",
     "operationKind": "query",
-    "text": "query TaskPickerQuery(\n  $board: String!\n) {\n  tasksTasks(filter: {board: $board}, first: 200) {\n    edges {\n      node {\n        id\n        ref\n        type\n        title\n        status\n      }\n    }\n  }\n}\n"
+    "text": "query TaskPickerQuery(\n  $board: String!\n  $search: String\n  $prefer: [TasksType!]\n  $hasPrefer: Boolean!\n) {\n  preferred: tasksTasks(filter: {board: $board, search: $search, type: $prefer}, first: 20) @include(if: $hasPrefer) {\n    edges {\n      node {\n        id\n        ref\n        type\n        title\n        status\n      }\n    }\n  }\n  tasksTasks(filter: {board: $board, search: $search}, first: 20) {\n    edges {\n      node {\n        id\n        ref\n        type\n        title\n        status\n      }\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "8da684a2edae419261d299f3d7fcf904";
+(node as any).hash = "c0297ff64b954f6e5b8e1f6dee831450";
 
 export default node;
