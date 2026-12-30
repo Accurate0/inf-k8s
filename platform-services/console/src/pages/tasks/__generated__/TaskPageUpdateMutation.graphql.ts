@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<cf23b7ea7b711f12ea3b61d102567497>>
+ * @generated SignedSource<<3e87b648b923d9e9a76ad65e195d8d59>>
  * @lightSyntaxTransform
  */
 
@@ -10,7 +10,7 @@
 import { ConcreteRequest } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
 export type TasksPriority = "CRITICAL" | "HIGH" | "LOW" | "MEDIUM" | "%future added value";
-export type TasksType = "BUG" | "EPIC" | "STORY" | "TASK" | "%future added value";
+export type TasksType = "BUG" | "EPIC" | "STORY" | "TASK" | "UPGRADE" | "%future added value";
 export type TasksUpdateTaskInput = {
   agent?: string | null | undefined;
   applications?: ReadonlyArray<string> | null | undefined;

@@ -143,7 +143,7 @@ mutation McpTasksCreate($input: TasksCreateTaskInput!)
 @mcpTool(
   name: "tasks_create"
   title: "Create a task"
-  description: "Creates a task, bug, story or epic on a board, optionally naming the Flux apps it affects in input.applications. Set input.agent to your agent name so the board shows you acted for the user."
+  description: "Creates a task, bug, story, epic or upgrade on a board, optionally naming the Flux apps it affects in input.applications. Set input.agent to your agent name so the board shows you acted for the user."
   path: "tasksCreateTask"
 ) {
   tasksCreateTask(input: $input) {

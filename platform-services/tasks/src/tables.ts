@@ -20,7 +20,7 @@ import {
 
 export const STATUSES = ['backlog', 'todo', 'in_progress', 'review', 'done', 'cancelled'] as const;
 export const PRIORITIES = ['low', 'medium', 'high', 'critical'] as const;
-export const TYPES = ['task', 'bug', 'story', 'epic'] as const;
+export const TYPES = ['task', 'bug', 'story', 'epic', 'upgrade'] as const;
 export const ASSIGNEE_KINDS = ['user', 'agent', 'automation'] as const;
 export const LINK_KINDS = ['repo', 'branch', 'commit', 'pr', 'run', 'url'] as const;
 export const EVENT_KINDS = [

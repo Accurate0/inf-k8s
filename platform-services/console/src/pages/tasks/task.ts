@@ -2,6 +2,7 @@ import {
   Bookmark,
   Bug,
   ChevronDown,
+  CircleArrowUp,
   ChevronsUp,
   ChevronUp,
   Equal,
@@ -50,7 +51,7 @@ export const STATUS_LOZENGE: Record<string, string> = {
 
 export const isClosed = (status: string) => status === 'DONE' || status === 'CANCELLED';
 
-export const TYPES = ['TASK', 'BUG', 'STORY', 'EPIC'] as const;
+export const TYPES = ['TASK', 'BUG', 'STORY', 'EPIC', 'UPGRADE'] as const;
 export type TaskType = (typeof TYPES)[number];
 
 export const TYPE_META: Record<string, { label: string; icon: LucideIcon; className: string }> = {
@@ -58,6 +59,7 @@ export const TYPE_META: Record<string, { label: string; icon: LucideIcon; classN
   BUG: { label: 'Bug', icon: Bug, className: 'bg-red-500 text-white' },
   STORY: { label: 'Story', icon: Bookmark, className: 'bg-emerald-500 text-white' },
   EPIC: { label: 'Epic', icon: Zap, className: 'bg-violet-500 text-white' },
+  UPGRADE: { label: 'Upgrade', icon: CircleArrowUp, className: 'bg-amber-500 text-white' },
 };
 
 export const PRIORITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;

@@ -1,0 +1,2 @@
+ALTER TYPE "public"."tasks_type" ADD VALUE 'upgrade';--> statement-breakpoint
+UPDATE "tasks_automations" SET "actions" = (SELECT jsonb_agg(CASE WHEN "action"->>'type' = 'create_task' AND "action"->>'taskType' = 'TASK' THEN jsonb_set("action", '{taskType}', '"UPGRADE"') ELSE "action" END ORDER BY "ord") FROM jsonb_array_elements("actions") WITH ORDINALITY AS "item"("action", "ord")), "updated_at" = now() WHERE "slug" = 'task-from-a-renovate-pr';

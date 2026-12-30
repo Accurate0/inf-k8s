@@ -82,7 +82,7 @@ export const DEFAULT_RULES: DefaultRule[] = [
         type: 'create_task',
         title: '{{pr.title}}',
         body: 'Renovate opened [{{pr.ref}}]({{pr.url}}) from `{{pr.branch}}`.\n\n{{pr.labels}}',
-        taskType: 'TASK',
+        taskType: 'UPGRADE',
         status: 'REVIEW',
         priority: 'LOW',
         labels: ['renovate'],

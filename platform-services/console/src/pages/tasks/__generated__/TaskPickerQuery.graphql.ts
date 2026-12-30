@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<c79b6041545c91740c3bdac2d0226ec7>>
+ * @generated SignedSource<<f3899b648decf5607423576bc10882c2>>
  * @lightSyntaxTransform
  */
 
@@ -9,7 +9,7 @@
 
 import { ConcreteRequest } from 'relay-runtime';
 export type TasksStatus = "BACKLOG" | "CANCELLED" | "DONE" | "IN_PROGRESS" | "REVIEW" | "TODO" | "%future added value";
-export type TasksType = "BUG" | "EPIC" | "STORY" | "TASK" | "%future added value";
+export type TasksType = "BUG" | "EPIC" | "STORY" | "TASK" | "UPGRADE" | "%future added value";
 export type TaskPickerQuery$variables = {
   board: string;
 };

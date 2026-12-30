@@ -193,6 +193,7 @@ enum TasksType {
   BUG
   STORY
   EPIC
+  UPGRADE
 }
 
 enum TasksStatus {

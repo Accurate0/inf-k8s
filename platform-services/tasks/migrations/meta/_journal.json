@@ -57,6 +57,13 @@
       "when": 1798653494182,
       "tag": "0007_search_trgm",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798654289720,
+      "tag": "0008_upgrade_type",
+      "breakpoints": true
     }
   ]
 }
