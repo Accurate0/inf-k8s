@@ -29,7 +29,7 @@ reading:
 writing:
   board KEY NAME                  create a board, like \`board k8s "Cluster"\`
   add TITLE                       create a task on --board
-  edit REF                        change --title, --body, --type, --priority, --label, --parent, --due or --estimate
+  edit REF                        change --title, --body, --type, --priority, --label, --app, --parent, --due or --estimate
   move REF STATUS                 backlog, todo, in_progress, review, done or cancelled
   rank REF (--after|--before) REF reorder it on the board next to another task
   start REF                       assign yourself (or --agent) and move it to in_progress
@@ -72,13 +72,14 @@ add, edit:
   --due YYYY-MM-DD                due date; none clears it
   --estimate N                    story points; none clears it
   --label LABEL                   repeatable; on edit, replaces the labels
+  --app NAME                      flux app the task affects, repeatable; on edit, replaces them, none clears
   --assign WHO                    add only, repeatable
   --blocked-by REF                add only, repeatable
   --status STATUS                 add only (default todo)
 
 log in with \`ortzi login tasks\``;
 
-const LIST_FIELDS = `ref type title status priority labels blocked dueDate estimate parent { ref }
+const LIST_FIELDS = `ref type title status priority labels applications { name } blocked dueDate estimate parent { ref }
   assignees { kind name } updatedAt`;
 
 const FULL_FIELDS = `${LIST_FIELDS} body createdBy createdAt
@@ -98,6 +99,7 @@ interface ListTask {
   status: string;
   priority: string;
   labels: string[];
+  applications: { name: string }[];
   blocked: boolean;
   dueDate: string | null;
   estimate: number | null;
@@ -234,6 +236,9 @@ function printTask(task: FullTask) {
     `status: ${statusLabel(task.status)}${task.blocked ? ' (blocked)' : ''}   priority: ${task.priority.toLowerCase()}${
       task.labels.length ? `   labels: ${task.labels.join(', ')}` : ''
     }`,
+    ...(task.applications.length
+      ? [`applications: ${task.applications.map((app) => app.name).join(', ')}`]
+      : []),
     ...(task.parent ? [`parent: ${task.parent.ref}  ${task.parent.title}`] : []),
     ...(task.dueDate || task.estimate !== null
       ? [
@@ -368,6 +373,7 @@ export const run = cli({
     status: { type: 'string' },
     all: { type: 'boolean' },
     label: { type: 'string', multiple: true },
+    app: { type: 'string', multiple: true },
     assignee: { type: 'string' },
     mine: { type: 'boolean' },
     blocked: { type: 'boolean' },
@@ -519,6 +525,7 @@ export const run = cli({
         body: readText(flagString(values.body)) ?? '',
         priority: parsed(() => parsePriority(flagString(values.priority))) ?? 'MEDIUM',
         labels: values.label as string[],
+        applications: values.app as string[],
         status: parsed(() => parseStatus(flagString(values.status) ?? 'todo')).toUpperCase(),
         assignees: assignees.filter((who) => who !== null),
         blockedBy: values['blocked-by'] as string[],
@@ -557,12 +564,14 @@ export const run = cli({
 
     edit: (ctx, values, [ref]) => {
       const labels = values.label as string[];
+      const apps = values.app as string[];
       const input = {
         ref: need(ref, 'REF'),
         title: flagString(values.title),
         body: values.body === undefined ? undefined : readText(flagString(values.body)),
         priority: parsed(() => parsePriority(flagString(values.priority))),
         labels: labels.length ? labels : undefined,
+        applications: apps.length ? apps.filter((app) => app !== 'none') : undefined,
         type: parsed(() => {
           const type = flagString(values.type);
           return type === undefined ? undefined : parseType(type);
@@ -575,7 +584,7 @@ export const run = cli({
       const { ref: _ref, agent: _agent, ...changes } = input;
       if (Object.values(changes).every((value) => value === undefined)) {
         throw new UsageError(
-          'nothing to change; pass --title, --body, --type, --priority, --label, --parent, --due or --estimate',
+          'nothing to change; pass --title, --body, --type, --priority, --label, --app, --parent, --due or --estimate',
         );
       }
       return mutate(ctx, 'tasksUpdateTask(input: $input)', '$input: TasksUpdateTaskInput!', {
