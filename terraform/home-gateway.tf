@@ -100,6 +100,7 @@ resource "vault_kv_secret_v2" "flux-forgejo-receiver" {
 resource "forgejo_repository_webhook" "home-gateway-flux" {
   repository_id = data.forgejo_repository.home-gateway.id
   type          = "forgejo"
+  active        = true
   events        = ["push"]
   branch_filter = "main"
   config = {

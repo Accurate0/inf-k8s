@@ -44,6 +44,7 @@ resource "forgejo_repository_webhook" "tasks-push" {
   for_each      = local.tasks_push_repos
   repository_id = data.forgejo_repository.tasks-push[each.key].id
   type          = "forgejo"
+  active        = true
   events        = ["push"]
   branch_filter = "main"
   config = {
