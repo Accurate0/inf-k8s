@@ -447,6 +447,14 @@ enum TasksAutomationTrigger {
   A commit lands on a repository's default branch; `refs` holds the task references its message names.
   """
   COMMIT_PUSHED
+  """
+  A pull request is opened or reopened in the board's repository; `pr` holds it, `pr.branch` its head branch.
+  """
+  PR_OPENED
+  """
+  A pull request in the board's repository is merged or closed; `pr.merged` says which.
+  """
+  PR_CLOSED
   APP_LIVE
 }
 

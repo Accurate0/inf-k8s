@@ -29,6 +29,7 @@ import {
   checkDefinition,
   type Definition,
   matches,
+  PR_TRIGGERS,
   render,
   slugify,
   TASK_TRIGGERS,
@@ -217,34 +218,44 @@ export class Engine {
   }
 
   async seedBoard(boardId: string, createdBy = 'system'): Promise<void> {
-    const flag = `defaults:${boardId}`;
-    const [done] = await this.#db
-      .select({ key: automationState.key })
-      .from(automationState)
-      .where(eq(automationState.key, flag));
-    if (done) {
-      this.#seeded.add(boardId);
-      return;
-    }
+    const legacy = `defaults:${boardId}`;
+    const flagOf = (slug: string) => `defaults:${boardId}:${slug}`;
+    const rules = DEFAULT_RULES.map((rule) => ({ ...rule, slug: slugify(rule.name) }));
+    const done = new Set(
+      (
+        await this.#db
+          .select({ key: automationState.key })
+          .from(automationState)
+          .where(inArray(automationState.key, [legacy, ...rules.map((rule) => flagOf(rule.slug))]))
+      ).map((row) => row.key),
+    );
+    const missing = rules.filter(
+      (rule) => !done.has(flagOf(rule.slug)) && !(rule.legacy && done.has(legacy)),
+    );
 
-    await this.#db.transaction(async (tx) => {
-      await tx
-        .insert(automations)
-        .values(
-          DEFAULT_RULES.map((rule) => ({
-            boardId,
-            name: rule.name,
-            slug: slugify(rule.name),
-            trigger: rule.trigger,
-            key: rule.key,
-            conditions: rule.conditions,
-            actions: rule.actions,
-            createdBy,
-          })),
-        )
-        .onConflictDoNothing();
-      await tx.insert(automationState).values({ key: flag, value: true }).onConflictDoNothing();
-    });
+    if (missing.length) {
+      await this.#db.transaction(async (tx) => {
+        await tx
+          .insert(automations)
+          .values(
+            missing.map((rule) => ({
+              boardId,
+              name: rule.name,
+              slug: rule.slug,
+              trigger: rule.trigger,
+              key: rule.key,
+              conditions: rule.conditions,
+              actions: rule.actions,
+              createdBy,
+            })),
+          )
+          .onConflictDoNothing();
+        await tx
+          .insert(automationState)
+          .values(missing.map((rule) => ({ key: flagOf(rule.slug), value: true })))
+          .onConflictDoNothing();
+      });
+    }
     this.#seeded.add(boardId);
   }
 
@@ -425,7 +436,7 @@ export class Engine {
     event: AutomationEvent,
   ): Promise<(Automation & { boardKey: string } & Definition)[]> {
     const rows = await this.#db
-      .select({ automation: automations, boardKey: boards.key })
+      .select({ automation: automations, boardKey: boards.key, boardRepo: boards.repo })
       .from(automations)
       .innerJoin(boards, eq(boards.id, automations.boardId))
       .where(and(eq(automations.trigger, event.trigger), eq(automations.enabled, true)))
@@ -444,9 +455,15 @@ export class Engine {
       return undefined;
     };
     const scope = boardsOf();
+    const repository = PR_TRIGGERS.includes(trigger)
+      ? String((payload.pr as { repository?: string } | undefined)?.repository ?? '').toLowerCase()
+      : undefined;
 
-    return rows.flatMap(({ automation, boardKey }) => {
+    return rows.flatMap(({ automation, boardKey, boardRepo }) => {
       if (scope && !scope.has(boardKey)) {
+        return [];
+      }
+      if (repository !== undefined && (boardRepo ?? '').toLowerCase() !== repository) {
         return [];
       }
       try {
@@ -703,6 +720,27 @@ export class Engine {
           await this.#store.updateTask(ref, { applications }, caller);
         }
         return done(true, { applications });
+      }
+
+      case 'link_pr': {
+        const pr = payload.pr as { ref?: string; title?: string; url?: string } | undefined;
+        if (!pr?.ref) {
+          return done(false);
+        }
+        const present = (await this.#store.links(target.id)).some(
+          (link) => link.kind === 'pr' && link.ref.toLowerCase() === pr.ref!.toLowerCase(),
+        );
+        if (present) {
+          return done(false, { pr: pr.ref });
+        }
+        if (apply) {
+          await this.#store.addLink(
+            ref,
+            { kind: 'pr', ref: pr.ref, title: pr.title || null, url: pr.url || null },
+            caller,
+          );
+        }
+        return done(true, { pr: pr.ref });
       }
 
       case 'link_commit': {

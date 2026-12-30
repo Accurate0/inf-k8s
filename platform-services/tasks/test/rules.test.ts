@@ -6,6 +6,7 @@ import {
   alertmanagerEvents,
   liveEvent,
   mentionedRefs,
+  pullRequestEvents,
   pushEvents,
 } from '../src/automations/sources.ts';
 
@@ -187,4 +188,37 @@ test('rule slugs come from the name', () => {
   assert.equal(slugify('Ship/ROLL out — v2'), 'ship-roll-out-v2');
   assert.equal(slugify('?!'), '');
   assert.equal(slugify('a'.repeat(70)).length, 63);
+});
+
+test('pull request hooks become pr.opened and pr.closed events', () => {
+  const body = (action: string, merged = false) => ({
+    action,
+    number: 7,
+    repository: { full_name: 'anurag/k8s' },
+    pull_request: {
+      number: 7,
+      title: 'chore(deps): update x',
+      html_url: 'https://git.example/anurag/k8s/pulls/7',
+      user: { login: 'renovate' },
+      head: { ref: 'renovate/x' },
+      merged,
+      closed_at: '2026-12-30T10:00:00Z',
+    },
+  });
+
+  const [opened] = pullRequestEvents(body('opened'));
+  assert.equal(opened?.trigger, 'pr.opened');
+  assert.equal((opened?.payload.pr as { ref: string }).ref, 'anurag/k8s#7');
+  assert.equal(pullRequestEvents(body('reopened'))[0]?.trigger, 'pr.opened');
+
+  const [merged] = pullRequestEvents(body('closed', true));
+  assert.equal(merged?.trigger, 'pr.closed');
+  assert.equal((merged?.payload.pr as { state: string }).state, 'merged');
+
+  assert.deepEqual(pullRequestEvents(body('synchronized')), []);
+  assert.deepEqual(pullRequestEvents({ action: 'opened' }), []);
+  assert.throws(
+    () => checkDefinition({ trigger: 'commit.pushed', actions: [{ type: 'link_pr' }] }),
+    /link_pr only works/,
+  );
 });

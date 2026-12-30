@@ -6,7 +6,13 @@ import { graphql } from 'graphql';
 import { Engine } from '../src/automations/engine.ts';
 import type { Ancestry } from '../src/automations/forgejo.ts';
 import { Automations } from '../src/automations/repo.ts';
-import { alertmanagerEvents, liveEvent, pushEvents } from '../src/automations/sources.ts';
+import { sql } from 'drizzle-orm';
+import {
+  alertmanagerEvents,
+  liveEvent,
+  pullRequestEvents,
+  pushEvents,
+} from '../src/automations/sources.ts';
 import { hooks } from '../src/hooks.ts';
 import { resolvers } from '../src/resolvers.ts';
 import { executableSchema } from '../src/schema.ts';
@@ -90,12 +96,104 @@ test('every board gets the default rules once', { skip }, async () => {
     'alert.firing',
     'alert.resolved',
     'commit.pushed',
+    'pr.closed',
+    'pr.closed',
+    'pr.opened',
     'task.live',
   ]);
 
   await automations.delete(rules[0]!.id);
   await engine.tick();
-  assert.equal((await automations.list('k8s')).length, 3);
+  assert.equal((await automations.list('k8s')).length, 6);
+});
+
+test('boards seeded before a default existed get only the new ones', { skip }, async () => {
+  const board = await env.store.createBoard('old', 'Old');
+  await env.db.execute(
+    sql`insert into tasks_automation_state (key, value) values (${`defaults:${board.id}`}, 'true')`,
+  );
+  await engine.tick();
+
+  const names = (await automations.list('old')).map((rule) => rule.name).sort();
+  assert.deepEqual(names, [
+    'Cancel when a Renovate PR closes',
+    'Done when a Renovate PR merges',
+    'Task from a Renovate PR',
+  ]);
+});
+
+const pull = (
+  action: string,
+  number: number,
+  overrides: Record<string, unknown> = {},
+  repository = 'anurag/k8s',
+) =>
+  pullRequestEvents({
+    action,
+    number,
+    repository: { full_name: repository },
+    pull_request: {
+      number,
+      title: `chore(deps): update thing to v${number}`,
+      body: 'renovate body',
+      html_url: `https://git.example/anurag/k8s/pulls/${number}`,
+      user: { login: 'renovate' },
+      head: { ref: `renovate/thing-${number}.x` },
+      base: { ref: 'main' },
+      labels: [{ name: 'renovate/minor' }],
+      merged: false,
+      updated_at: `2026-12-30T10:00:0${number}Z`,
+      ...overrides,
+    },
+  });
+
+test('renovate pull requests open a task that closes with them', { skip }, async () => {
+  await env.db.execute(sql`update tasks_boards set repo = 'anurag/k8s' where key = 'k8s'`);
+  await engine.ingest([
+    ...pull('opened', 1),
+    ...pull('opened', 2),
+    ...pull('opened', 3, { head: { ref: 'feature/x' } }),
+    ...pull('opened', 4, {}, 'anurag/other'),
+  ]);
+  await engine.tick();
+
+  const opened = await all();
+  assert.deepEqual(opened.map((task) => task.title).sort(), [
+    'chore(deps): update thing to v1',
+    'chore(deps): update thing to v2',
+  ]);
+  const first = opened.find((task) => task.title.endsWith('v1'))!;
+  assert.equal(first.status, 'review');
+  assert.deepEqual(first.labels, ['renovate']);
+  assert.equal(first.createdBy, 'automation/task-from-a-renovate-pr');
+  assert.deepEqual(
+    (await env.store.links(first.id)).map((link) => [link.kind, link.ref, link.url]),
+    [['pr', 'anurag/k8s#1', 'https://git.example/anurag/k8s/pulls/1']],
+  );
+
+  await engine.ingest([
+    ...pull('closed', 1, { merged: true, closed_at: '2026-12-30T11:00:00Z' }),
+    ...pull('closed', 2, { closed_at: '2026-12-30T11:00:00Z' }),
+  ]);
+  await engine.tick();
+
+  const closed = new Map((await all()).map((task) => [task.title, task]));
+  assert.equal(closed.get('chore(deps): update thing to v1')!.status, 'done');
+  assert.equal(closed.get('chore(deps): update thing to v2')!.status, 'cancelled');
+  assert.deepEqual(
+    (await env.store.comments(first.id)).map((comment) => comment.body),
+    ['Merged [anurag/k8s#1](https://git.example/anurag/k8s/pulls/1).'],
+  );
+
+  await engine.ingest(pull('reopened', 2, { updated_at: '2026-12-30T12:00:00Z' }));
+  await engine.tick();
+  assert.equal((await all()).length, 3);
+});
+
+test('pull request events only arrive from boards with that repo', { skip }, async () => {
+  await engine.ingest(pull('opened', 5));
+  await engine.tick();
+  assert.equal((await all()).length, 0);
 });
 
 test('a firing alert opens one bug, then comments on it', { skip }, async () => {
@@ -443,7 +541,7 @@ test('rules are managed over graphql with the automation scope', { skip }, async
     tasks: [{ ref: `k8s-${bug.number}` }],
     event: { trigger: 'TASK_CREATED', summary: `k8s-${bug.number} created by anurag` },
   });
-  assert.equal((listed.data!.tasksAutomationTriggers as unknown[]).length, 9);
+  assert.equal((listed.data!.tasksAutomationTriggers as unknown[]).length, 11);
 
   const [event] = await automations.events('task.created', 1);
   const tested = await run(
@@ -511,9 +609,12 @@ test(
     const rules = await automations.list('k8s');
     assert.deepEqual(rules.map((rule) => rule.slug).sort(), [
       'bug-from-a-firing-alert',
+      'cancel-when-a-renovate-pr-closes',
+      'done-when-a-renovate-pr-merges',
       'done-when-live',
       'link-commits-that-mention-a-task',
       'note-a-resolved-alert',
+      'task-from-a-renovate-pr',
     ]);
 
     const created = await automations.create(

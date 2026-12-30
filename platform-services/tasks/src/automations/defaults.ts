@@ -6,13 +6,17 @@ export interface DefaultRule {
   key: string | null;
   conditions: Conditions;
   actions: Action[];
+  legacy?: boolean;
 }
 
 const ALERT_KEY = 'alert:{{alert.labels.alertname}}:{{alert.app}}';
+const PR_KEY = 'pr:{{pr.ref}}';
+const RENOVATE = { field: 'pr.branch', op: 'matches', value: '^renovate/' } as const;
 
 export const DEFAULT_RULES: DefaultRule[] = [
   {
     name: 'Link commits that mention a task',
+    legacy: true,
     trigger: 'commit.pushed',
     key: null,
     conditions: { mode: 'all', rules: [] },
@@ -20,6 +24,7 @@ export const DEFAULT_RULES: DefaultRule[] = [
   },
   {
     name: 'Done when live',
+    legacy: true,
     trigger: 'task.live',
     key: null,
     conditions: { mode: 'all', rules: [{ field: 'task.status', op: 'eq', value: 'REVIEW' }] },
@@ -30,6 +35,7 @@ export const DEFAULT_RULES: DefaultRule[] = [
   },
   {
     name: 'Bug from a firing alert',
+    legacy: true,
     trigger: 'alert.firing',
     key: ALERT_KEY,
     conditions: {
@@ -60,9 +66,52 @@ export const DEFAULT_RULES: DefaultRule[] = [
   },
   {
     name: 'Note a resolved alert',
+    legacy: true,
     trigger: 'alert.resolved',
     key: ALERT_KEY,
     conditions: { mode: 'all', rules: [] },
     actions: [{ type: 'comment', body: 'Resolved at {{alert.endsAt}}.' }],
+  },
+  {
+    name: 'Task from a Renovate PR',
+    trigger: 'pr.opened',
+    key: PR_KEY,
+    conditions: { mode: 'all', rules: [RENOVATE] },
+    actions: [
+      {
+        type: 'create_task',
+        title: '{{pr.title}}',
+        body: 'Renovate opened [{{pr.ref}}]({{pr.url}}) from `{{pr.branch}}`.\n\n{{pr.labels}}',
+        taskType: 'TASK',
+        status: 'REVIEW',
+        priority: 'LOW',
+        labels: ['renovate'],
+        duplicateComment: 'Reopened [{{pr.ref}}]({{pr.url}}).',
+      },
+      { type: 'link_pr' },
+    ],
+  },
+  {
+    name: 'Done when a Renovate PR merges',
+    trigger: 'pr.closed',
+    key: PR_KEY,
+    conditions: { mode: 'all', rules: [RENOVATE, { field: 'pr.merged', op: 'eq', value: 'true' }] },
+    actions: [
+      { type: 'move', status: 'DONE' },
+      { type: 'comment', body: 'Merged [{{pr.ref}}]({{pr.url}}).' },
+    ],
+  },
+  {
+    name: 'Cancel when a Renovate PR closes',
+    trigger: 'pr.closed',
+    key: PR_KEY,
+    conditions: {
+      mode: 'all',
+      rules: [RENOVATE, { field: 'pr.merged', op: 'eq', value: 'false' }],
+    },
+    actions: [
+      { type: 'move', status: 'CANCELLED' },
+      { type: 'comment', body: 'Closed [{{pr.ref}}]({{pr.url}}) without merging.' },
+    ],
   },
 ];

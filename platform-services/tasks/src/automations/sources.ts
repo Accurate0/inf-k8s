@@ -123,6 +123,63 @@ export function pushEvents(body: unknown): IncomingEvent[] {
   });
 }
 
+const PR_TRIGGERS: Record<string, Trigger> = {
+  opened: 'pr.opened',
+  reopened: 'pr.opened',
+  closed: 'pr.closed',
+};
+
+export function pullRequestEvents(body: unknown): IncomingEvent[] {
+  if (!isObject(body) || !isObject(body.repository) || !isObject(body.pull_request)) {
+    return [];
+  }
+
+  const trigger = PR_TRIGGERS[str(body.action)];
+  const repository = str(body.repository.full_name);
+  const pull = body.pull_request;
+  const number = typeof pull.number === 'number' ? pull.number : Number(body.number);
+  if (!trigger || !REPO.test(repository) || !Number.isInteger(number) || number < 1) {
+    return [];
+  }
+
+  const title = str(pull.title);
+  const merged = pull.merged === true;
+  const branch = isObject(pull.head) ? str(pull.head.ref) : '';
+  const base = isObject(pull.base) ? str(pull.base.ref) : '';
+  const author = isObject(pull.user) ? str(pull.user.login) || str(pull.user.username) : '';
+  const labels = Array.isArray(pull.labels)
+    ? pull.labels
+        .filter(isObject)
+        .map((label) => str(label.name))
+        .filter(Boolean)
+    : [];
+  const stamp = str(pull.closed_at) || str(pull.updated_at) || str(pull.created_at);
+  const state = trigger === 'pr.closed' ? (merged ? 'merged' : 'closed') : 'opened';
+  return [
+    {
+      trigger,
+      dedupeKey: `pr:${repository}#${number}:${str(body.action)}:${stamp}`,
+      summary: `${repository}#${number} ${state} ${title}`.slice(0, 300),
+      payload: {
+        pr: {
+          repository,
+          number,
+          ref: `${repository}#${number}`,
+          title,
+          body: str(pull.body),
+          url: str(pull.html_url),
+          author,
+          branch,
+          base,
+          labels,
+          merged,
+          state,
+        },
+      },
+    },
+  ];
+}
+
 export function liveEvent(body: unknown): IncomingEvent | undefined {
   if (!isObject(body) || !APP.test(str(body.app)) || !Array.isArray(body.heads)) {
     return undefined;

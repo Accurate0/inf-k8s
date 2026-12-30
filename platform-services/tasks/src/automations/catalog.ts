@@ -90,6 +90,35 @@ const COMMIT: Field[] = [
   { path: 'refs', description: 'Task references in the message, a list', example: 'k8s-127' },
 ];
 
+const PR: Field[] = [
+  { path: 'pr.repository', description: 'owner/name', example: 'anurag/k8s' },
+  { path: 'pr.number', description: 'The pull request number', example: '412' },
+  { path: 'pr.ref', description: 'repository#number', example: 'anurag/k8s#412' },
+  { path: 'pr.title', description: 'The title', example: 'chore(deps): update renovate to v45' },
+  { path: 'pr.body', description: 'The description', example: '' },
+  {
+    path: 'pr.url',
+    description: 'Web link',
+    example: 'https://git.anurag.sh/anurag/k8s/pulls/412',
+  },
+  { path: 'pr.author', description: "The author's login", example: 'renovate' },
+  { path: 'pr.branch', description: 'The head branch', example: 'renovate/renovate-45.x' },
+  { path: 'pr.base', description: 'The branch it merges into', example: 'main' },
+  { path: 'pr.labels', description: 'Labels, a list', example: 'renovate/minor' },
+  {
+    path: 'pr.merged',
+    description: 'Whether it was merged',
+    example: 'false',
+    values: ['true', 'false'],
+  },
+  {
+    path: 'pr.state',
+    description: 'opened, merged or closed',
+    example: 'opened',
+    values: ['opened', 'merged', 'closed'],
+  },
+];
+
 const LIVE: Field[] = [
   { path: 'app', description: 'The Flux app now running everything built', example: 'tasks' },
   {
@@ -135,6 +164,8 @@ export const CATALOG: Record<Trigger, Field[]> = {
   'alert.firing': ALERT,
   'alert.resolved': ALERT,
   'commit.pushed': COMMIT,
+  'pr.opened': PR,
+  'pr.closed': PR,
   'app.live': LIVE,
 };
 
@@ -147,5 +178,7 @@ export const TRIGGER_DESCRIPTIONS: Record<Trigger, string> = {
   'alert.firing': 'Alertmanager reports an alert firing',
   'alert.resolved': 'Alertmanager reports an alert resolved',
   'commit.pushed': 'A commit lands on the default branch of a repository with the webhook',
+  'pr.opened': "A pull request is opened or reopened in the board's repository",
+  'pr.closed': "A pull request in the board's repository is merged or closed",
   'app.live': 'A Flux app runs everything built for it and is ready',
 };

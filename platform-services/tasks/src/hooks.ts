@@ -4,6 +4,7 @@ import {
   alertmanagerEvents,
   type IncomingEvent,
   liveEvent,
+  pullRequestEvents,
   pushEvents,
 } from './automations/sources.ts';
 
@@ -81,7 +82,12 @@ export function hooks(app: FastifyInstance, secrets: HookSecrets, ingest: Ingest
           events = alertmanagerEvents(payload);
         } else if (source === 'forgejo') {
           const kind = request.headers['x-forgejo-event'] ?? request.headers['x-gitea-event'];
-          events = kind === 'push' ? pushEvents(payload) : [];
+          events =
+            kind === 'push'
+              ? pushEvents(payload)
+              : kind === 'pull_request'
+                ? pullRequestEvents(payload)
+                : [];
         } else {
           const live = liveEvent(payload);
           if (!live) {
