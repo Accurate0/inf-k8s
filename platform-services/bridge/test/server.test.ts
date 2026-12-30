@@ -420,6 +420,7 @@ test('tasks gather the runs of their linked commits and pull request heads, once
         id: 'tasks:task:1',
         workflowRuns: [
           { runId: 3703, workflow: 'app-graph.yaml', sha: '204a20cbb3b0bf88', status: 'success' },
+          { runId: 1201, workflow: 'deploy-cluster.yaml', sha: '204a20cbb3b0bf88', status: 'failure' },
         ],
       },
     ]);
@@ -452,7 +453,10 @@ test('repositories list pull requests, and pull requests their head runs', async
           title: 'graph joins',
           author: 'anurag',
           headRef: 'joins',
-          workflowRuns: [{ runId: 3703, status: 'success' }],
+          workflowRuns: [
+            { runId: 3703, status: 'success' },
+            { runId: 1201, status: 'failure' },
+          ],
         },
       ],
     });

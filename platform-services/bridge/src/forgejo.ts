@@ -235,6 +235,15 @@ export class Forgejo {
     return combined?.statuses ?? [];
   }
 
+  async runsAt(repository: string, sha: string, limit: number): Promise<ForgejoRunJson[]> {
+    const page = await this.#json<{ workflow_runs?: ForgejoRunJson[] }>(
+      `/repos/${repository}/actions/runs?head_sha=${encodeURIComponent(sha)}&limit=${limit}`,
+      '/repos/{owner}/{repo}/actions/runs',
+      LIVE_TTL_MS,
+    );
+    return page?.workflow_runs ?? [];
+  }
+
   async runs(repository: string, limit: number): Promise<ForgejoRunJson[]> {
     const page = await this.#json<{ workflow_runs?: ForgejoRunJson[] }>(
       `/repos/${repository}/actions/runs?page=1&limit=${limit}`,

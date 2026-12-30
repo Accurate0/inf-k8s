@@ -658,6 +658,32 @@ export const FORGEJO_ROUTES = {
       },
     ],
   },
+  '/actions/runs?head_sha=204a20cbb3b0bf88&limit=50': {
+    workflow_runs: [
+      {
+        id: 3703,
+        index_in_repo: 2682,
+        workflow_id: 'app-graph.yaml',
+        commit_sha: '204a20cbb3b0bf88',
+        status: 'success',
+        title: 'graph: me plugin',
+        stopped: '2026-11-25T13:08:00Z',
+        html_url: 'https://git/runs/2682',
+        prettyref: 'main',
+      },
+      {
+        id: 1201,
+        index_in_repo: 950,
+        workflow_id: 'deploy-cluster.yaml',
+        commit_sha: '204a20cbb3b0bf88',
+        status: 'failure',
+        title: 'graph: me plugin',
+        stopped: '2026-11-25T13:02:00Z',
+        html_url: 'https://git/runs/950',
+        prettyref: 'main',
+      },
+    ],
+  },
   '/actions/runs/3703': {
     id: 3703,
     index_in_repo: 2682,

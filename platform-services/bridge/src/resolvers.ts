@@ -560,9 +560,7 @@ export function resolvers(sources: Sources): Resolvers {
   };
 
   const runsOf = async (repository: string, sha: string) =>
-    (await forgejo.runs(repository, RUN_PAGE))
-      .filter((candidate) => candidate.commit_sha === sha)
-      .map(run(repository));
+    (await forgejo.runsAt(repository, sha, RUN_PAGE)).map(run(repository));
 
   const run =
     (repository: string) =>
