@@ -28,6 +28,12 @@ type Query {
   """
   tasksTask(ref: String!): TasksTask @requiresScopes(scopes: [["tasks:task:read"]])
   """
+  Several tasks by reference, at most 50, in the order asked. A reference with no task gives null.
+  """
+  tasks(refs: [String!]!): [TasksTask]!
+    @requiresScopes(scopes: [["tasks:task:read"]])
+    @listSize(assumedSize: 50)
+  """
   Tasks across boards, most urgent first. `mine` matches the caller as a user assignee, or the `agent` named.
   """
   tasksTasks(filter: TasksFilter! = {}, first: Int = 50, after: String): TasksTaskConnection!

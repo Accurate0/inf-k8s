@@ -128,6 +128,7 @@ const CLOSED: Status[] = ['done', 'cancelled'];
 const SEEN_TTL_MS = 5 * 60_000;
 const AGENT_NAME = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 const MAX_PAGE = 200;
+const MAX_REFS = 50;
 
 export const notFound = (what: string) =>
   new GraphQLError(`${what} not found`, { extensions: { code: 'NOT_FOUND' } });
@@ -461,6 +462,35 @@ export class Store {
       .innerJoin(boards, eq(boards.id, tasks.boardId))
       .where(and(eq(boards.key, board), eq(tasks.number, number)));
     return row ? (await this.#hydrate([row.task]))[0] : undefined;
+  }
+
+  async tasksByRef(refs: string[]): Promise<(TaskView | undefined)[]> {
+    if (refs.length > MAX_REFS) {
+      throw invalid(`at most ${MAX_REFS} refs at once`);
+    }
+
+    const parsed = refs.map(parseRef);
+    if (!parsed.length) {
+      return [];
+    }
+
+    const rows = await this.#db
+      .select({ task: tasks, board: boards.key })
+      .from(tasks)
+      .innerJoin(boards, eq(boards.id, tasks.boardId))
+      .where(
+        or(
+          ...parsed.map(({ board, number }) =>
+            and(eq(boards.key, board), eq(tasks.number, number)),
+          ),
+        ),
+      );
+
+    const views = await this.#hydrate(rows.map((row) => row.task));
+    const byRef = new Map(
+      views.map((view, index) => [`${rows[index]!.board}-${rows[index]!.task.number}`, view]),
+    );
+    return parsed.map(({ board, number }) => byRef.get(`${board}-${number}`));
   }
 
   async taskById(id: string): Promise<TaskView | undefined> {

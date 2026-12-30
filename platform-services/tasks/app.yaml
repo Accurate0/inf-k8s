@@ -12,6 +12,7 @@ resources:
   - name: tasks
     type: subgraph
     prefixes: [tasks]
+    allowedRootFields: [tasks]
     workload: tasks
     port: http
     path: /v1/graphql

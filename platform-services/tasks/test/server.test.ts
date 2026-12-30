@@ -233,6 +233,41 @@ test('a task names each linked commit and pull request once', { skip }, async ()
   });
 });
 
+test('tasks fetches several refs in the order asked', { skip }, async () => {
+  await graphql(CREATE, { input: { board: 'k8s', title: 'first' } });
+  await graphql(CREATE, { input: { board: 'k8s', title: 'second' } });
+
+  const { body } = await graphql(`
+    {
+      tasks(refs: ["k8s-2", "k8s-99", "K8S-1"]) {
+        ref
+        title
+      }
+    }
+  `);
+  assert.equal(body.errors, undefined, JSON.stringify(body.errors));
+  assert.deepEqual(body.data.tasks, [
+    { ref: 'k8s-2', title: 'second' },
+    null,
+    { ref: 'k8s-1', title: 'first' },
+  ]);
+
+  const refs = Array.from({ length: 51 }, (_, index) => `k8s-${index + 1}`);
+  const capped = await graphql(
+    `
+      query ($refs: [String!]!) {
+        tasks(refs: $refs) {
+          ref
+        }
+      }
+    `,
+    {
+      refs,
+    },
+  );
+  assert.equal(capped.body.errors?.[0]?.extensions?.code, 'BAD_USER_INPUT');
+});
+
 test('entities resolve by global id', { skip }, async () => {
   const created = await graphql(CREATE, { input: { board: 'k8s', title: 'entity' } });
   const id = created.body.data.tasksCreateTask.id;

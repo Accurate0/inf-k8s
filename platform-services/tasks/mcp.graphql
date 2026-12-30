@@ -77,15 +77,15 @@ query McpTasksList($filter: TasksFilter!, $first: Int)
   }
 }
 
-query McpTasksGet($ref: String!)
+query McpTasksGet($refs: [String!]!)
 @mcpTool(
   name: "tasks_get"
-  title: "Get a task"
-  description: "One task in full: description, children, dependencies, links, the CI runs of its linked commits and pull requests, comments and its recent history."
-  path: "tasksTask"
-  args: {ref: {description: "The task reference, like k8s-42."}}
+  title: "Get tasks"
+  description: "Tasks in full, up to 50 in one call, in the order asked: description, children, dependencies, links, the CI runs of their linked commits and pull requests, comments and recent history. A reference with no task gives null."
+  path: "tasks"
+  args: {refs: {description: "Task references, like [\"k8s-42\", \"k8s-43\"]."}}
 ) {
-  tasksTask(ref: $ref) {
+  tasks(refs: $refs) {
     ...McpTaskSummary
     body
     createdBy

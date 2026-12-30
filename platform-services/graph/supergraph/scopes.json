@@ -880,6 +880,7 @@
       "fields": [
         "FluxApp.tasks",
         "Mutation.tasksTestAutomation",
+        "Query.tasks",
         "Query.tasksAutomation",
         "Query.tasksAutomationEvents",
         "Query.tasksAutomationTriggers",

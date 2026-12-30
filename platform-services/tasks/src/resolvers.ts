@@ -240,6 +240,8 @@ export function resolvers(store: Store, bus: Bus, services?: AutomationServices)
         const view = await store.task(args.ref);
         return view ? task(view) : null;
       },
+      tasks: async (_, args: { refs: string[] }) =>
+        (await store.tasksByRef(args.refs)).map((view) => (view ? task(view) : null)),
       tasksTasks: async (
         _,
         args: {
