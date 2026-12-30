@@ -58,6 +58,35 @@ const board = (row: Board) => ({ __typename: 'TasksBoard', ...row });
 const repository = (fullName: string) => ({ __typename: 'ForgejoRepository', fullName });
 const task = (view: TaskView) => ({ __typename: 'TasksTask', ...view });
 
+const commitOf = (repo: string, sha: string) => ({
+  __typename: 'ForgejoCommit',
+  repository: repository(repo),
+  sha,
+});
+
+const pullRequestOf = (repo: string, number: number) => ({
+  __typename: 'ForgejoPullRequest',
+  repository: repository(repo),
+  number,
+});
+
+function targets(links: Link[], kind: 'commit' | 'pr') {
+  const seen = new Map<string, ReturnType<typeof commitOf> | ReturnType<typeof pullRequestOf>>();
+  for (const link of links) {
+    const target = forgejoTarget(link);
+    if (target?.kind !== kind) {
+      continue;
+    }
+    seen.set(
+      `${target.repo}:${target.value}`,
+      kind === 'commit'
+        ? commitOf(target.repo, target.value)
+        : pullRequestOf(target.repo, Number(target.value)),
+    );
+  }
+  return [...seen.values()];
+}
+
 const queue = <T>(subscribe: (push: (value: T) => void) => Promise<() => Promise<void>>) => {
   const pending: T[] = [];
   let waiting: ((result: IteratorResult<T>) => void) | undefined;
@@ -389,6 +418,8 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
       blockedBy: async (view: TaskView) => (await store.blockedBy(view.id)).map(task),
       blocking: async (view: TaskView) => (await store.blocking(view.id)).map(task),
       links: (view: TaskView) => store.links(view.id),
+      commits: async (view: TaskView) => targets(await store.links(view.id), 'commit'),
+      pullRequests: async (view: TaskView) => targets(await store.links(view.id), 'pr'),
       events: (view: TaskView, args: { first: number }) => store.events(view.id, args.first),
       createdAt: (view: TaskView) => view.createdAt.toISOString(),
       updatedAt: (view: TaskView) => view.updatedAt.toISOString(),
@@ -408,19 +439,11 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
       },
       commit: (row: Link) => {
         const target = forgejoTarget(row);
-        return target?.kind === 'commit'
-          ? { __typename: 'ForgejoCommit', repository: repository(target.repo), sha: target.value }
-          : null;
+        return target?.kind === 'commit' ? commitOf(target.repo, target.value) : null;
       },
       pullRequest: (row: Link) => {
         const target = forgejoTarget(row);
-        return target?.kind === 'pr'
-          ? {
-              __typename: 'ForgejoPullRequest',
-              repository: repository(target.repo),
-              number: Number(target.value),
-            }
-          : null;
+        return target?.kind === 'pr' ? pullRequestOf(target.repo, Number(target.value)) : null;
       },
     },
 

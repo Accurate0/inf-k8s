@@ -733,6 +733,13 @@ export const FORGEJO_ROUTES = {
     user: { login: 'anurag' },
     head: { sha: '204a20cbb3b0bf88', ref: 'joins' },
   },
+  '/git/commits/204a20c': {
+    sha: '204a20cbb3b0bf88',
+    commit: {
+      message: 'graph: me plugin',
+      author: { name: 'Anurag', date: '2026-11-25T13:00:00Z' },
+    },
+  },
   '/git/commits/20740f6': {
     sha: '20740f6aaa',
     commit: {

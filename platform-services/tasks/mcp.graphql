@@ -7,11 +7,6 @@ fragment McpTaskLink on TasksLink {
     title
     author
     committedAt
-    workflowRuns {
-      workflow
-      status
-      url
-    }
   }
   pullRequest {
     title
@@ -79,11 +74,11 @@ query McpTasksList($filter: TasksFilter!, $first: Int)
   }
 }
 
-query McpTasksShow($ref: String!)
+query McpTasksGet($ref: String!)
 @mcpTool(
-  name: "tasks_show"
-  title: "Show a task"
-  description: "One task in full: description, children, dependencies, links, comments and its recent history."
+  name: "tasks_get"
+  title: "Get a task"
+  description: "One task in full: description, children, dependencies, links, the CI runs of its linked commits and pull requests, comments and its recent history."
   path: "tasksTask"
   args: {ref: {description: "The task reference, like k8s-42."}}
 ) {
@@ -110,6 +105,14 @@ query McpTasksShow($ref: String!)
     }
     links {
       ...McpTaskLink
+    }
+    workflowRuns {
+      workflow
+      title
+      sha
+      status
+      startedAt
+      url
     }
     comments {
       author

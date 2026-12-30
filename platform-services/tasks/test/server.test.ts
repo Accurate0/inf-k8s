@@ -138,6 +138,15 @@ test('an agent creates, assigns, links and finds its task', { skip }, async () =
                   }
                 }
               }
+              commits {
+                sha
+              }
+              pullRequests {
+                number
+                repository {
+                  fullName
+                }
+              }
               events {
                 kind
                 actor
@@ -171,6 +180,57 @@ test('an agent creates, assigns, links and finds its task', { skip }, async () =
     page.edges[0].node.events.map((event: { kind: string }) => event.kind),
     ['STATUS', 'LINK', 'ASSIGNED', 'ASSIGNED', 'CREATED'],
   );
+  assert.deepEqual(page.edges[0].node.commits, []);
+  assert.deepEqual(page.edges[0].node.pullRequests, [
+    { number: 3, repository: { fullName: 'anurag/k8s' } },
+  ]);
+});
+
+test('a task names each linked commit and pull request once', { skip }, async () => {
+  await graphql(CREATE, { input: { board: 'k8s', title: 'ship it' } });
+  await graphql(`
+    mutation {
+      a: tasksAddLink(ref: "k8s-1", link: { kind: COMMIT, ref: "anurag/k8s@204a20c" }) {
+        ref
+      }
+      b: tasksAddLink(ref: "k8s-1", link: { kind: COMMIT, ref: "anurag/k8s@20740f6" }) {
+        ref
+      }
+      c: tasksAddLink(ref: "k8s-1", link: { kind: COMMIT, ref: "anurag/k8s@204a20c" }) {
+        ref
+      }
+      d: tasksAddLink(ref: "k8s-1", link: { kind: PR, ref: "anurag/k8s#7" }) {
+        ref
+      }
+      e: tasksAddLink(ref: "k8s-1", link: { kind: RUN, ref: "anurag/k8s@2682" }) {
+        ref
+      }
+    }
+  `);
+
+  const { body } = await graphql(`
+    {
+      tasksTask(ref: "k8s-1") {
+        commits {
+          sha
+          repository {
+            fullName
+          }
+        }
+        pullRequests {
+          number
+        }
+      }
+    }
+  `);
+  assert.equal(body.errors, undefined, JSON.stringify(body.errors));
+  assert.deepEqual(body.data.tasksTask, {
+    commits: [
+      { sha: '204a20c', repository: { fullName: 'anurag/k8s' } },
+      { sha: '20740f6', repository: { fullName: 'anurag/k8s' } },
+    ],
+    pullRequests: [{ number: 7 }],
+  });
 });
 
 test('entities resolve by global id', { skip }, async () => {

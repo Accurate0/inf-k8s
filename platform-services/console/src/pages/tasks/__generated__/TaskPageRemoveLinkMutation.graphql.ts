@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<7769db586aaef9ea40a87a37db920859>>
+ * @generated SignedSource<<9dde49f290c107b64cac988fb637c91d>>
  * @lightSyntaxTransform
  */
 
@@ -126,7 +126,14 @@ v14 = [
   (v3/*:: as any*/),
   (v5/*:: as any*/),
   (v7/*:: as any*/)
-];
+],
+v15 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "url",
+  "storageKey": null
+};
 return {
   "fragment": {
     "argumentDefinitions": (v0/*:: as any*/),
@@ -331,14 +338,51 @@ return {
               (v2/*:: as any*/),
               (v13/*:: as any*/),
               (v3/*:: as any*/),
+              (v15/*:: as any*/),
+              (v5/*:: as any*/)
+            ],
+            "storageKey": null
+          },
+          {
+            "alias": null,
+            "args": null,
+            "concreteType": "ForgejoWorkflowRun",
+            "kind": "LinkedField",
+            "name": "workflowRuns",
+            "plural": true,
+            "selections": [
+              (v2/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
                 "kind": "ScalarField",
-                "name": "url",
+                "name": "number",
                 "storageKey": null
               },
-              (v5/*:: as any*/)
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "workflow",
+                "storageKey": null
+              },
+              (v5/*:: as any*/),
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "sha",
+                "storageKey": null
+              },
+              (v7/*:: as any*/),
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "startedAt",
+                "storageKey": null
+              },
+              (v15/*:: as any*/)
             ],
             "storageKey": null
           },
@@ -418,12 +462,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "ca98388ecfb260b697265ba038d41d72",
+    "cacheID": "ab8a311e7cc5a1db953c928e05c4d575",
     "id": null,
     "metadata": {},
     "name": "TaskPageRemoveLinkMutation",
     "operationKind": "mutation",
-    "text": "mutation TaskPageRemoveLinkMutation(\n  $id: ID!\n) {\n  tasksRemoveLink(id: $id) {\n    ...TaskPage_detail\n    id\n  }\n}\n\nfragment TaskPage_detail on TasksTask {\n  id\n  ref\n  type\n  title\n  body\n  status\n  priority\n  labels\n  blocked\n  dueDate\n  estimate\n  createdBy\n  createdAt\n  updatedAt\n  board {\n    key\n    name\n    id\n  }\n  parent {\n    ref\n    title\n    type\n    status\n    id\n  }\n  children {\n    id\n    ref\n    type\n    title\n    status\n    priority\n    estimate\n    assignees {\n      kind\n      name\n    }\n  }\n  assignees {\n    kind\n    name\n    assignedBy\n    assignedAt\n  }\n  blockedBy {\n    id\n    ref\n    title\n    status\n  }\n  blocking {\n    id\n    ref\n    title\n    status\n  }\n  links {\n    id\n    kind\n    ref\n    url\n    title\n  }\n  comments {\n    id\n    author\n    agent\n    body\n    editable\n    createdAt\n    updatedAt\n  }\n  events(first: 100) {\n    id\n    kind\n    actor\n    detail\n    createdAt\n  }\n}\n"
+    "text": "mutation TaskPageRemoveLinkMutation(\n  $id: ID!\n) {\n  tasksRemoveLink(id: $id) {\n    ...TaskPage_detail\n    id\n  }\n}\n\nfragment TaskPage_detail on TasksTask {\n  id\n  ref\n  type\n  title\n  body\n  status\n  priority\n  labels\n  blocked\n  dueDate\n  estimate\n  createdBy\n  createdAt\n  updatedAt\n  board {\n    key\n    name\n    id\n  }\n  parent {\n    ref\n    title\n    type\n    status\n    id\n  }\n  children {\n    id\n    ref\n    type\n    title\n    status\n    priority\n    estimate\n    assignees {\n      kind\n      name\n    }\n  }\n  assignees {\n    kind\n    name\n    assignedBy\n    assignedAt\n  }\n  blockedBy {\n    id\n    ref\n    title\n    status\n  }\n  blocking {\n    id\n    ref\n    title\n    status\n  }\n  links {\n    id\n    kind\n    ref\n    url\n    title\n  }\n  workflowRuns {\n    id\n    number\n    workflow\n    title\n    sha\n    status\n    startedAt\n    url\n  }\n  comments {\n    id\n    author\n    agent\n    body\n    editable\n    createdAt\n    updatedAt\n  }\n  events(first: 100) {\n    id\n    kind\n    actor\n    detail\n    createdAt\n  }\n}\n"
   }
 };
 })();

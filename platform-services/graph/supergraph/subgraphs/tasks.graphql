@@ -181,6 +181,14 @@ type TasksTask implements Node @key(fields: "id") {
   blocking: [TasksTask!]! @listSize(assumedSize: 5)
   links: [TasksLink!]! @listSize(assumedSize: 5)
   """
+  The commits its commit links name.
+  """
+  commits: [ForgejoCommit!]! @listSize(assumedSize: 5)
+  """
+  The pull requests its pull request links name.
+  """
+  pullRequests: [ForgejoPullRequest!]! @listSize(assumedSize: 5)
+  """
   Oldest first.
   """
   comments: [TasksComment!]! @listSize(assumedSize: 20)

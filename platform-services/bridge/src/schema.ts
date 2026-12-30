@@ -19,12 +19,14 @@ export const SUBGRAPH_SDL = readFileSync(new URL('../schema.graphql', import.met
 const FEDERATION = `
 directive @link(url: String!, import: [String]) repeatable on SCHEMA
 directive @key(fields: String!, resolvable: Boolean = true) repeatable on OBJECT | INTERFACE
+directive @external on FIELD_DEFINITION | OBJECT
+directive @requires(fields: String!) on FIELD_DEFINITION
 directive @requiresScopes(scopes: [[String!]!]!) on FIELD_DEFINITION | OBJECT | INTERFACE | SCALAR | ENUM
 directive @cost(weight: Int!) on ARGUMENT_DEFINITION | ENUM | FIELD_DEFINITION | INPUT_FIELD_DEFINITION | OBJECT | SCALAR
 directive @listSize(assumedSize: Int, slicingArguments: [String!], sizedFields: [String!], requireOneSlicingArgument: Boolean = true) on FIELD_DEFINITION
 scalar _Any
 type _Service { sdl: String! }
-union _Entity = FluxApp | ForgejoCommit | ForgejoWorkflowRun | ForgejoRepository | ForgejoPullRequest | RegistryImage | RegistryImageRepository
+union _Entity = FluxApp | ForgejoCommit | ForgejoWorkflowRun | ForgejoRepository | ForgejoPullRequest | RegistryImage | RegistryImageRepository | TasksTask
 extend type Query {
   _entities(representations: [_Any!]!): [_Entity]!
   _service: _Service!

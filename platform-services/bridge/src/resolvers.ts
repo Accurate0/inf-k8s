@@ -190,6 +190,25 @@ interface Representation {
   fullName?: string;
   number?: number;
   digest?: string;
+  commits?: TaskCommit[];
+  pullRequests?: TaskPull[];
+}
+
+interface TaskCommit {
+  repository: { fullName: string };
+  sha: string;
+}
+
+interface TaskPull {
+  repository: { fullName: string };
+  number: number;
+}
+
+interface TaskModel {
+  __typename: 'TasksTask';
+  id: string;
+  commits?: TaskCommit[];
+  pullRequests?: TaskPull[];
 }
 
 interface KubeEvent {
@@ -856,6 +875,31 @@ export function resolvers(sources: Sources): Resolvers {
     return json ? run(repository)(json) : null;
   };
 
+  const commitRuns = async ({ repository, sha }: TaskCommit): Promise<RunModel[]> => {
+    const found = await commit(repository.fullName, sha);
+    return found ? runsOf(repository.fullName, found.json.sha) : [];
+  };
+
+  const pullRuns = async ({ repository, number }: TaskPull): Promise<RunModel[]> => {
+    const found = await forgejo.pull(repository.fullName, number);
+    return found ? runsOf(repository.fullName, found.head.sha) : [];
+  };
+
+  const taskRuns = async ({ commits = [], pullRequests = [] }: TaskModel): Promise<RunModel[]> => {
+    const found = await Promise.all([
+      ...commits.map((target) => commitRuns(target).catch((): RunModel[] => [])),
+      ...pullRequests.map((target) => pullRuns(target).catch((): RunModel[] => [])),
+    ]);
+
+    const unique = new Map<string, RunModel>();
+    for (const model of found.flat()) {
+      unique.set(`${model.repository}:${model.json.id}`, model);
+    }
+
+    const at = ({ json }: RunModel) => json.started ?? '';
+    return [...unique.values()].sort((a, b) => at(b).localeCompare(at(a)) || b.json.id - a.json.id);
+  };
+
   const appFingerprint = async (target: App) => {
     const models = await appWorkloads(target);
     const build = target.images.some((image) => image.policy)
@@ -930,6 +974,15 @@ export function resolvers(sources: Sources): Resolvers {
           : null;
       case 'RegistryImageRepository':
         return id.startsWith(IMAGE_REPOSITORY_ID) ? { __typename: type, id } : null;
+      case 'TasksTask':
+        return id
+          ? {
+              __typename: type,
+              id,
+              commits: representation.commits ?? [],
+              pullRequests: representation.pullRequests ?? [],
+            }
+          : null;
       default:
         return null;
     }
@@ -1378,6 +1431,10 @@ export function resolvers(sources: Sources): Resolvers {
       url: ({ repository, json }: CommitModel) =>
         json.html_url ?? `${forgejo.publicUrl}/${repository}/commit/${json.sha}`,
       workflowRuns: ({ repository, json }: CommitModel) => runsOf(repository, json.sha),
+    },
+
+    TasksTask: {
+      workflowRuns: (task: TaskModel) => taskRuns(task),
     },
 
     ForgejoWorkflowQueuedJob: {

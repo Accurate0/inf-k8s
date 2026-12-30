@@ -1,7 +1,7 @@
 extend schema
 	@link(
 		url: "https://specs.apollo.dev/federation/v2.9"
-		import: ["@key", "@requiresScopes", "@cost", "@listSize"]
+		import: ["@key", "@external", "@requires", "@requiresScopes", "@cost", "@listSize"]
 	)
 
 scalar DateTime
@@ -762,6 +762,22 @@ type ForgejoPullRequest implements Node
 		@requiresScopes(scopes: [["forgejo:run:read"]])
 		@cost(weight: 5)
 		@listSize(assumedSize: 5)
+}
+
+type TasksTask @key(fields: "id") {
+	id: ID!
+	commits: [ForgejoCommit!]! @external
+	pullRequests: [ForgejoPullRequest!]! @external
+	"""
+	Runs of the commits and pull request heads the task links to, newest first.
+	"""
+	workflowRuns: [ForgejoWorkflowRun!]
+		@requires(
+			fields: "commits { repository { fullName } sha } pullRequests { repository { fullName } number }"
+		)
+		@requiresScopes(scopes: [["forgejo:run:read", "forgejo:pull:read"]])
+		@cost(weight: 10)
+		@listSize(assumedSize: 10)
 }
 
 type RegistryImageRepository @key(fields: "id") {

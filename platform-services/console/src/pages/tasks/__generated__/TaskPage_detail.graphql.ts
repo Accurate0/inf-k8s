@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<b7cdd3e0298b94885a3e2ec9d4fd9e6b>>
+ * @generated SignedSource<<bb056200e3d96c2e7aa838493b0f507c>>
  * @lightSyntaxTransform
  */
 
@@ -94,6 +94,16 @@ export type TaskPage_detail$data = {
   readonly title: string;
   readonly type: TasksType;
   readonly updatedAt: string;
+  readonly workflowRuns: ReadonlyArray<{
+    readonly id: string;
+    readonly number: number;
+    readonly sha: string;
+    readonly startedAt: string | null | undefined;
+    readonly status: string;
+    readonly title: string;
+    readonly url: string;
+    readonly workflow: string;
+  }> | null | undefined;
   readonly " $fragmentType": "TaskPage_detail";
 };
 export type TaskPage_detail$key = {
@@ -191,7 +201,14 @@ v12 = [
   (v1/*:: as any*/),
   (v3/*:: as any*/),
   (v5/*:: as any*/)
-];
+],
+v13 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "url",
+  "storageKey": null
+};
 return {
   "argumentDefinitions": [],
   "kind": "Fragment",
@@ -359,14 +376,51 @@ return {
         (v0/*:: as any*/),
         (v11/*:: as any*/),
         (v1/*:: as any*/),
+        (v13/*:: as any*/),
+        (v3/*:: as any*/)
+      ],
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "ForgejoWorkflowRun",
+      "kind": "LinkedField",
+      "name": "workflowRuns",
+      "plural": true,
+      "selections": [
+        (v0/*:: as any*/),
         {
           "alias": null,
           "args": null,
           "kind": "ScalarField",
-          "name": "url",
+          "name": "number",
           "storageKey": null
         },
-        (v3/*:: as any*/)
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "workflow",
+          "storageKey": null
+        },
+        (v3/*:: as any*/),
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "sha",
+          "storageKey": null
+        },
+        (v5/*:: as any*/),
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "startedAt",
+          "storageKey": null
+        },
+        (v13/*:: as any*/)
       ],
       "storageKey": null
     },
@@ -446,6 +500,6 @@ return {
 };
 })();
 
-(node as any).hash = "898c6c6656f1c7d9b188f7058fff2191";
+(node as any).hash = "4a2430cd10e534d580eaacb44db3e3e8";
 
 export default node;

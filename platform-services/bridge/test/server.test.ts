@@ -399,6 +399,41 @@ test('entities resolve by their compound keys', async () => {
   }
 });
 
+test('tasks gather the runs of their linked commits and pull request heads, once each', async () => {
+  const s = await stack();
+  try {
+    const query = `{ _entities(representations: [{
+        __typename: "TasksTask",
+        id: "tasks:task:1",
+        commits: [
+          {repository: {fullName: "anurag/k8s"}, sha: "20740f6"},
+          {repository: {fullName: "anurag/k8s"}, sha: "204a20c"},
+          {repository: {fullName: "anurag/k8s"}, sha: "deadbee"}
+        ],
+        pullRequests: [{repository: {fullName: "anurag/k8s"}, number: 7}]
+      }]) { ... on TasksTask { id workflowRuns { runId workflow sha status } } } }`;
+
+    const { body } = await s.post(`${ALL} forgejo:pull:read`, query);
+    assert.equal(body.errors, undefined, JSON.stringify(body.errors));
+    assert.deepEqual(body.data._entities, [
+      {
+        id: 'tasks:task:1',
+        workflowRuns: [
+          { runId: 3703, workflow: 'app-graph.yaml', sha: '204a20cbb3b0bf88', status: 'success' },
+        ],
+      },
+    ]);
+
+    const noPulls = await s.post(ALL, query);
+    assert.equal(
+      noPulls.body.errors[0].message,
+      'missing scope forgejo:run:read forgejo:pull:read',
+    );
+  } finally {
+    await s.close();
+  }
+});
+
 test('repositories list pull requests, and pull requests their head runs', async () => {
   const s = await stack();
   try {

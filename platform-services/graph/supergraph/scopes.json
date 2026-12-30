@@ -279,7 +279,8 @@
         "FluxApp.pullRequests",
         "ForgejoPullRequest",
         "ForgejoRepository.pullRequests",
-        "Query.forgejoPullRequest"
+        "Query.forgejoPullRequest",
+        "TasksTask.workflowRuns"
       ]
     },
     {
@@ -306,7 +307,8 @@
         "Query.forgejoCommit",
         "Query.forgejoRepository",
         "Query.forgejoWorkflowQueuedJobs",
-        "Query.forgejoWorkflowRuns"
+        "Query.forgejoWorkflowRuns",
+        "TasksTask.workflowRuns"
       ]
     },
     {

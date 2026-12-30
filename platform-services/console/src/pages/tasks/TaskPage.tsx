@@ -1,13 +1,14 @@
 import { Bot, ChevronRight, Link2, Lock, Pencil, Plus, Trash2, User, X } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Markdown from 'react-markdown';
 import { graphql, useFragment, useLazyLoadQuery } from 'react-relay';
 import { Link, NavLink } from 'react-router';
-import { Button, Card, Empty, External, Tag } from '@/components/ui';
+import { Button, Card, Empty, External, Pill, Tag } from '@/components/ui';
 import { useAction } from '@/lib/action';
 import { cn } from '@/lib/cn';
-import { absolute, ago } from '@/lib/format';
+import { absolute, ago, shortSha } from '@/lib/format';
 import { useMe } from '@/lib/me';
+import { runHealth } from '@/lib/status';
 import { inputClass } from '../flags/flags';
 import type {
   TaskPage_detail$data,
@@ -118,6 +119,16 @@ const detailFragment = graphql`
       ref
       url
       title
+    }
+    workflowRuns {
+      id
+      number
+      workflow
+      title
+      sha
+      status
+      startedAt
+      url
     }
     comments {
       id
@@ -284,6 +295,16 @@ function DetailView({
   const task = useFragment(detailFragment, key);
   useBoardEvents(board, refresh);
 
+  const running = (task.workflowRuns ?? []).some((run) => !FINISHED_RUNS.includes(run.status));
+  useEffect(() => {
+    if (!running) {
+      return;
+    }
+
+    const timer = setInterval(refresh, RUN_POLL_MS);
+    return () => clearInterval(timer);
+  }, [running, refresh]);
+
   const update = useAction<TaskPageUpdateMutation>(updateTask, WRITE);
   const [editingTitle, setEditingTitle] = useState(false);
   const [title, setTitle] = useState(task.title);
@@ -362,6 +383,7 @@ function DetailView({
           <Details task={task} />
           <Dependencies taskRef={task.ref} blockedBy={task.blockedBy} blocking={task.blocking} />
           <Links taskRef={task.ref} links={task.links} />
+          {task.workflowRuns?.length ? <Runs runs={task.workflowRuns} /> : null}
         </aside>
       </div>
     </div>
@@ -573,7 +595,13 @@ function describe(event: Event): React.ReactNode {
       return (
         <>
           {detail.action === 'remove' ? 'removed' : 'added'} {String(detail.kind)} link{' '}
-          <span className="font-mono text-xs">{String(detail.ref)}</span>
+          {typeof detail.url === 'string' && /^https?:\/\//.test(detail.url) ? (
+            <External href={detail.url} className="font-mono text-xs">
+              {String(detail.ref)}
+            </External>
+          ) : (
+            <span className="font-mono text-xs">{String(detail.ref)}</span>
+          )}
         </>
       );
     case 'DEPENDENCY':
@@ -1189,6 +1217,37 @@ function Dependencies({
           </form>
         ) : null}
       </div>
+    </Card>
+  );
+}
+
+const FINISHED_RUNS = ['success', 'failure', 'cancelled', 'skipped'];
+const RUN_POLL_MS = 15_000;
+
+function Runs({ runs }: { runs: NonNullable<Detail['workflowRuns']> }) {
+  return (
+    <Card title="CI runs">
+      <ul className="divide-y divide-line">
+        {runs.map((run) => (
+          <li key={run.id} className="space-y-1 px-4 py-2 text-sm">
+            <div className="flex items-center gap-2">
+              <External href={run.url} className="min-w-0 flex-1 truncate font-mono text-xs">
+                {run.workflow} #{run.number}
+              </External>
+              <Pill health={runHealth(run.status)}>{run.status}</Pill>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-muted">
+              <span className="font-mono">{shortSha(run.sha)}</span>
+              <span className="min-w-0 flex-1 truncate" title={run.title}>
+                {run.title}
+              </span>
+              {run.startedAt ? (
+                <span title={absolute(run.startedAt)}>{ago(run.startedAt)}</span>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }
