@@ -47,7 +47,7 @@ workloads:
       FORGEJO_URL: https://git.anurag.sh
     envFrom:
       - {database: tasks}
-    service: {name: tasks}
+    service: {name: api}
 builds:
   - image: registry.anurag.sh/containers/tasks
     ci: forgejo
