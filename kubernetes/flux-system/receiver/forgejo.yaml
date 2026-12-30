@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://k8s-schemas.anurag.sh/notification.toolkit.fluxcd.io/receiver_v1.json
+apiVersion: notification.toolkit.fluxcd.io/v1
+kind: Receiver
+metadata:
+  name: forgejo
+spec:
+  # forgejo sends github's X-GitHub-Event and X-Hub-Signature-256 headers
+  type: github
+  events: ["push"]
+  secretRef:
+    name: forgejo-receiver
+  # every push to a repository an app sources from git refetches that app's GitRepository
+  resources:
+    - apiVersion: source.toolkit.fluxcd.io/v1
+      kind: GitRepository
+      name: "*"
+      matchLabels:
+        kustomize.toolkit.fluxcd.io/namespace: flux-system

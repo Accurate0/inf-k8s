@@ -214,7 +214,7 @@ gitea:
     api:
       ENABLE_SWAGGER: "false"
     webhook:
-      ALLOWED_HOST_LIST: "api.janitor-bot.svc.cluster.local,external"
+      ALLOWED_HOST_LIST: "api.janitor-bot.svc.cluster.local,webhook-receiver.flux-system.svc.cluster.local,external"
     other:
       SHOW_FOOTER_VERSION: "false"
       SHOW_FOOTER_TEMPLATE_LOAD_TIME: "false"

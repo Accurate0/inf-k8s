@@ -48,6 +48,9 @@ spec:
       - name: harbor-receiver
         managedSecrets:
           - secretName: harbor-receiver
+      - name: forgejo-receiver
+        managedSecrets:
+          - secretName: forgejo-receiver
       - name: janitor-webhook
         managedSecrets:
           - secretName: janitor-webhook

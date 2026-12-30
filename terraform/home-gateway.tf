@@ -83,3 +83,28 @@ resource "vault_kv_secret_v2" "home-gateway" {
     NOTIFY__ANDROID__FCM_SERVICE_ACCOUNT_JSON = base64decode(google_service_account_key.home-gateway-fcm.private_key)
   })
 }
+
+resource "random_password" "flux-forgejo-receiver" {
+  length  = 32
+  special = false
+}
+
+resource "vault_kv_secret_v2" "flux-forgejo-receiver" {
+  mount = vault_mount.kv.path
+  name  = "flux-system/forgejo-receiver"
+  data_json = jsonencode({
+    token = random_password.flux-forgejo-receiver.result
+  })
+}
+
+resource "forgejo_repository_webhook" "home-gateway-flux" {
+  repository_id = data.forgejo_repository.home-gateway.id
+  type          = "forgejo"
+  events        = ["push"]
+  branch_filter = "main"
+  config = {
+    content_type = "json"
+    url          = "http://webhook-receiver.flux-system.svc.cluster.local/hook/${sha256("${random_password.flux-forgejo-receiver.result}forgejoflux-system")}"
+    secret       = random_password.flux-forgejo-receiver.result
+  }
+}
