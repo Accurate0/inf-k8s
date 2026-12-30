@@ -10,7 +10,6 @@ packages:
   - ortzi-s3
   - ortzi-cluster
   - ortzi-ci
-  - ortzi-tasks
 
 allowBuilds:
   grpc-tools: true
