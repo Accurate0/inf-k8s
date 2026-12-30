@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<a92521acae17a9d3314f5ff5bf6e6abe>>
+ * @generated SignedSource<<6b6a6440ab0c05f6bc2c273b37ed1bc7>>
  * @lightSyntaxTransform
  */
 
@@ -9,7 +9,7 @@
 
 import { ConcreteRequest } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
-export type TasksAssigneeKind = "AGENT" | "USER" | "%future added value";
+export type TasksAssigneeKind = "AGENT" | "AUTOMATION" | "USER" | "%future added value";
 export type TasksPriority = "CRITICAL" | "HIGH" | "LOW" | "MEDIUM" | "%future added value";
 export type TasksStatus = "BACKLOG" | "CANCELLED" | "DONE" | "IN_PROGRESS" | "REVIEW" | "TODO" | "%future added value";
 export type TasksType = "BUG" | "EPIC" | "STORY" | "TASK" | "%future added value";
@@ -58,6 +58,7 @@ export type TasksPageQuery$data = {
     readonly disabled: boolean;
     readonly displayName: string | null | undefined;
     readonly kind: TasksAssigneeKind;
+    readonly lastSeenAt: string | null | undefined;
     readonly name: string;
   }> | null | undefined;
 };
@@ -121,6 +122,13 @@ v3 = {
       "args": null,
       "kind": "ScalarField",
       "name": "disabled",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "lastSeenAt",
       "storageKey": null
     }
   ],
@@ -463,16 +471,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "011ed9c9ea58004ead5a019fdf365c8a",
+    "cacheID": "22e1b91dfba1a9b2313bd586f7f2b168",
     "id": null,
     "metadata": {},
     "name": "TasksPageQuery",
     "operationKind": "query",
-    "text": "query TasksPageQuery(\n  $board: String!\n  $hasBoard: Boolean!\n) {\n  tasksUsers(includeDisabled: true) {\n    kind\n    name\n    displayName\n    disabled\n  }\n  tasksBoards {\n    id\n    key\n    name\n    repo\n  }\n  tasksTasks(filter: {board: $board}, first: 500) @include(if: $hasBoard) {\n    totalCount\n    edges {\n      node {\n        id\n        ref\n        type\n        title\n        body\n        status\n        priority\n        labels\n        rank\n        estimate\n        dueDate\n        updatedAt\n        blocked\n        parent {\n          ref\n          title\n          type\n          id\n        }\n        assignees {\n          kind\n          name\n        }\n        ...task_card\n      }\n    }\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  applications {\n    name\n    id\n  }\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    type\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
+    "text": "query TasksPageQuery(\n  $board: String!\n  $hasBoard: Boolean!\n) {\n  tasksUsers(includeDisabled: true) {\n    kind\n    name\n    displayName\n    disabled\n    lastSeenAt\n  }\n  tasksBoards {\n    id\n    key\n    name\n    repo\n  }\n  tasksTasks(filter: {board: $board}, first: 500) @include(if: $hasBoard) {\n    totalCount\n    edges {\n      node {\n        id\n        ref\n        type\n        title\n        body\n        status\n        priority\n        labels\n        rank\n        estimate\n        dueDate\n        updatedAt\n        blocked\n        parent {\n          ref\n          title\n          type\n          id\n        }\n        assignees {\n          kind\n          name\n        }\n        ...task_card\n      }\n    }\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  applications {\n    name\n    id\n  }\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    type\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "31c130de13042b414f6be52af7d52e8a";
+(node as any).hash = "bf0c06f6ce23da70d5c50172b40a12d3";
 
 export default node;

@@ -1,22 +1,22 @@
 import { ChevronDown, ChevronRight, Columns3, List, Plus, Search, Settings, X } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { Suspense, useCallback, useMemo, useState } from 'react';
 import { graphql, useLazyLoadQuery } from 'react-relay';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
-import { Button, Card, Empty } from '@/components/ui';
+import { Button, Card, Empty, Spinner } from '@/components/ui';
 import { useAction } from '@/lib/action';
 import { cn } from '@/lib/cn';
 import { inputClass } from '../flags/flags';
-import type { TasksPageCreateAgentMutation } from './__generated__/TasksPageCreateAgentMutation.graphql';
 import type { TasksPageCreateBoardMutation } from './__generated__/TasksPageCreateBoardMutation.graphql';
 import type { TasksPageCreateTaskMutation } from './__generated__/TasksPageCreateTaskMutation.graphql';
 import type { TasksPageMoveMutation } from './__generated__/TasksPageMoveMutation.graphql';
 import type { TasksPageQuery } from './__generated__/TasksPageQuery.graphql';
 import type { TasksPageUpdateBoardMutation } from './__generated__/TasksPageUpdateBoardMutation.graphql';
-import type { TasksPageUpdateUserMutation } from './__generated__/TasksPageUpdateUserMutation.graphql';
+import { AutomationsTab } from './AutomationsTab';
 import {
   Avatar,
   type DropSide,
   Header,
+  Labeled,
   NoAccess,
   PriorityIcon,
   StatusDot,
@@ -37,6 +37,7 @@ import {
   useBoardEvents,
   WRITE,
 } from './task';
+import { PeopleTab } from './PeopleTab';
 import { TaskList } from './TaskList';
 
 const moveTask = graphql`
@@ -68,26 +69,6 @@ const createBoard = graphql`
   }
 `;
 
-const createAgent = graphql`
-  mutation TasksPageCreateAgentMutation($input: TasksCreateAgentInput!) {
-    tasksCreateAgent(input: $input) {
-      kind
-      name
-    }
-  }
-`;
-
-const updateUser = graphql`
-  mutation TasksPageUpdateUserMutation($input: TasksUpdateUserInput!) {
-    tasksUpdateUser(input: $input) {
-      kind
-      name
-      displayName
-      disabled
-    }
-  }
-`;
-
 const updateBoard = graphql`
   mutation TasksPageUpdateBoardMutation($input: TasksUpdateBoardInput!) {
     tasksUpdateBoard(input: $input) {
@@ -101,6 +82,14 @@ const updateBoard = graphql`
 
 type Group = 'none' | 'epic' | 'assignee' | 'priority';
 
+const KIND_GROUP = { USER: 'People', AGENT: 'Agents', AUTOMATION: 'Automation' } as const;
+
+const TABS = [
+  ['board', 'Board'],
+  ['people', 'People'],
+  ['automations', 'Automations'],
+] as const;
+
 export function TasksPage({ board }: { board?: string }) {
   const [bump, setBump] = useState(0);
   const refresh = useCallback(() => setBump((n) => n + 1), []);
@@ -113,6 +102,7 @@ export function TasksPage({ board }: { board?: string }) {
           name
           displayName
           disabled
+          lastSeenAt
         }
         tasksBoards {
           id
@@ -296,6 +286,7 @@ function Board({
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const view = params.get('view') === 'list' ? 'list' : 'board';
+  const tab = TABS.find(([key]) => key === params.get('tab'))?.[0] ?? 'board';
   const [search, setSearch] = useState('');
   const [assignee, setAssignee] = useState('');
   const [label, setLabel] = useState('');
@@ -401,292 +392,329 @@ function Board({
             board.name
           )
         }
+        tabs={TABS.map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() =>
+              setParams(
+                (current) => {
+                  const next = new URLSearchParams(current);
+                  if (key === 'board') {
+                    next.delete('tab');
+                  } else {
+                    next.set('tab', key);
+                  }
+                  return next;
+                },
+                { replace: true },
+              )
+            }
+            className={cn(
+              'border-b-2 px-3 py-2 text-sm',
+              tab === key
+                ? 'border-accent font-medium text-fg'
+                : 'border-transparent text-muted hover:text-fg',
+            )}
+          >
+            {label}
+          </button>
+        ))}
         actions={
-          <>
-            <Button
-              variant="ghost"
-              disabled={!move.allowed}
-              onClick={() => setSettings((s) => !s)}
-              title="board settings"
-            >
-              <Settings className="size-4" />
-            </Button>
-            <Button
-              variant="primary"
-              disabled={!move.allowed}
-              title={move.denied}
-              onClick={() => setCreating((c) => !c)}
-            >
-              {creating ? <X className="size-4" /> : <Plus className="size-4" />}
-              {creating ? 'Cancel' : 'Create'}
-            </Button>
-          </>
+          tab !== 'board' ? null : (
+            <>
+              <Button
+                variant="ghost"
+                disabled={!move.allowed}
+                onClick={() => setSettings((s) => !s)}
+                title="board settings"
+              >
+                <Settings className="size-4" />
+              </Button>
+              <Button
+                variant="primary"
+                disabled={!move.allowed}
+                title={move.denied}
+                onClick={() => setCreating((c) => !c)}
+              >
+                {creating ? <X className="size-4" /> : <Plus className="size-4" />}
+                {creating ? 'Cancel' : 'Create'}
+              </Button>
+            </>
+          )
         }
       />
-      <div className="mx-auto max-w-[1800px] space-y-4 p-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex h-8 overflow-hidden rounded-md border border-line bg-panel text-sm">
-            {(
-              [
-                ['board', 'Board', Columns3],
-                ['list', 'List', List],
-              ] as const
-            ).map(([key, name, Icon]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() =>
-                  setParams(
-                    (current) => {
-                      const next = new URLSearchParams(current);
-                      if (key === 'list') {
-                        next.set('view', 'list');
-                      } else {
-                        next.delete('view');
-                      }
-                      return next;
-                    },
-                    { replace: true },
-                  )
-                }
-                className={cn(
-                  'flex items-center gap-1.5 px-2.5',
-                  view === key ? 'bg-subtle font-medium text-fg' : 'text-muted hover:text-fg',
-                )}
-              >
-                <Icon className="size-4" />
-                {name}
-              </button>
-            ))}
-          </div>
-          <label className="flex h-8 w-64 items-center gap-2 rounded-md border border-line bg-panel px-2.5 text-sm">
-            <Search className="size-4 text-muted" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search this board"
-              className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
-            />
-          </label>
-          <select
-            value={type}
-            onChange={(e) => setType(e.target.value as TaskType | '')}
-            className={inputClass}
-          >
-            <option value="">All but epics</option>
-            {TYPES.map((t) => (
-              <option key={t} value={t}>
-                {TYPE_META[t]!.label}
-              </option>
-            ))}
-          </select>
-          <select
-            value={assignee}
-            onChange={(e) => setAssignee(e.target.value)}
-            className={inputClass}
-          >
-            <option value="">Anyone</option>
-            {(['USER', 'AGENT'] as const).map((kind) => (
-              <optgroup key={kind} label={kind === 'USER' ? 'People' : 'Agents'}>
-                {assignees
-                  .filter((user) => user.kind === kind)
-                  .map((user) => (
-                    <option key={`${kind}:${user.name}`} value={`${kind}:${user.name}`}>
-                      {user.displayName ? `${user.displayName} (${user.name})` : user.name}
-                    </option>
-                  ))}
-              </optgroup>
-            ))}
-          </select>
-          <select value={label} onChange={(e) => setLabel(e.target.value)} className={inputClass}>
-            <option value="">Any label</option>
-            {labels.map((l) => (
-              <option key={l} value={l}>
-                {l}
-              </option>
-            ))}
-          </select>
-          <label className="flex items-center gap-1.5 text-sm text-muted">
-            Group by
+      {tab === 'people' ? (
+        <div className="mx-auto max-w-[1800px] p-6">
+          <PeopleTab users={users} tasks={tasks} onChange={refresh} />
+        </div>
+      ) : tab === 'automations' ? (
+        <div className="mx-auto max-w-[1800px] p-6">
+          <Suspense fallback={<Spinner label="automations" />}>
+            <AutomationsTab board={board.key} />
+          </Suspense>
+        </div>
+      ) : (
+        <div className="mx-auto max-w-[1800px] space-y-4 p-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex h-8 overflow-hidden rounded-md border border-line bg-panel text-sm">
+              {(
+                [
+                  ['board', 'Board', Columns3],
+                  ['list', 'List', List],
+                ] as const
+              ).map(([key, name, Icon]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() =>
+                    setParams(
+                      (current) => {
+                        const next = new URLSearchParams(current);
+                        if (key === 'list') {
+                          next.set('view', 'list');
+                        } else {
+                          next.delete('view');
+                        }
+                        return next;
+                      },
+                      { replace: true },
+                    )
+                  }
+                  className={cn(
+                    'flex items-center gap-1.5 px-2.5',
+                    view === key ? 'bg-subtle font-medium text-fg' : 'text-muted hover:text-fg',
+                  )}
+                >
+                  <Icon className="size-4" />
+                  {name}
+                </button>
+              ))}
+            </div>
+            <label className="flex h-8 w-64 items-center gap-2 rounded-md border border-line bg-panel px-2.5 text-sm">
+              <Search className="size-4 text-muted" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search this board"
+                className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
+              />
+            </label>
             <select
-              value={group}
-              onChange={(e) => setGroup(e.target.value as Group)}
+              value={type}
+              onChange={(e) => setType(e.target.value as TaskType | '')}
               className={inputClass}
             >
-              <option value="none">None</option>
-              <option value="epic">Epic</option>
-              <option value="assignee">Assignee</option>
-              <option value="priority">Priority</option>
+              <option value="">All but epics</option>
+              {TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {TYPE_META[t]!.label}
+                </option>
+              ))}
             </select>
-          </label>
-          <label className="flex items-center gap-1.5 text-sm text-muted">
-            <input
-              type="checkbox"
-              checked={cancelled}
-              onChange={(e) => setCancelled(e.target.checked)}
-            />
-            Cancelled
-          </label>
-        </div>
-
-        {settings ? (
-          <>
-            <BoardSettings board={board} onDone={() => setSettings(false)} />
-            <Agents agents={users.filter((user) => user.kind === 'AGENT')} onChange={refresh} />
-          </>
-        ) : null}
-
-        {creating ? (
-          <NewTask
-            board={board.key}
-            epics={epics}
-            onDone={() => {
-              setCreating(false);
-              refresh();
-            }}
-          />
-        ) : null}
-
-        {view === 'list' ? (
-          <TaskList
-            groups={lanes.map((lane) => ({
-              ...lane,
-              tasks: lane.tasks.filter((task) => columns.includes(task.status as Status)),
-            }))}
-            showEpic={group !== 'epic'}
-            onStatus={
-              move.allowed
-                ? (ref, status) =>
-                    move.run({ ref, status }, `${ref} moved to ${STATUS_LABEL[status]}`)
-                : undefined
-            }
-          />
-        ) : (
-          <div className="overflow-x-auto">
-            <div
-              className="grid gap-3"
-              style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(15rem, 1fr))` }}
+            <select
+              value={assignee}
+              onChange={(e) => setAssignee(e.target.value)}
+              className={inputClass}
             >
-              {columns.map((status) => {
-                const list = shown.filter((task) => task.status === status);
-                const total = points(list);
+              <option value="">Anyone</option>
+              {(['USER', 'AGENT', 'AUTOMATION'] as const).map((kind) => (
+                <optgroup key={kind} label={KIND_GROUP[kind]}>
+                  {assignees
+                    .filter((user) => user.kind === kind)
+                    .map((user) => (
+                      <option key={`${kind}:${user.name}`} value={`${kind}:${user.name}`}>
+                        {user.displayName ? `${user.displayName} (${user.name})` : user.name}
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
+            </select>
+            <select value={label} onChange={(e) => setLabel(e.target.value)} className={inputClass}>
+              <option value="">Any label</option>
+              {labels.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+            <label className="flex items-center gap-1.5 text-sm text-muted">
+              Group by
+              <select
+                value={group}
+                onChange={(e) => setGroup(e.target.value as Group)}
+                className={inputClass}
+              >
+                <option value="none">None</option>
+                <option value="epic">Epic</option>
+                <option value="assignee">Assignee</option>
+                <option value="priority">Priority</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-1.5 text-sm text-muted">
+              <input
+                type="checkbox"
+                checked={cancelled}
+                onChange={(e) => setCancelled(e.target.checked)}
+              />
+              Cancelled
+            </label>
+          </div>
+
+          {settings ? <BoardSettings board={board} onDone={() => setSettings(false)} /> : null}
+
+          {creating ? (
+            <NewTask
+              board={board.key}
+              epics={epics}
+              onDone={() => {
+                setCreating(false);
+                refresh();
+              }}
+            />
+          ) : null}
+
+          {view === 'list' ? (
+            <TaskList
+              groups={lanes.map((lane) => ({
+                ...lane,
+                tasks: lane.tasks.filter((task) => columns.includes(task.status as Status)),
+              }))}
+              showEpic={group !== 'epic'}
+              onStatus={
+                move.allowed
+                  ? (ref, status) =>
+                      move.run({ ref, status }, `${ref} moved to ${STATUS_LABEL[status]}`)
+                  : undefined
+              }
+            />
+          ) : (
+            <div className="overflow-x-auto">
+              <div
+                className="grid gap-3"
+                style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(15rem, 1fr))` }}
+              >
+                {columns.map((status) => {
+                  const list = shown.filter((task) => task.status === status);
+                  const total = points(list);
+                  return (
+                    <header
+                      key={status}
+                      className="flex items-center gap-2 rounded-md bg-subtle/60 px-3 py-2 text-xs font-semibold tracking-wide text-muted uppercase"
+                    >
+                      <StatusDot status={status} />
+                      {STATUS_LABEL[status]}
+                      <span className="font-mono">{list.length}</span>
+                      {total ? (
+                        <span className="ml-auto font-mono normal-case" title="story points">
+                          {total} pts
+                        </span>
+                      ) : null}
+                    </header>
+                  );
+                })}
+              </div>
+
+              {lanes.map((lane) => {
+                const closed = collapsed.has(lane.key);
                 return (
-                  <header
-                    key={status}
-                    className="flex items-center gap-2 rounded-md bg-subtle/60 px-3 py-2 text-xs font-semibold tracking-wide text-muted uppercase"
-                  >
-                    <StatusDot status={status} />
-                    {STATUS_LABEL[status]}
-                    <span className="font-mono">{list.length}</span>
-                    {total ? (
-                      <span className="ml-auto font-mono normal-case" title="story points">
-                        {total} pts
-                      </span>
+                  <div key={lane.key} className="mt-3">
+                    {lane.title !== null ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCollapsed((set) => {
+                            const next = new Set(set);
+                            if (next.has(lane.key)) {
+                              next.delete(lane.key);
+                            } else {
+                              next.add(lane.key);
+                            }
+                            return next;
+                          })
+                        }
+                        className="mb-2 flex items-center gap-2 text-sm font-medium"
+                      >
+                        {closed ? (
+                          <ChevronRight className="size-4 text-muted" />
+                        ) : (
+                          <ChevronDown className="size-4 text-muted" />
+                        )}
+                        {lane.title}
+                        <span className="text-xs font-normal text-muted">
+                          {lane.tasks.length} {lane.tasks.length === 1 ? 'issue' : 'issues'}
+                        </span>
+                      </button>
                     ) : null}
-                  </header>
+                    {closed ? null : (
+                      <div
+                        className="grid gap-3"
+                        style={{
+                          gridTemplateColumns: `repeat(${columns.length}, minmax(15rem, 1fr))`,
+                        }}
+                      >
+                        {columns.map((status) => {
+                          const list = lane.tasks.filter((task) => task.status === status);
+                          const here = target?.status === status && target.lane === lane.key;
+                          return (
+                            <section
+                              key={status}
+                              onDragOver={(event) => {
+                                if (!dragging) {
+                                  return;
+                                }
+                                event.preventDefault();
+                                if (!here || (!list.length && target?.ref)) {
+                                  setTarget({ status, lane: lane.key });
+                                }
+                              }}
+                              onDrop={(event) => {
+                                event.preventDefault();
+                                drop(list);
+                              }}
+                              className={cn(
+                                'flex max-h-[calc(100vh-13rem)] min-h-32 flex-col gap-2 overflow-y-auto rounded-md bg-subtle/30 p-1.5 transition-colors',
+                                here && 'bg-accent/5 ring-1 ring-accent/40',
+                              )}
+                            >
+                              {list.map((task) => (
+                                <TaskCard
+                                  key={task.id}
+                                  task={task}
+                                  showEpic={group !== 'epic'}
+                                  draggable={move.allowed}
+                                  onDragStart={setDragging}
+                                  onDragEnd={endDrag}
+                                  onDragOver={(ref, side) => {
+                                    if (
+                                      dragging &&
+                                      (target?.ref !== ref ||
+                                        target.side !== side ||
+                                        target.status !== status ||
+                                        target.lane !== lane.key)
+                                    ) {
+                                      setTarget({ status, lane: lane.key, ref, side });
+                                    }
+                                  }}
+                                  indicator={
+                                    here && target?.ref === task.ref && dragging !== task.ref
+                                      ? target.side
+                                      : null
+                                  }
+                                />
+                              ))}
+                            </section>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>
-
-            {lanes.map((lane) => {
-              const closed = collapsed.has(lane.key);
-              return (
-                <div key={lane.key} className="mt-3">
-                  {lane.title !== null ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCollapsed((set) => {
-                          const next = new Set(set);
-                          if (next.has(lane.key)) {
-                            next.delete(lane.key);
-                          } else {
-                            next.add(lane.key);
-                          }
-                          return next;
-                        })
-                      }
-                      className="mb-2 flex items-center gap-2 text-sm font-medium"
-                    >
-                      {closed ? (
-                        <ChevronRight className="size-4 text-muted" />
-                      ) : (
-                        <ChevronDown className="size-4 text-muted" />
-                      )}
-                      {lane.title}
-                      <span className="text-xs font-normal text-muted">
-                        {lane.tasks.length} {lane.tasks.length === 1 ? 'issue' : 'issues'}
-                      </span>
-                    </button>
-                  ) : null}
-                  {closed ? null : (
-                    <div
-                      className="grid gap-3"
-                      style={{
-                        gridTemplateColumns: `repeat(${columns.length}, minmax(15rem, 1fr))`,
-                      }}
-                    >
-                      {columns.map((status) => {
-                        const list = lane.tasks.filter((task) => task.status === status);
-                        const here = target?.status === status && target.lane === lane.key;
-                        return (
-                          <section
-                            key={status}
-                            onDragOver={(event) => {
-                              if (!dragging) {
-                                return;
-                              }
-                              event.preventDefault();
-                              if (!here || (!list.length && target?.ref)) {
-                                setTarget({ status, lane: lane.key });
-                              }
-                            }}
-                            onDrop={(event) => {
-                              event.preventDefault();
-                              drop(list);
-                            }}
-                            className={cn(
-                              'flex max-h-[calc(100vh-13rem)] min-h-32 flex-col gap-2 overflow-y-auto rounded-md bg-subtle/30 p-1.5 transition-colors',
-                              here && 'bg-accent/5 ring-1 ring-accent/40',
-                            )}
-                          >
-                            {list.map((task) => (
-                              <TaskCard
-                                key={task.id}
-                                task={task}
-                                showEpic={group !== 'epic'}
-                                draggable={move.allowed}
-                                onDragStart={setDragging}
-                                onDragEnd={endDrag}
-                                onDragOver={(ref, side) => {
-                                  if (
-                                    dragging &&
-                                    (target?.ref !== ref ||
-                                      target.side !== side ||
-                                      target.status !== status ||
-                                      target.lane !== lane.key)
-                                  ) {
-                                    setTarget({ status, lane: lane.key, ref, side });
-                                  }
-                                }}
-                                indicator={
-                                  here && target?.ref === task.ref && dragging !== task.ref
-                                    ? target.side
-                                    : null
-                                }
-                              />
-                            ))}
-                          </section>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -849,13 +877,6 @@ function NewTask({
   );
 }
 
-const Labeled = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <label className="grid gap-1 text-xs text-muted">
-    {label}
-    {children}
-  </label>
-);
-
 function BoardSettings({
   board,
   onDone,
@@ -902,119 +923,6 @@ function BoardSettings({
         </Button>
       </form>
     </Card>
-  );
-}
-
-function Agents({ agents, onChange }: { agents: readonly BoardUser[]; onChange: () => void }) {
-  const create = useAction<TasksPageCreateAgentMutation>(createAgent, WRITE);
-  const [name, setName] = useState('');
-  const [displayName, setDisplayName] = useState('');
-
-  return (
-    <Card title="Agents">
-      <ul className="divide-y divide-line">
-        {agents.map((agent) => (
-          <AgentRow key={agent.name} agent={agent} onChange={onChange} />
-        ))}
-      </ul>
-      <form
-        className="flex flex-wrap items-end gap-3 border-t border-line p-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          create.run(
-            { input: { name: name.trim(), displayName: displayName.trim() || null } },
-            `agent ${name.trim()} registered`,
-            () => {
-              setName('');
-              setDisplayName('');
-              onChange();
-            },
-          );
-        }}
-      >
-        <Labeled label="Name, as agents pass it">
-          <input
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value.toLowerCase())}
-            placeholder="claude-code"
-            pattern="[a-z0-9][a-z0-9._\-]{0,99}"
-            className={cn(inputClass, 'w-56 font-mono')}
-          />
-        </Labeled>
-        <Labeled label="Display name">
-          <input
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            placeholder="optional"
-            className={cn(inputClass, 'w-56')}
-          />
-        </Labeled>
-        <Button variant="primary" type="submit" busy={create.busy} disabled={!create.allowed}>
-          Register agent
-        </Button>
-      </form>
-    </Card>
-  );
-}
-
-function AgentRow({ agent, onChange }: { agent: BoardUser; onChange: () => void }) {
-  const update = useAction<TasksPageUpdateUserMutation>(updateUser, WRITE);
-  const [name, setName] = useState(agent.name);
-  const [displayName, setDisplayName] = useState(agent.displayName ?? '');
-  const changed = name.trim() !== agent.name || displayName.trim() !== (agent.displayName ?? '');
-
-  return (
-    <li
-      className={cn('flex flex-wrap items-center gap-3 px-4 py-2', agent.disabled && 'opacity-60')}
-    >
-      <input
-        value={name}
-        onChange={(e) => setName(e.target.value.toLowerCase())}
-        aria-label="agent name"
-        className={cn(inputClass, 'h-7 w-56 font-mono text-xs')}
-      />
-      <input
-        value={displayName}
-        onChange={(e) => setDisplayName(e.target.value)}
-        placeholder="display name"
-        aria-label="display name"
-        className={cn(inputClass, 'h-7 w-56 text-xs')}
-      />
-      <Button
-        disabled={!changed || !update.allowed}
-        busy={update.busy}
-        onClick={() =>
-          update.run(
-            {
-              input: {
-                kind: 'AGENT',
-                name: agent.name,
-                rename: name.trim(),
-                displayName: displayName.trim() || null,
-              },
-            },
-            name.trim() === agent.name ? 'agent saved' : `renamed ${agent.name} to ${name.trim()}`,
-            onChange,
-          )
-        }
-      >
-        Save
-      </Button>
-      <Button
-        variant="ghost"
-        disabled={!update.allowed}
-        onClick={() =>
-          update.run(
-            { input: { kind: 'AGENT', name: agent.name, disabled: !agent.disabled } },
-            `${agent.name} ${agent.disabled ? 'enabled' : 'disabled'}`,
-            onChange,
-          )
-        }
-      >
-        {agent.disabled ? 'Enable' : 'Disable'}
-      </Button>
-    </li>
   );
 }
 

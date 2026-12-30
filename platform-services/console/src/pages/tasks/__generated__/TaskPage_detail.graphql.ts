@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<bb710b785e3b1da68f63f2834f158c91>>
+ * @generated SignedSource<<e18ad59dba38b434940f1855ce5baf73>>
  * @lightSyntaxTransform
  */
 
@@ -8,7 +8,7 @@
 // @ts-nocheck
 
 import { ReaderFragment } from 'relay-runtime';
-export type TasksAssigneeKind = "AGENT" | "USER" | "%future added value";
+export type TasksAssigneeKind = "AGENT" | "AUTOMATION" | "USER" | "%future added value";
 export type TasksEventKind = "ASSIGNED" | "CREATED" | "DEPENDENCY" | "EDITED" | "LINK" | "PARENT" | "STATUS" | "UNASSIGNED" | "%future added value";
 export type TasksLinkKind = "BRANCH" | "COMMIT" | "PR" | "REPO" | "RUN" | "URL" | "%future added value";
 export type TasksPriority = "CRITICAL" | "HIGH" | "LOW" | "MEDIUM" | "%future added value";

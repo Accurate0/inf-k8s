@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<caeb58ff2855066d38aff5cf0853275b>>
+ * @generated SignedSource<<a01e9e903966227a7594f107b3d392f8>>
  * @lightSyntaxTransform
  */
 
@@ -9,7 +9,7 @@
 
 import { ConcreteRequest } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
-export type TasksAssigneeKind = "AGENT" | "USER" | "%future added value";
+export type TasksAssigneeKind = "AGENT" | "AUTOMATION" | "USER" | "%future added value";
 export type TasksAssigneeInput = {
   kind: TasksAssigneeKind;
   name: string;

@@ -1,4 +1,4 @@
-import { Bot, ChevronRight, Link2, Lock, Pencil, Trash2, User, X } from 'lucide-react';
+import { Bot, ChevronRight, Link2, Lock, Pencil, Trash2, User, X, Zap } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import Markdown from 'react-markdown';
 import { graphql, useFragment, useLazyLoadQuery } from 'react-relay';
@@ -8,6 +8,7 @@ import { Button, Card, Empty, External, Pill, Tag } from '@/components/ui';
 import { useAction } from '@/lib/action';
 import { cn } from '@/lib/cn';
 import { absolute, ago, shortSha } from '@/lib/format';
+import { isAutomation } from './automation';
 import { useMe } from '@/lib/me';
 import { runHealth } from '@/lib/status';
 import { inputClass } from '../flags/flags';
@@ -651,17 +652,24 @@ function describe(event: Event): React.ReactNode {
   }
 }
 
-const Who = ({ user, agent }: { user: string; agent?: string | null }) => (
-  <>
-    {agent ? (
-      <Bot className="mr-1 inline size-3.5 -translate-y-px text-accent" />
-    ) : (
-      <User className="mr-1 inline size-3.5 -translate-y-px" />
-    )}
-    <span className="font-medium text-fg">{agent || user}</span>
-    {agent ? ` for ${user}` : null}
-  </>
-);
+const Who = ({ user, agent }: { user: string; agent?: string | null }) =>
+  isAutomation(user) ? (
+    <>
+      <Zap className="mr-1 inline size-3.5 -translate-y-px text-warn" />
+      <span className="font-medium text-fg">{agent || user}</span>
+      {agent ? ' for automation' : null}
+    </>
+  ) : (
+    <>
+      {agent ? (
+        <Bot className="mr-1 inline size-3.5 -translate-y-px text-accent" />
+      ) : (
+        <User className="mr-1 inline size-3.5 -translate-y-px" />
+      )}
+      <span className="font-medium text-fg">{agent || user}</span>
+      {agent ? ` for ${user}` : null}
+    </>
+  );
 
 function Activity({ task }: { task: Detail }) {
   const [tab, setTab] = useState<'comments' | 'history'>('comments');
@@ -746,7 +754,7 @@ function Comment({ comment }: { comment: Detail['comments'][number] }) {
   return (
     <li className="flex gap-3">
       <Avatar
-        kind={comment.agent ? 'AGENT' : 'USER'}
+        kind={isAutomation(comment.author) ? 'AUTOMATION' : comment.agent ? 'AGENT' : 'USER'}
         name={comment.agent || comment.author}
         className="mt-0.5 ring-0"
       />

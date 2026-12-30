@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<3b71490582f485ab7004c51c7d57e36d>>
+ * @generated SignedSource<<cf1939157e8a12c01d9a6a247b763593>>
  * @lightSyntaxTransform
  */
 
@@ -8,7 +8,7 @@
 // @ts-nocheck
 
 import { ConcreteRequest } from 'relay-runtime';
-export type TasksAssigneeKind = "AGENT" | "USER" | "%future added value";
+export type TasksAssigneeKind = "AGENT" | "AUTOMATION" | "USER" | "%future added value";
 export type TaskPageUsersQuery$variables = Record<PropertyKey, never>;
 export type TaskPageUsersQuery$data = {
   readonly tasksUsers: ReadonlyArray<{

@@ -1,4 +1,4 @@
-import { Bot, Boxes, CalendarDays, Lock, X } from 'lucide-react';
+import { Bot, Boxes, CalendarDays, Lock, X, Zap } from 'lucide-react';
 import { useFragment } from 'react-relay';
 import { Link, useLocation, type Location, type LinkProps } from 'react-router';
 import { Card, Empty, Tag } from '@/components/ui';
@@ -92,16 +92,23 @@ export function Avatar({
 }) {
   const color =
     AVATAR_COLORS[[...name].reduce((sum, c) => sum + c.charCodeAt(0), 0) % AVATAR_COLORS.length];
+  const automation = kind === 'AUTOMATION';
   return (
     <span
-      title={`${kind === 'AGENT' ? 'agent' : 'user'} ${name}`}
+      title={`${automation ? 'automation' : kind === 'AGENT' ? 'agent' : 'user'} ${name}`}
       className={cn(
         'inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-white ring-2 ring-panel',
-        kind === 'AGENT' ? 'bg-accent' : color,
+        automation ? 'bg-warn' : kind === 'AGENT' ? 'bg-accent' : color,
         className,
       )}
     >
-      {kind === 'AGENT' ? <Bot className="size-3.5" /> : name.slice(0, 1).toUpperCase()}
+      {automation ? (
+        <Zap className="size-3.5" />
+      ) : kind === 'AGENT' ? (
+        <Bot className="size-3.5" />
+      ) : (
+        name.slice(0, 1).toUpperCase()
+      )}
     </span>
   );
 }
@@ -317,13 +324,15 @@ export function Header({
   crumb,
   title,
   actions,
+  tabs,
 }: {
   crumb?: React.ReactNode;
   title: React.ReactNode;
   actions?: React.ReactNode;
+  tabs?: React.ReactNode;
 }) {
   return (
-    <header className="border-b border-line bg-panel pb-5">
+    <header className={cn('border-b border-line bg-panel', !tabs && 'pb-5')}>
       <div className="mx-auto max-w-[1800px] px-6 pt-5">
         {crumb ? (
           <nav className="mb-2 flex items-center gap-1.5 text-xs text-muted">{crumb}</nav>
@@ -332,10 +341,18 @@ export function Header({
           <h1 className="min-w-0 text-xl font-semibold tracking-tight">{title}</h1>
           <div className="ml-auto flex items-center gap-2">{actions}</div>
         </div>
+        {tabs ? <nav className="mt-4 -mb-px flex gap-1">{tabs}</nav> : null}
       </div>
     </header>
   );
 }
+
+export const Labeled = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <label className="grid gap-1 text-xs text-muted">
+    {label}
+    {children}
+  </label>
+);
 
 export interface PopupState {
   background?: Location;
