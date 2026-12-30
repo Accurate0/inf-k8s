@@ -2,7 +2,7 @@ import { Bot, ChevronRight, Link2, Lock, Pencil, Plus, Trash2, User, X } from 'l
 import { useCallback, useEffect, useState } from 'react';
 import Markdown from 'react-markdown';
 import { graphql, useFragment, useLazyLoadQuery } from 'react-relay';
-import { Link, NavLink } from 'react-router';
+import { NavLink } from 'react-router';
 import { Button, Card, Empty, External, Pill, Tag } from '@/components/ui';
 import { useAction } from '@/lib/action';
 import { cn } from '@/lib/cn';
@@ -36,6 +36,7 @@ import {
   PriorityIcon,
   StatusDot,
   StatusLozenge,
+  TaskLink,
   TypeIcon,
 } from './parts';
 import {
@@ -245,7 +246,7 @@ const removeDependency = graphql`
 
 type Detail = TaskPage_detail$data;
 
-export function TaskPage({ taskRef }: { taskRef: string }) {
+export function TaskPage({ taskRef, actions }: { taskRef: string; actions?: React.ReactNode }) {
   const [bump, setBump] = useState(0);
   const refresh = useCallback(() => setBump((n) => n + 1), []);
 
@@ -280,17 +281,26 @@ export function TaskPage({ taskRef }: { taskRef: string }) {
     );
   }
 
-  return <DetailView task={data.tasksTask} board={data.tasksTask.board.key} refresh={refresh} />;
+  return (
+    <DetailView
+      task={data.tasksTask}
+      board={data.tasksTask.board.key}
+      refresh={refresh}
+      actions={actions}
+    />
+  );
 }
 
 function DetailView({
   task: key,
   board,
   refresh,
+  actions,
 }: {
   task: TaskPage_detail$key;
   board: string;
   refresh: () => void;
+  actions?: React.ReactNode;
 }) {
   const task = useFragment(detailFragment, key);
   useBoardEvents(board, refresh);
@@ -312,6 +322,7 @@ function DetailView({
   return (
     <div>
       <Header
+        actions={actions}
         crumb={
           <>
             <NavLink to={`/tasks/${task.board.key}`} className="hover:text-fg">
@@ -320,14 +331,14 @@ function DetailView({
             <ChevronRight className="size-3" />
             {task.parent ? (
               <>
-                <Link
+                <TaskLink
                   to={`/tasks/${task.parent.ref}`}
                   className="inline-flex items-center gap-1 hover:text-fg"
                   title={task.parent.title}
                 >
                   <TypeIcon type={task.parent.type} className="size-3.5" />
                   {task.parent.ref}
-                </Link>
+                </TaskLink>
                 <ChevronRight className="size-3" />
               </>
             ) : null}
@@ -523,7 +534,7 @@ function Children({ task }: { task: Detail }) {
             {task.children.map((child) => (
               <li key={child.id} className="flex items-center gap-2 px-3 py-2 text-sm">
                 <TypeIcon type={child.type} />
-                <Link
+                <TaskLink
                   to={`/tasks/${child.ref}`}
                   className={cn(
                     'font-mono text-xs text-accent hover:underline',
@@ -531,7 +542,7 @@ function Children({ task }: { task: Detail }) {
                   )}
                 >
                   {child.ref}
-                </Link>
+                </TaskLink>
                 <span className="min-w-0 flex-1 truncate">{child.title}</span>
                 <PriorityIcon priority={child.priority} />
                 {child.estimate !== null && child.estimate !== undefined ? (
@@ -562,9 +573,9 @@ type Event = Detail['events'][number];
 function describe(event: Event): React.ReactNode {
   const detail = (event.detail ?? {}) as Record<string, unknown>;
   const ref = (value: unknown) => (
-    <Link to={`/tasks/${value}`} className="font-mono text-xs text-accent hover:underline">
+    <TaskLink to={`/tasks/${value}`} className="font-mono text-xs text-accent hover:underline">
       {String(value)}
-    </Link>
+    </TaskLink>
   );
   switch (event.kind) {
     case 'CREATED':
@@ -956,7 +967,7 @@ function ParentField({
   return (
     <div className="flex min-h-8 items-center gap-2">
       {task.parent ? (
-        <Link
+        <TaskLink
           to={`/tasks/${task.parent.ref}`}
           className="inline-flex min-w-0 items-center gap-1.5 hover:underline"
           title={task.parent.title}
@@ -964,7 +975,7 @@ function ParentField({
           <TypeIcon type={task.parent.type} />
           <span className="font-mono text-xs">{task.parent.ref}</span>
           <span className="truncate">{task.parent.title}</span>
-        </Link>
+        </TaskLink>
       ) : (
         <span className="text-muted">None</span>
       )}
@@ -1139,9 +1150,12 @@ function Dependencies({
   const row = (other: Related, onRemove?: () => void) => (
     <li key={other.id} className="flex items-center gap-2 text-sm">
       <StatusDot status={other.status} />
-      <Link to={`/tasks/${other.ref}`} className="font-mono text-xs text-accent hover:underline">
+      <TaskLink
+        to={`/tasks/${other.ref}`}
+        className="font-mono text-xs text-accent hover:underline"
+      >
         {other.ref}
-      </Link>
+      </TaskLink>
       <span
         className={cn(
           'min-w-0 flex-1 truncate',

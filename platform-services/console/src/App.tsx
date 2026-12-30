@@ -26,6 +26,8 @@ import { PackagePage } from './pages/registry/PackagePage';
 import { RegistryPage } from './pages/registry/RegistryPage';
 import { FlagsPage } from './pages/flags/FlagsPage';
 import { isTaskRef } from './pages/tasks/task';
+import type { PopupState } from './pages/tasks/parts';
+import { TaskModal } from './pages/tasks/TaskModal';
 import { TaskPage } from './pages/tasks/TaskPage';
 import { TasksPage } from './pages/tasks/TasksPage';
 import { IpPage } from './pages/waf/IpPage';
@@ -78,38 +80,47 @@ function FlagRoute() {
 
 // a page's error or loading state belongs to its section, so moving to another clears it; tabs within an app keep theirs
 function Pages() {
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const background = (location.state as PopupState | null)?.background;
+  const { pathname } = background ?? location;
   const section = pathname.startsWith('/apps/')
     ? pathname.split('/').slice(0, 3).join('/')
     : pathname;
   return (
-    <ErrorBoundary key={section}>
-      <Suspense fallback={<Spinner />}>
+    <>
+      <ErrorBoundary key={section}>
+        <Suspense fallback={<Spinner />}>
+          <Routes location={background ?? location}>
+            <Route path="/" element={<AppsPage />} />
+            <Route path="/apps/:name/:tab?" element={<AppPage />} />
+            <Route path="/alerts" element={<AlertsPage />} />
+            <Route path="/infra/nodes" element={<NodesPage />} />
+            <Route path="/infra/nodes/:name" element={<NodePage />} />
+            <Route path="/infra/storage" element={<StoragePage />} />
+            <Route path="/infra/proxmox" element={<ProxmoxPage />} />
+            <Route path="/infra/unraid" element={<UnraidPage />} />
+            <Route path="/waf/ip/:addr" element={<WafIpRoute />} />
+            <Route path="/ai/:tab?" element={<AiPage />} />
+            <Route path="/janitor/:tab?" element={<JanitorPage />} />
+            <Route path="/registry" element={<RegistryPage />} />
+            <Route path="/registry/-/:tab" element={<RegistryPage />} />
+            <Route path="/registry/:name" element={<PackageRoute />} />
+            <Route path="/flags" element={<FlagsPage />} />
+            <Route path="/flags/-/:tab" element={<FlagsPage />} />
+            <Route path="/flags/:key" element={<FlagRoute />} />
+            <Route path="/tasks/:key?" element={<TasksRoute />} />
+            <Route path="/waf/:tab?" element={<WafPage />} />
+            <Route path="/graph/:tab?" element={<GraphPage />} />
+            <Route path="/edge/:tab?" element={<EdgePage />} />
+          </Routes>
+        </Suspense>
+      </ErrorBoundary>
+      {background ? (
         <Routes>
-          <Route path="/" element={<AppsPage />} />
-          <Route path="/apps/:name/:tab?" element={<AppPage />} />
-          <Route path="/alerts" element={<AlertsPage />} />
-          <Route path="/infra/nodes" element={<NodesPage />} />
-          <Route path="/infra/nodes/:name" element={<NodePage />} />
-          <Route path="/infra/storage" element={<StoragePage />} />
-          <Route path="/infra/proxmox" element={<ProxmoxPage />} />
-          <Route path="/infra/unraid" element={<UnraidPage />} />
-          <Route path="/waf/ip/:addr" element={<WafIpRoute />} />
-          <Route path="/ai/:tab?" element={<AiPage />} />
-          <Route path="/janitor/:tab?" element={<JanitorPage />} />
-          <Route path="/registry" element={<RegistryPage />} />
-          <Route path="/registry/-/:tab" element={<RegistryPage />} />
-          <Route path="/registry/:name" element={<PackageRoute />} />
-          <Route path="/flags" element={<FlagsPage />} />
-          <Route path="/flags/-/:tab" element={<FlagsPage />} />
-          <Route path="/flags/:key" element={<FlagRoute />} />
-          <Route path="/tasks/:key?" element={<TasksRoute />} />
-          <Route path="/waf/:tab?" element={<WafPage />} />
-          <Route path="/graph/:tab?" element={<GraphPage />} />
-          <Route path="/edge/:tab?" element={<EdgePage />} />
+          <Route path="/tasks/:key" element={<TaskModal />} />
         </Routes>
-      </Suspense>
-    </ErrorBoundary>
+      ) : null}
+    </>
   );
 }
 

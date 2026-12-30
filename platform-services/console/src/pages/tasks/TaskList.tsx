@@ -1,9 +1,8 @@
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Lock } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router';
 import { absolute, ago } from '@/lib/format';
 import { cn } from '@/lib/cn';
-import { Avatar, DueBadge, LabelBadge, PriorityIcon, TypeIcon } from './parts';
+import { Avatar, DueBadge, LabelBadge, PriorityIcon, TaskLink, TypeIcon } from './parts';
 import {
   PRIORITIES,
   PRIORITY_META,
@@ -198,28 +197,31 @@ function Row({
         <TypeIcon type={task.type} />
       </td>
       <td className="px-3 py-2 font-mono text-xs text-muted">
-        <Link to={`/tasks/${task.ref}`} className="hover:text-accent hover:underline">
+        <TaskLink to={`/tasks/${task.ref}`} className="hover:text-accent hover:underline">
           {task.ref}
-        </Link>
+        </TaskLink>
       </td>
       <td className="px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
-          <Link to={`/tasks/${task.ref}`} className="truncate hover:text-accent hover:underline">
+          <TaskLink
+            to={`/tasks/${task.ref}`}
+            className="truncate hover:text-accent hover:underline"
+          >
             {task.title}
-          </Link>
+          </TaskLink>
           {task.blocked ? (
             <span title="blocked" className="shrink-0 text-bad">
               <Lock className="size-3.5" />
             </span>
           ) : null}
           {showEpic && task.parent ? (
-            <Link
+            <TaskLink
               to={`/tasks/${task.parent.ref}`}
               title={task.parent.ref}
               className="max-w-40 shrink-0 truncate rounded bg-violet-500/15 px-1.5 py-0.5 text-[11px] font-medium text-violet-700 dark:text-violet-300"
             >
               {task.parent.title}
-            </Link>
+            </TaskLink>
           ) : null}
           <span className="flex shrink-0 gap-1">
             {task.labels.map((label) => (

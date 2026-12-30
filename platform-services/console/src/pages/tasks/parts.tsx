@@ -1,11 +1,12 @@
 import { Bot, CalendarDays, Lock, X } from 'lucide-react';
 import { useFragment } from 'react-relay';
-import { Link } from 'react-router';
+import { Link, useLocation, type Location, type LinkProps } from 'react-router';
 import { Card, Empty, Tag } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import type { task_card$key } from './__generated__/task_card.graphql';
 import {
   dueState,
+  isTaskRef,
   formatDue,
   labelColor,
   PRIORITY_META,
@@ -221,7 +222,7 @@ export function TaskCard({
           )}
         />
       ) : null}
-      <Link
+      <TaskLink
         to={`/tasks/${data.ref}`}
         draggable={draggable}
         onDragStart={(event) => {
@@ -275,7 +276,7 @@ export function TaskCard({
             ) : null}
           </span>
         </div>
-      </Link>
+      </TaskLink>
     </div>
   );
 }
@@ -302,4 +303,22 @@ export function Header({
       </div>
     </header>
   );
+}
+
+export interface PopupState {
+  background?: Location;
+}
+
+const isBoardPath = (pathname: string) => {
+  const [, section, key, ...rest] = pathname.split('/');
+  return section === 'tasks' && Boolean(key) && !isTaskRef(key!) && !rest.length;
+};
+
+export function TaskLink({ state, ...props }: LinkProps) {
+  const location = useLocation();
+  const background =
+    (location.state as PopupState | null)?.background ??
+    (isBoardPath(location.pathname) ? location : undefined);
+
+  return <Link {...props} state={background ? { ...state, background } : state} />;
 }
