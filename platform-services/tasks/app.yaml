@@ -1,10 +1,11 @@
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/app.json
 name: tasks
 network:
-  ingress: []
+  ingress: [monitoring, forgejo]
 exports:
   - {name: api, workload: tasks, port: http}
 resources:
+  - {name: hooks, type: secret, secretName: tasks-hooks}
   - {name: tasks, type: database, secretName: tasks-db-credentials}
   - {name: cache, type: cache}
   - {name: traces, type: platform, export: tracing}
@@ -51,6 +52,7 @@ workloads:
       FORGEJO_URL: https://git.anurag.sh
     envFrom:
       - {database: tasks}
+      - {secret: hooks}
     service: {name: api}
 builds:
   - image: registry.anurag.sh/containers/tasks

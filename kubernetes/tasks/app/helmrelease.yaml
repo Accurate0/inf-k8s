@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-12-30T15:35:58.091Z
+# generated at 2026-12-30T17:31:34.584Z
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/helm.toolkit.fluxcd.io/helmrelease_v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -61,6 +61,8 @@ spec:
         envFrom:
           - secretRef:
               name: tasks-db-credentials
+          - secretRef:
+              name: tasks-hooks
         service:
           name: api
           ports:
@@ -115,6 +117,8 @@ spec:
   values:
     namespace: tasks
     ingress:
+      - monitoring
+      - forgejo
       - graph
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
@@ -157,3 +161,46 @@ spec:
         annotations:
           inf-k8s.net/app: tasks
           inf-k8s.net/repository: https://github.com/Accurate0/inf-k8s
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tasks-k8s-secrets
+  namespace: flux-system
+  annotations:
+    event.toolkit.fluxcd.io/app: tasks
+spec:
+  interval: 1h
+  releaseName: tasks-k8s-secrets
+  targetNamespace: tasks
+  storageNamespace: tasks
+  chartRef:
+    kind: OCIRepository
+    name: tasks-k8s-secrets
+    namespace: flux-system
+  maxHistory: 3
+  install:
+    strategy:
+      name: RetryOnFailure
+  upgrade:
+    cleanupOnFail: true
+    strategy:
+      name: RemediateOnFailure
+    remediation:
+      retries: 2
+  rollback:
+    cleanupOnFail: true
+  driftDetection:
+    mode: enabled
+  values:
+    defaults:
+      namespace: tasks
+      provider: openbao
+      resyncInterval: 900
+      annotations:
+        inf-k8s.net/app: tasks
+        inf-k8s.net/repository: https://github.com/Accurate0/inf-k8s
+    secrets:
+      - name: hooks
+        managedSecrets:
+          - secretName: tasks-hooks

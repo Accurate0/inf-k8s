@@ -258,6 +258,9 @@ spec:
               includeAllSecrets: false
               data:
                 edge-proxy: "{{ .EDGE_PROXY_LOGS_API_KEY }}"
+      - name: tasks-hook
+        managedSecrets:
+          - secretName: alertmanager-tasks-hook
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -564,6 +567,7 @@ spec:
             memory: 64Mi
         secrets:
           - alertmanager-discord
+          - alertmanager-tasks-hook
         nodeSelector:
           kubernetes.io/hostname: k8s-pve-1
         tolerations:
@@ -611,6 +615,10 @@ spec:
           group_interval: 5m
           repeat_interval: 12h
           routes:
+            - receiver: tasks
+              continue: true
+              matchers:
+                - severity =~ "critical|warning"
             - receiver: blackhole
               matchers:
                 - alertname = "Watchdog"
@@ -620,8 +628,16 @@ spec:
             - receiver: blackhole
               matchers:
                 - severity = "info"
+            - receiver: discord
         receivers:
           - name: blackhole
+          - name: tasks
+            webhook_configs:
+              - url: http://api.tasks.svc.cluster.local/v1/hooks/alertmanager
+                send_resolved: true
+                http_config:
+                  authorization:
+                    credentials_file: /etc/vm/secrets/alertmanager-tasks-hook/token
           - name: discord
             discord_configs:
               - webhook_url_file: /etc/vm/secrets/alertmanager-discord/DISCORD_WEBHOOK_URL
