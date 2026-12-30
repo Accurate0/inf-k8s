@@ -424,7 +424,7 @@ enum TasksAutomationTrigger {
   TASK_ASSIGNED
   TASK_LINKED
   """
-  Every commit linked to the task runs in all of its affected apps.
+  Linked commits are deployed: every commit linked to the task runs in all of its affected apps.
   """
   TASK_LIVE
   ALERT_FIRING

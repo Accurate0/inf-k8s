@@ -27,11 +27,13 @@ await migrate(pool);
 const bus = await RedisBus.connect(env('REDIS_URL'));
 const store = new Store(db, bus, env('FORGEJO_URL'));
 
+const forgejo = env('FORGEJO_URL').replace(/\/+$/, '');
 const engine = new Engine(
   db,
   pool,
   store,
-  new ForgejoAncestry(env('FORGEJO_URL'), process.env.FORGEJO_TOKEN),
+  new ForgejoAncestry(forgejo, process.env.FORGEJO_TOKEN),
+  { commitURL: (repository, sha) => `${forgejo}/${repository}/commit/${sha}` },
 );
 const automations = new Automations(db);
 

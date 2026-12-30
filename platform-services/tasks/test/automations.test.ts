@@ -29,7 +29,9 @@ const ancestry: Ancestry = {
 before(async () => {
   if (!skip) {
     env = await fresh();
-    engine = new Engine(env.db, env.pool, env.store, ancestry);
+    engine = new Engine(env.db, env.pool, env.store, ancestry, {
+      commitURL: (repository, sha) => `https://git.example/${repository}/commit/${sha}`,
+    });
     automations = new Automations(env.db);
   }
 });
@@ -204,6 +206,10 @@ test(
     assert.equal(done.status, 'done');
     const [comment] = await env.store.comments(task.id);
     assert.match(comment!.body, /^Live in (tasks, console|console, tasks): /);
+    assert.match(
+      comment!.body,
+      /\[anurag\/k8s@[0-9a-f]{8}\]\(https:\/\/git\.example\/anurag\/k8s\/commit\/[0-9a-f]{40}\)/,
+    );
     assert.equal(comment!.author, 'automation');
     assert.equal(comment!.agent, 'done-when-live');
   },

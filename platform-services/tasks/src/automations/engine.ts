@@ -56,6 +56,7 @@ export interface EngineOptions {
   pollMs?: number;
   pruneAfterDays?: number;
   maxAttempts?: number;
+  commitURL?: (repository: string, sha: string) => string;
 }
 
 const LOCK = 7_348_212;
@@ -95,6 +96,7 @@ export class Engine {
   readonly #pollMs: number;
   readonly #pruneAfterDays: number;
   readonly #maxAttempts: number;
+  readonly #commitURL: EngineOptions['commitURL'];
   readonly #seeded = new Set<string>();
   #prunedAt = 0;
   #running = false;
@@ -115,6 +117,7 @@ export class Engine {
     this.#pollMs = options.pollMs ?? 10_000;
     this.#pruneAfterDays = options.pruneAfterDays ?? 30;
     this.#maxAttempts = options.maxAttempts ?? 5;
+    this.#commitURL = options.commitURL;
   }
 
   start(): void {
@@ -814,15 +817,17 @@ export class Engine {
     }
 
     const snapshot = await this.#snapshot(view);
-    const described = [...heads.values()]
-      .flat()
-      .map((head) => `${head.repository}@${head.sha.slice(0, 8)}`);
+    const commitURL = this.#commitURL;
+    const described = [...heads.values()].flat().map((head) => {
+      const label = `${head.repository}@${head.sha.slice(0, 8)}`;
+      return commitURL ? `[${label}](${commitURL(head.repository, head.sha)})` : label;
+    });
     const shas = commits.map((commit) => `${commit.repository}@${commit.sha}`).sort();
     await this.ingest([
       {
         trigger: 'task.live',
         dedupeKey: `task-live:${view.id}:${view.status}:${shas.join(',')}`,
-        summary: `${snapshot.ref} live in ${[...heads.keys()].join(', ')}`,
+        summary: `${snapshot.ref}: linked commits deployed in ${[...heads.keys()].join(', ')}`,
         payload: {
           task: snapshot,
           app: [...heads.keys()].join(', '),

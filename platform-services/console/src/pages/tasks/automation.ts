@@ -9,7 +9,7 @@ export const TRIGGER_LABEL: Record<string, string> = {
   TASK_STATUS: 'Status changed',
   TASK_ASSIGNED: 'Task assigned',
   TASK_LINKED: 'Link added',
-  TASK_LIVE: 'Task live',
+  TASK_LIVE: 'Linked commits are deployed',
   ALERT_FIRING: 'Alert firing',
   ALERT_RESOLVED: 'Alert resolved',
   COMMIT_PUSHED: 'Commit pushed',

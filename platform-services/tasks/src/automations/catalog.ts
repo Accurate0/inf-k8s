@@ -143,7 +143,7 @@ export const TRIGGER_DESCRIPTIONS: Record<Trigger, string> = {
   'task.status': "A task's status changes",
   'task.assigned': 'Someone is assigned to a task',
   'task.linked': 'A link is added to a task',
-  'task.live': 'Every commit linked to a task runs in all its affected apps',
+  'task.live': "Every commit linked to a task is deployed in all of the task's affected apps",
   'alert.firing': 'Alertmanager reports an alert firing',
   'alert.resolved': 'Alertmanager reports an alert resolved',
   'commit.pushed': 'A commit lands on the default branch of a repository with the webhook',
