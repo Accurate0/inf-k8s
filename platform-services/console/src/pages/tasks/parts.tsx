@@ -348,8 +348,8 @@ export function Header({
 }
 
 export const Labeled = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <label className="grid gap-1 text-xs text-muted">
-    {label}
+  <label className="grid gap-1 text-xs">
+    <span className="text-muted">{label}</span>
     {children}
   </label>
 );
