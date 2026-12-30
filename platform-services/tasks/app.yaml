@@ -54,7 +54,7 @@ builds:
     test:
       run: pnpm install --frozen-lockfile && pnpm check && pnpm test
       db:
-        image: postgres:18@sha256:3eab16bcc9f03c3cda15c4195d98f241677556ca95ade20ead13fabb1c089ac9
+        image: postgres:18@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
         databaseName: tasks
       toolchain: {node: 26.12.1}
 artifact:
