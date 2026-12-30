@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-12-29T11:18:13.818Z
+# generated at 2026-12-30T15:53:35.401Z
 name: app tasks
 on:
   push:
@@ -53,7 +53,7 @@ jobs:
     runs-on: docker
     services:
       db:
-        image: postgres:18@sha256:3eab16bcc9f03c3cda15c4195d98f241677556ca95ade20ead13fabb1c089ac9
+        image: postgres:18@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

@@ -45,6 +45,7 @@ rules:
   - !include rules/manage-renovate-dockerfiles.yaml
   - !include rules/automerge-renovate-terraform.yaml
   - !include rules/automerge-renovate-rust.yaml
+  - !include rules/automerge-renovate-postgres.yaml
   - !include rules/retry-renovate-workflow.yaml
   - !include rules/mirror-commit-status.yaml
   - !include rules/flux-sync-status.yaml

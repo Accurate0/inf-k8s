@@ -7,6 +7,7 @@ expression: names
 - manage-renovate-dockerfiles
 - automerge-renovate-terraform
 - automerge-renovate-rust
+- automerge-renovate-postgres
 - retry-renovate-workflow
 - mirror-commit-status
 - flux-sync-status

@@ -13,6 +13,7 @@ resources:
       - rules/manage-renovate-dockerfiles.yaml
       - rules/automerge-renovate-terraform.yaml
       - rules/automerge-renovate-rust.yaml
+      - rules/automerge-renovate-postgres.yaml
       - rules/retry-renovate-workflow.yaml
       - rules/mirror-commit-status.yaml
       - rules/flux-sync-status.yaml

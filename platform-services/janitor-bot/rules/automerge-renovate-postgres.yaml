@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=./rule.schema.json
+name: automerge-renovate-postgres
+when:
+  all:
+    - type: event
+      kind: pr
+      source: forgejo
+    - type: repository
+      value: anurag/k8s
+    - type: feature_flag
+      name: janitor-bot-allow-automerging-rules
+      default: true
+    - type: target_branch
+      value: main
+    - type: author
+      value: renovate
+    - type: has_changed_files
+    - type: changed_files_all_match
+      patterns:
+        - "platform-services/*/app.yaml"
+        - "projects/*/app.yaml"
+    - any:
+        - type: title_matches
+          mode: starts_with
+          value: "chore(deps): update postgres:"
+        - type: title_matches
+          mode: starts_with
+          value: "chore(deps): update postgres docker"
+        - type: title_matches
+          mode: starts_with
+          value: "chore(deps): update timescale/timescaledb"
+    - not:
+        type: has_label
+        value: renovate/major
+    - not:
+        type: has_conflicts
+    - type: is_open
+    - not:
+        type: bot.has_approved
+actions:
+  - run:
+      - type: approve
+      - type: merge
+        strategy: squash
+        delete_branch: true
