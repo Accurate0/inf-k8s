@@ -850,6 +850,23 @@
       ]
     },
     {
+      "name": "tasks:automation:write",
+      "description": "create, change and delete the rules that act on tasks from alerts, pushes, deploys and task changes",
+      "subgraph": "tasks",
+      "groups": [
+        "tasks_users"
+      ],
+      "clients": [
+        "console",
+        "graph"
+      ],
+      "fields": [
+        "Mutation.tasksCreateAutomation",
+        "Mutation.tasksDeleteAutomation",
+        "Mutation.tasksUpdateAutomation"
+      ]
+    },
+    {
       "name": "tasks:task:read",
       "description": "read boards, tasks, their links, dependencies and activity, and follow board changes",
       "subgraph": "tasks",
@@ -862,6 +879,11 @@
       ],
       "fields": [
         "FluxApp.tasks",
+        "Mutation.tasksTestAutomation",
+        "Query.tasksAutomation",
+        "Query.tasksAutomationEvents",
+        "Query.tasksAutomationTriggers",
+        "Query.tasksAutomations",
         "Query.tasksBoard",
         "Query.tasksBoards",
         "Query.tasksTask",

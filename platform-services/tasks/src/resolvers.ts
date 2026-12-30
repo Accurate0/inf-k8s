@@ -1,3 +1,7 @@
+import { CATALOG, TRIGGER_DESCRIPTIONS } from './automations/catalog.ts';
+import type { Engine } from './automations/engine.ts';
+import type { AutomationInput, Automations } from './automations/repo.ts';
+import { checkDefinition, TRIGGERS, type Trigger } from './automations/rules.ts';
 import type { BoardEvent, Bus } from './bus.ts';
 import type { Context, Resolvers } from './schema.ts';
 import { forgejoTarget } from './links.ts';
@@ -13,6 +17,9 @@ import {
 } from './store.ts';
 import type {
   Assignee,
+  Automation,
+  AutomationEvent,
+  AutomationRun,
   Board,
   Comment,
   Event,
@@ -89,6 +96,46 @@ function targets(links: Link[], kind: 'commit' | 'pr') {
   return [...seen.values()];
 }
 
+export interface AutomationServices {
+  automations: Automations;
+  engine: Engine;
+}
+
+const triggerName = (trigger: string) => trigger.replace('.', '_').toUpperCase();
+
+function triggerOf(value: string | null | undefined): Trigger | undefined {
+  if (!value) {
+    return undefined;
+  }
+  const trigger = value.toLowerCase().replace('_', '.') as Trigger;
+  if (!TRIGGERS.includes(trigger)) {
+    throw invalid(`unknown trigger ${value}`);
+  }
+  return trigger;
+}
+
+function numericId(value: string, node: string): number {
+  const raw = decodeId(value, node);
+  if (!/^\d{1,18}$/.test(raw)) {
+    throw invalid(`expected a ${node} id`);
+  }
+  return Number(raw);
+}
+
+interface AutomationArgs {
+  name?: string | null;
+  enabled?: boolean | null;
+  trigger?: string | null;
+  key?: string | null;
+  conditions?: unknown;
+  actions?: unknown;
+}
+
+const automationInput = (input: AutomationArgs): AutomationInput => ({
+  ...input,
+  trigger: input.trigger ? triggerOf(input.trigger) : input.trigger,
+});
+
 const queue = <T>(subscribe: (push: (value: T) => void) => Promise<() => Promise<void>>) => {
   const pending: T[] = [];
   let waiting: ((result: IteratorResult<T>) => void) | undefined;
@@ -144,7 +191,14 @@ const queue = <T>(subscribe: (push: (value: T) => void) => Promise<() => Promise
   return iterator;
 };
 
-export function resolvers(store: Store, bus: Bus): Resolvers {
+export function resolvers(store: Store, bus: Bus, services?: AutomationServices): Resolvers {
+  const automationsOf = () => {
+    if (!services) {
+      throw invalid('automations are not running on this server');
+    }
+    return services;
+  };
+
   const required = async <T>(value: Promise<T | undefined>, what: string): Promise<T> => {
     const found = await value;
     if (!found) {
@@ -218,6 +272,18 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
       },
       tasksUsers: (_, args: { kind?: string | null; includeDisabled?: boolean | null }) =>
         store.users(args.kind ? lower(args.kind) : null, args.includeDisabled ?? false),
+      tasksAutomations: (_, args: { board: string }) =>
+        automationsOf().automations.list(args.board),
+      tasksAutomation: (_, args: { id: string }) =>
+        automationsOf().automations.get(decodeId(args.id, 'automation')),
+      tasksAutomationEvents: (_, args: { trigger?: string | null; first: number }) =>
+        automationsOf().automations.events(triggerOf(args.trigger), args.first),
+      tasksAutomationTriggers: () =>
+        TRIGGERS.map((trigger) => ({
+          trigger: triggerName(trigger),
+          description: TRIGGER_DESCRIPTIONS[trigger],
+          fields: CATALOG[trigger],
+        })),
       _entities: (
         _,
         args: { representations: { __typename?: string; id?: string; name?: string }[] },
@@ -384,6 +450,78 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
         context,
       ) =>
         task(await store.removeDependency(args.ref, args.blockedBy, caller(context, args.agent))),
+      tasksCreateAutomation: async (
+        _,
+        args: { input: AutomationArgs & { board: string } },
+        context,
+      ) => {
+        const { automations, engine } = automationsOf();
+        const created = await automations.create(
+          args.input.board,
+          automationInput(args.input),
+          caller(context),
+        );
+        engine.nudge();
+        return created;
+      },
+      tasksUpdateAutomation: (_, args: { input: AutomationArgs & { id: string } }) =>
+        automationsOf().automations.update(
+          decodeId(args.input.id, 'automation'),
+          automationInput(args.input),
+        ),
+      tasksDeleteAutomation: (_, args: { id: string }) =>
+        automationsOf().automations.delete(decodeId(args.id, 'automation')),
+      tasksTestAutomation: async (
+        _,
+        args: {
+          input: AutomationArgs & { id?: string | null; board?: string | null; event: string };
+        },
+      ) => {
+        const { automations, engine } = automationsOf();
+        const input = args.input;
+        const saved = input.id
+          ? await automations.get(decodeId(input.id, 'automation'))
+          : undefined;
+        if (input.id && !saved) {
+          throw notFound('automation');
+        }
+
+        let boardId = saved?.boardId;
+        if (!boardId) {
+          const row = input.board ? await store.board(input.board) : undefined;
+          if (!row) {
+            throw invalid('give a saved automation id, or a board to test against');
+          }
+          boardId = row.id;
+        }
+
+        const definition = checkDefinition({
+          trigger: input.trigger ? triggerOf(input.trigger) : saved?.trigger,
+          key: input.key === undefined ? saved?.key : input.key,
+          conditions: input.conditions === undefined ? saved?.conditions : input.conditions,
+          actions: input.actions === undefined ? saved?.actions : input.actions,
+        });
+        const event = await automations.event(numericId(input.event, 'automation-event'));
+        if (!event) {
+          throw notFound('automation event');
+        }
+        if (event.trigger !== definition.trigger) {
+          throw invalid(
+            `that event is ${triggerName(event.trigger)}, not ${triggerName(definition.trigger)}`,
+          );
+        }
+
+        const result = await engine.dryRun(
+          { boardId, name: saved?.name ?? 'test', ...definition },
+          event.id,
+        );
+        return {
+          matched: result?.matched ?? false,
+          status: (result?.status ?? 'skipped').toUpperCase(),
+          actions: result?.actions ?? [],
+          error: result?.error ?? null,
+        };
+      },
     },
 
     Subscription: {
@@ -506,6 +644,37 @@ export function resolvers(store: Store, bus: Bus): Resolvers {
       editable: (row: Comment, _args, context) => row.author === context.principal.name,
       createdAt: (row: Comment) => row.createdAt.toISOString(),
       updatedAt: (row: Comment) => row.updatedAt.toISOString(),
+    },
+
+    TasksAutomation: {
+      id: (row: Automation) => id('automation', row.id),
+      board: async (row: Automation) =>
+        board(await required(store.boardById(row.boardId), 'board')),
+      trigger: (row: Automation) => triggerName(row.trigger),
+      createdAt: (row: Automation) => row.createdAt.toISOString(),
+      updatedAt: (row: Automation) => row.updatedAt.toISOString(),
+      lastRunAt: (row: Automation) => row.lastRunAt?.toISOString() ?? null,
+      runCount: (row: Automation) => automationsOf().automations.runCount(row.id),
+      runs: (row: Automation, args: { first: number }) =>
+        automationsOf().automations.runs(row.id, args.first),
+    },
+
+    TasksAutomationRun: {
+      id: (row: AutomationRun) => id('automation-run', row.id),
+      status: (row: AutomationRun) => upper(row.status),
+      event: (row: AutomationRun) => automationsOf().automations.event(row.eventId),
+      tasks: async (row: AutomationRun) => {
+        const views = await Promise.all(row.taskIds.map((taskId) => store.taskById(taskId)));
+        return views.filter((view): view is TaskView => view !== undefined).map(task);
+      },
+      createdAt: (row: AutomationRun) => row.createdAt.toISOString(),
+    },
+
+    TasksAutomationEvent: {
+      id: (row: AutomationEvent) => id('automation-event', row.id),
+      trigger: (row: AutomationEvent) => triggerName(row.trigger),
+      receivedAt: (row: AutomationEvent) => row.receivedAt.toISOString(),
+      processedAt: (row: AutomationEvent) => row.processedAt?.toISOString() ?? null,
     },
 
     TasksEvent: {

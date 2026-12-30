@@ -88,6 +88,7 @@ export const tasks = pgTable(
     dueDate: date('due_date'),
     estimate: integer('estimate'),
     rank: text('rank').notNull(),
+    automationKey: text('automation_key'),
     createdBy: text('created_by').notNull(),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -104,6 +105,9 @@ export const tasks = pgTable(
     index('tasks_tasks_applications').using('gin', table.applications),
     index('tasks_tasks_board_rank').on(table.boardId, table.rank),
     index('tasks_tasks_parent').on(table.parentId),
+    index('tasks_tasks_automation_key')
+      .on(table.boardId, table.automationKey)
+      .where(sql`${table.automationKey} is not null`),
     check('tasks_tasks_estimate', sql`${table.estimate} >= 0`),
     check('tasks_tasks_title', sql`length(${table.title}) between 1 and 300`),
   ],
@@ -218,6 +222,87 @@ export const comments = pgTable(
   ],
 );
 
+export const automations = pgTable(
+  'tasks_automations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    enabled: boolean('enabled').notNull().default(true),
+    trigger: text('trigger').notNull(),
+    key: text('key'),
+    conditions: jsonb('conditions').$type<unknown>().notNull().default({ mode: 'all', rules: [] }),
+    actions: jsonb('actions').$type<unknown>().notNull().default([]),
+    createdBy: text('created_by').notNull(),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    lastRunAt: timestamp('last_run_at', { withTimezone: true }),
+  },
+  (table) => [
+    unique('tasks_automations_board_name').on(table.boardId, table.name),
+    index('tasks_automations_trigger').on(table.trigger),
+    check('tasks_automations_name', sql`length(${table.name}) between 1 and 100`),
+  ],
+);
+
+export const automationEvents = pgTable(
+  'tasks_automation_events',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    trigger: text('trigger').notNull(),
+    dedupeKey: text('dedupe_key').notNull().unique(),
+    summary: text('summary').notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+    processedAt: timestamp('processed_at', { withTimezone: true }),
+    attempts: integer('attempts').notNull().default(0),
+    error: text('error'),
+  },
+  (table) => [
+    index('tasks_automation_events_pending')
+      .on(table.id)
+      .where(sql`${table.processedAt} is null`),
+    index('tasks_automation_events_trigger').on(table.trigger, table.id.desc()),
+  ],
+);
+
+export const RUN_STATUSES = ['applied', 'skipped', 'failed'] as const;
+export type RunStatus = (typeof RUN_STATUSES)[number];
+export const runStatusEnum = pgEnum('tasks_automation_run_status', RUN_STATUSES);
+
+export const automationRuns = pgTable(
+  'tasks_automation_runs',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    automationId: uuid('automation_id')
+      .notNull()
+      .references(() => automations.id, { onDelete: 'cascade' }),
+    eventId: bigint('event_id', { mode: 'number' })
+      .notNull()
+      .references(() => automationEvents.id, { onDelete: 'cascade' }),
+    status: runStatusEnum('status').notNull(),
+    taskIds: uuid('task_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    actions: jsonb('actions').$type<unknown[]>().notNull().default([]),
+    error: text('error'),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index('tasks_automation_runs_automation').on(table.automationId, table.id.desc()),
+    index('tasks_automation_runs_tasks').using('gin', table.taskIds),
+  ],
+);
+
+export const automationState = pgTable('tasks_automation_state', {
+  key: text('key').primaryKey(),
+  value: jsonb('value').$type<unknown>().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type Board = typeof boards.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
 export type User = typeof users.$inferSelect;
@@ -225,3 +310,6 @@ export type Assignee = typeof assignees.$inferSelect;
 export type Link = typeof links.$inferSelect;
 export type Event = typeof events.$inferSelect;
 export type Comment = typeof comments.$inferSelect;
+export type Automation = typeof automations.$inferSelect;
+export type AutomationEvent = typeof automationEvents.$inferSelect;
+export type AutomationRun = typeof automationRuns.$inferSelect;

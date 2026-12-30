@@ -1,0 +1,466 @@
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { after, before, beforeEach, test } from 'node:test';
+import Fastify from 'fastify';
+import { graphql } from 'graphql';
+import { Engine } from '../src/automations/engine.ts';
+import type { Ancestry } from '../src/automations/forgejo.ts';
+import { Automations } from '../src/automations/repo.ts';
+import { alertmanagerEvents, liveEvent, pushEvents } from '../src/automations/sources.ts';
+import { hooks } from '../src/hooks.ts';
+import { resolvers } from '../src/resolvers.ts';
+import { executableSchema } from '../src/schema.ts';
+import { fresh, skip } from './setup.ts';
+
+const me = { name: 'anurag' };
+const SHA_A = 'a'.repeat(40);
+const SHA_B = 'b'.repeat(40);
+const HEAD = 'c'.repeat(40);
+
+let env: Awaited<ReturnType<typeof fresh>>;
+let engine: Engine;
+let automations: Automations;
+const ancestors = new Set<string>();
+
+const ancestry: Ancestry = {
+  contains: async (repository, head, sha) => ancestors.has(`${repository}:${head}:${sha}`),
+};
+
+before(async () => {
+  if (!skip) {
+    env = await fresh();
+    engine = new Engine(env.db, env.pool, env.store, ancestry);
+    automations = new Automations(env.db);
+  }
+});
+
+beforeEach(async () => {
+  if (!skip) {
+    await env.reset();
+    ancestors.clear();
+    await engine.tick();
+  }
+});
+
+after(async () => {
+  if (!skip) {
+    await env.close();
+  }
+});
+
+const add = (title: string, overrides: Record<string, unknown> = {}) =>
+  env.store.createTask(
+    {
+      board: 'k8s',
+      title,
+      body: '',
+      status: 'todo',
+      priority: 'medium',
+      labels: [],
+      applications: [],
+      assignees: [],
+      blockedBy: [],
+      type: 'task',
+      ...overrides,
+    },
+    me,
+  );
+
+const firing = (startsAt: string, status = 'firing') =>
+  alertmanagerEvents({
+    alerts: [
+      {
+        status,
+        labels: { alertname: 'TasksDown', severity: 'warning', app: 'tasks' },
+        annotations: { summary: 'tasks is down' },
+        startsAt,
+        endsAt: status === 'resolved' ? '2026-12-30T11:00:00Z' : '',
+        fingerprint: 'fp1',
+      },
+    ],
+  });
+
+const all = async () => (await env.store.list({ board: 'k8s' }, me, 200)).tasks;
+
+test('every board gets the default rules once', { skip }, async () => {
+  const rules = await automations.list('k8s');
+  assert.deepEqual(rules.map((rule) => rule.trigger).sort(), [
+    'alert.firing',
+    'alert.resolved',
+    'commit.pushed',
+    'task.live',
+  ]);
+
+  await automations.delete(rules[0]!.id);
+  await engine.tick();
+  assert.equal((await automations.list('k8s')).length, 3);
+});
+
+test('a firing alert opens one bug, then comments on it', { skip }, async () => {
+  await engine.ingest(firing('2026-12-30T10:00:00Z'));
+  await engine.tick();
+
+  const [bug] = await all();
+  assert.ok(bug);
+  assert.equal(bug.type, 'bug');
+  assert.equal(bug.priority, 'high');
+  assert.deepEqual(bug.labels, ['alert']);
+  assert.deepEqual(bug.applications, ['tasks']);
+  assert.equal(bug.title, 'TasksDown · tasks');
+  assert.equal(bug.createdBy, 'automation:Bug from a firing alert');
+
+  assert.equal(await engine.ingest(firing('2026-12-30T10:00:00Z')), 0);
+  await engine.ingest(firing('2026-12-30T12:00:00Z'));
+  await engine.ingest(firing('2026-12-30T12:00:00Z', 'resolved'));
+  await engine.tick();
+
+  assert.equal((await all()).length, 1);
+  const comments = await env.store.comments(bug.id);
+  assert.deepEqual(
+    comments.map((comment) => comment.body),
+    ['Fired again at 2026-12-30T12:00:00Z: tasks is down', 'Resolved at 2026-12-30T11:00:00Z.'],
+  );
+
+  await env.store.moveTask(`k8s-${bug.number}`, 'done', {}, me);
+  await engine.ingest(firing('2026-12-30T13:00:00Z'));
+  await engine.tick();
+  assert.equal((await all()).length, 2);
+});
+
+test('info alerts open nothing', { skip }, async () => {
+  await engine.ingest(
+    alertmanagerEvents({
+      alerts: [
+        {
+          status: 'firing',
+          labels: { alertname: 'X', severity: 'info' },
+          startsAt: 't',
+          fingerprint: 'f',
+        },
+      ],
+    }),
+  );
+  await engine.tick();
+  assert.equal((await all()).length, 0);
+});
+
+test('pushed commits link to the tasks their message names', { skip }, async () => {
+  const task = await add('engine');
+  await engine.ingest(
+    pushEvents({
+      ref: 'refs/heads/main',
+      repository: { full_name: 'anurag/k8s', default_branch: 'main' },
+      commits: [
+        { id: SHA_A, message: `tasks: engine for k8s-${task.number} and k8s-999 and other-1` },
+      ],
+    }),
+  );
+  await engine.tick();
+
+  const links = await env.store.links(task.id);
+  assert.deepEqual(
+    links.map((link) => [link.kind, link.ref, link.title]),
+    [
+      [
+        'commit',
+        `anurag/k8s@${SHA_A}`,
+        `tasks: engine for k8s-${task.number} and k8s-999 and other-1`,
+      ],
+    ],
+  );
+
+  const [rule] = (await automations.list('k8s')).filter((row) => row.trigger === 'commit.pushed');
+  const runs = await automations.runs(rule!.id, 10);
+  assert.equal(runs.length, 1);
+  assert.equal(runs[0]!.status, 'applied');
+  assert.deepEqual(runs[0]!.taskIds, [task.id]);
+});
+
+const live = (heads: { repository: string; sha: string }[], app = 'tasks') =>
+  engine.ingest([liveEvent({ app, heads })!]);
+
+test(
+  'a task in review goes done once its commits run in every affected app',
+  { skip },
+  async () => {
+    const task = await add('ship it', { applications: ['tasks', 'console'], status: 'review' });
+    const ref = `k8s-${task.number}`;
+    await env.store.addLink(ref, { kind: 'commit', ref: `anurag/k8s@${SHA_A}` }, me);
+    await env.store.addLink(ref, { kind: 'commit', ref: `anurag/tasks@${SHA_B}` }, me);
+    ancestors.add(`anurag/k8s:${HEAD}:${SHA_A}`);
+    ancestors.add(`anurag/tasks:${HEAD}:${SHA_B}`);
+
+    await live([
+      { repository: 'anurag/k8s', sha: HEAD },
+      { repository: 'anurag/tasks', sha: HEAD },
+    ]);
+    await engine.tick();
+    assert.equal((await env.store.task(ref))!.status, 'review');
+
+    await live([{ repository: 'anurag/k8s', sha: HEAD }], 'console');
+    await engine.tick();
+
+    const done = (await env.store.task(ref))!;
+    assert.equal(done.status, 'done');
+    const [comment] = await env.store.comments(task.id);
+    assert.match(comment!.body, /^Live in (tasks, console|console, tasks): /);
+    assert.equal(comment!.author, 'automation:Done when live');
+  },
+);
+
+test('a task already live goes done when it later reaches review', { skip }, async () => {
+  const task = await add('late review', { applications: ['tasks'], status: 'in_progress' });
+  const ref = `k8s-${task.number}`;
+  await env.store.addLink(ref, { kind: 'commit', ref: `anurag/k8s@${SHA_A}` }, me);
+  ancestors.add(`anurag/k8s:${HEAD}:${SHA_A}`);
+
+  await live([{ repository: 'anurag/k8s', sha: HEAD }]);
+  await engine.tick();
+  assert.equal((await env.store.task(ref))!.status, 'in_progress');
+
+  await env.store.moveTask(ref, 'review', {}, me);
+  await engine.tick();
+  await engine.tick();
+  assert.equal((await env.store.task(ref))!.status, 'done');
+});
+
+test('a commit not yet running keeps the task in review', { skip }, async () => {
+  const task = await add('not yet', { applications: ['tasks'], status: 'review' });
+  const ref = `k8s-${task.number}`;
+  await env.store.addLink(ref, { kind: 'commit', ref: `anurag/k8s@${SHA_A}` }, me);
+
+  await live([{ repository: 'anurag/k8s', sha: HEAD }]);
+  await engine.tick();
+  assert.equal((await env.store.task(ref))!.status, 'review');
+});
+
+test('task rules act on the task, and never re-trigger themselves', { skip }, async () => {
+  await automations.create(
+    'k8s',
+    {
+      name: 'Review needs claude',
+      trigger: 'task.status',
+      conditions: { mode: 'all', rules: [{ field: 'change.to', op: 'eq', value: 'REVIEW' }] },
+      actions: [
+        { type: 'assign', kind: 'AGENT', name: 'claude-code' },
+        { type: 'label', add: ['needs-review'] },
+        { type: 'move', status: 'TODO' },
+      ],
+    },
+    me,
+  );
+  await automations.create(
+    'k8s',
+    {
+      name: 'Back to review',
+      trigger: 'task.status',
+      conditions: { mode: 'all', rules: [{ field: 'change.to', op: 'eq', value: 'TODO' }] },
+      actions: [{ type: 'move', status: 'REVIEW' }],
+    },
+    me,
+  );
+
+  const task = await add('ping pong');
+  await env.store.moveTask(`k8s-${task.number}`, 'review', {}, me);
+  for (let round = 0; round < 15; round += 1) {
+    await engine.tick();
+  }
+
+  const after = (await env.store.task(`k8s-${task.number}`))!;
+  assert.deepEqual(
+    after.assignees.map((assignee) => assignee.name),
+    ['claude-code'],
+  );
+  assert.deepEqual(after.labels, ['needs-review']);
+
+  const rules = await automations.list('k8s');
+  const loop = rules.find((rule) => rule.name === 'Review needs claude')!;
+  const runs = await automations.runs(loop.id, 100);
+  assert.ok(runs.filter((run) => run.status === 'applied').length <= 5);
+  assert.ok(runs.some((run) => run.error?.includes('hit the limit')));
+});
+
+test('a dry run says what would happen and changes nothing', { skip }, async () => {
+  await engine.ingest(firing('2026-12-30T10:00:00Z'));
+  const [event] = await automations.events('alert.firing', 1);
+  const [rule] = (await automations.list('k8s')).filter((row) => row.trigger === 'alert.firing');
+
+  const result = await engine.dryRun(
+    {
+      boardId: rule!.boardId,
+      name: rule!.name,
+      trigger: 'alert.firing',
+      key: rule!.key,
+      conditions: rule!.conditions as never,
+      actions: rule!.actions as never,
+    },
+    event!.id,
+  );
+  assert.equal(result?.matched, true);
+  assert.equal(result?.actions[0]?.outcome, 'planned');
+  assert.equal((result?.actions[0]?.detail as { title: string }).title, 'TasksDown · tasks');
+  assert.equal((await all()).length, 0);
+});
+
+test('hooks check credentials, parse sources and dedupe', { skip }, async () => {
+  const app = Fastify();
+  hooks(app, { alertmanager: 'am-token', forgejo: 'hook-secret' }, (events) =>
+    engine.ingest(events),
+  );
+  await app.ready();
+
+  const post = (source: string, payload: unknown, headers: Record<string, string> = {}) =>
+    app.inject({
+      method: 'POST',
+      url: `/v1/hooks/${source}`,
+      headers: { 'content-type': 'application/json', ...headers },
+      payload: JSON.stringify(payload),
+    });
+
+  const alerts = {
+    alerts: [
+      {
+        status: 'firing',
+        labels: { alertname: 'A', severity: 'critical' },
+        startsAt: 't',
+        fingerprint: 'f',
+      },
+    ],
+  };
+  assert.equal((await post('alertmanager', alerts)).statusCode, 401);
+  assert.equal(
+    (await post('alertmanager', alerts, { authorization: 'Bearer wrong' })).statusCode,
+    401,
+  );
+  assert.equal((await post('bridge', {}, { authorization: 'Bearer x' })).statusCode, 503);
+  assert.equal((await post('nope', {})).statusCode, 404);
+
+  const accepted = await post('alertmanager', alerts, { authorization: 'Bearer am-token' });
+  assert.equal(accepted.statusCode, 202);
+  assert.deepEqual(accepted.json(), { received: 1, accepted: 1 });
+  assert.deepEqual(
+    (await post('alertmanager', alerts, { authorization: 'Bearer am-token' })).json(),
+    {
+      received: 1,
+      accepted: 0,
+    },
+  );
+
+  const push = {
+    ref: 'refs/heads/main',
+    repository: { full_name: 'anurag/k8s', default_branch: 'main' },
+    commits: [{ id: SHA_A, message: 'k8s-1' }],
+  };
+  const body = JSON.stringify(push);
+  const signature = createHmac('sha256', 'hook-secret').update(body).digest('hex');
+  assert.equal(
+    (await post('forgejo', push, { 'x-forgejo-event': 'push', 'x-forgejo-signature': 'bad' }))
+      .statusCode,
+    401,
+  );
+  const pushed = await post('forgejo', push, {
+    'x-forgejo-event': 'push',
+    'x-forgejo-signature': signature,
+  });
+  assert.equal(pushed.statusCode, 202);
+  assert.deepEqual(pushed.json(), { received: 1, accepted: 1 });
+
+  await app.close();
+});
+
+test('rules are managed over graphql with the automation scope', { skip }, async () => {
+  const schema = executableSchema(resolvers(env.store, env.bus, { automations, engine }));
+  const run = (source: string, variableValues: Record<string, unknown>, scopes: string[]) =>
+    graphql({
+      schema,
+      source,
+      variableValues,
+      contextValue: {
+        principal: {
+          kind: 'user',
+          subject: 'u',
+          name: 'anurag',
+          issuer: 'kanidm',
+          scopes: new Set(scopes),
+        },
+      },
+    });
+
+  const create = `mutation ($input: TasksCreateAutomationInput!) {
+    tasksCreateAutomation(input: $input) { id name trigger enabled runCount board { key } }
+  }`;
+  const input = {
+    board: 'k8s',
+    name: 'Label bugs',
+    trigger: 'TASK_CREATED',
+    conditions: { mode: 'all', rules: [{ field: 'task.type', op: 'eq', value: 'BUG' }] },
+    actions: [{ type: 'label', add: ['triage'] }],
+  };
+
+  const denied = await run(create, { input }, ['tasks:task:read', 'tasks:task:write']);
+  assert.match(String(denied.errors?.[0]?.message), /missing scope tasks:automation:write/);
+
+  const created = await run(create, { input }, ['tasks:task:read', 'tasks:automation:write']);
+  assert.equal(created.errors, undefined);
+  const automation = created.data!.tasksCreateAutomation as { id: string; trigger: string };
+  assert.equal(automation.trigger, 'TASK_CREATED');
+
+  const bad = await run(
+    create,
+    { input: { ...input, name: 'Bad', actions: [{ type: 'move', status: 'NOPE' }] } },
+    ['tasks:automation:write'],
+  );
+  assert.match(String(bad.errors?.[0]?.message), /actions\[0\]\.status must be one of/);
+
+  const bug = await add('broken', { type: 'bug' });
+  await engine.tick();
+  assert.deepEqual((await env.store.task(`k8s-${bug.number}`))!.labels, ['triage']);
+
+  const listed = await run(
+    `query { tasksAutomations(board: "k8s") { name runCount runs { status tasks { ref } event { trigger summary } } } tasksAutomationTriggers { trigger fields { path } } }`,
+    {},
+    ['tasks:task:read'],
+  );
+  assert.equal(listed.errors, undefined);
+  const rule = (
+    listed.data!.tasksAutomations as {
+      name: string;
+      runCount: number;
+      runs: { status: string; tasks: { ref: string }[]; event: { trigger: string } }[];
+    }[]
+  ).find((row) => row.name === 'Label bugs')!;
+  assert.equal(rule.runCount, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(rule.runs[0])), {
+    status: 'APPLIED',
+    tasks: [{ ref: `k8s-${bug.number}` }],
+    event: { trigger: 'TASK_CREATED', summary: `k8s-${bug.number} created by anurag` },
+  });
+  assert.equal((listed.data!.tasksAutomationTriggers as unknown[]).length, 9);
+
+  const [event] = await automations.events('task.created', 1);
+  const tested = await run(
+    `mutation ($input: TasksTestAutomationInput!) { tasksTestAutomation(input: $input) { matched status actions } }`,
+    { input: { id: automation.id, event: `tasks:automation-event:${event!.id}` } },
+    ['tasks:task:read'],
+  );
+  assert.equal(tested.errors, undefined);
+  assert.deepEqual(JSON.parse(JSON.stringify(tested.data!.tasksTestAutomation)), {
+    matched: true,
+    status: 'SKIPPED',
+    actions: [
+      {
+        type: 'label',
+        task: `k8s-${bug.number}`,
+        outcome: 'unchanged',
+        detail: { labels: ['triage'] },
+      },
+    ],
+  });
+
+  const removed = await run(
+    `mutation ($id: ID!) { tasksDeleteAutomation(id: $id) }`,
+    { id: automation.id },
+    ['tasks:automation:write'],
+  );
+  assert.equal(removed.data!.tasksDeleteAutomation, true);
+});

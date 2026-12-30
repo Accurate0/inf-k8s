@@ -39,6 +39,25 @@ type Query {
   tasksUsers(kind: TasksAssigneeKind, includeDisabled: Boolean = false): [TasksUser!]!
     @requiresScopes(scopes: [["tasks:task:read"]])
     @listSize(assumedSize: 50)
+  """
+  The board's automation rules, oldest first.
+  """
+  tasksAutomations(board: String!): [TasksAutomation!]!
+    @requiresScopes(scopes: [["tasks:task:read"]])
+    @listSize(assumedSize: 10)
+  tasksAutomation(id: ID!): TasksAutomation @requiresScopes(scopes: [["tasks:task:read"]])
+  """
+  Events automations saw, newest first: from alertmanager, forgejo pushes, deploys and task changes.
+  """
+  tasksAutomationEvents(trigger: TasksAutomationTrigger, first: Int = 20): [TasksAutomationEvent!]!
+    @requiresScopes(scopes: [["tasks:task:read"]])
+    @listSize(slicingArguments: ["first"])
+  """
+  What a trigger offers to conditions and templates, for the rule builder.
+  """
+  tasksAutomationTriggers: [TasksAutomationTriggerInfo!]!
+    @requiresScopes(scopes: [["tasks:task:read"]])
+    @listSize(assumedSize: 10)
 }
 
 type Mutation {
@@ -98,6 +117,23 @@ type Mutation {
     @requiresScopes(scopes: [["tasks:task:write"]])
   tasksRemoveDependency(ref: String!, blockedBy: String!, agent: String): TasksTask!
     @requiresScopes(scopes: [["tasks:task:write"]])
+  """
+  `conditions` is `{mode: all|any, rules: [{field, op, value}]}`; `actions` is a list like
+  `[{type: comment, body: "..."}]`. Text fields take `{{path}}` templates from the trigger's fields.
+  """
+  tasksCreateAutomation(input: TasksCreateAutomationInput!): TasksAutomation!
+    @requiresScopes(scopes: [["tasks:automation:write"]])
+  """
+  Fields left out stay as they are.
+  """
+  tasksUpdateAutomation(input: TasksUpdateAutomationInput!): TasksAutomation!
+    @requiresScopes(scopes: [["tasks:automation:write"]])
+  tasksDeleteAutomation(id: ID!): Boolean! @requiresScopes(scopes: [["tasks:automation:write"]])
+  """
+  Evaluates a rule against a past event without changing anything, and says what it would do.
+  """
+  tasksTestAutomation(input: TasksTestAutomationInput!): TasksAutomationTest!
+    @requiresScopes(scopes: [["tasks:task:read"]])
 }
 
 type Subscription {
@@ -376,6 +412,143 @@ type TasksBoardEvent {
   The task as it is after the change.
   """
   task: TasksTask!
+}
+
+enum TasksAutomationTrigger {
+  TASK_CREATED
+  TASK_STATUS
+  TASK_ASSIGNED
+  TASK_LINKED
+  """
+  Every commit linked to the task runs in all of its affected apps.
+  """
+  TASK_LIVE
+  ALERT_FIRING
+  ALERT_RESOLVED
+  """
+  A commit lands on a repository's default branch; `refs` holds the task references its message names.
+  """
+  COMMIT_PUSHED
+  APP_LIVE
+}
+
+enum TasksAutomationRunStatus {
+  APPLIED
+  SKIPPED
+  FAILED
+}
+
+type TasksAutomation {
+  id: ID!
+  board: TasksBoard!
+  name: String!
+  enabled: Boolean!
+  trigger: TasksAutomationTrigger!
+  """
+  A template naming the task a rule works on for non-task triggers, like `alert:{{alert.labels.alertname}}`.
+  `create_task` stamps it on the task it creates, and comments on the open task with it instead of making another.
+  """
+  key: String
+  conditions: JSON!
+  actions: JSON!
+  createdBy: String!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  lastRunAt: DateTime
+  runCount: Int!
+  """
+  Newest first: each time the rule's conditions matched an event.
+  """
+  runs(first: Int = 20): [TasksAutomationRun!]! @listSize(slicingArguments: ["first"])
+}
+
+type TasksAutomationRun {
+  id: ID!
+  status: TasksAutomationRunStatus!
+  event: TasksAutomationEvent
+  tasks: [TasksTask!]! @listSize(assumedSize: 2)
+  """
+  What each action did: `{type, task, outcome, detail, error}`.
+  """
+  actions: JSON!
+  error: String
+  createdAt: DateTime!
+}
+
+type TasksAutomationEvent {
+  id: ID!
+  trigger: TasksAutomationTrigger!
+  summary: String!
+  payload: JSON!
+  receivedAt: DateTime!
+  processedAt: DateTime
+  attempts: Int!
+  error: String
+}
+
+type TasksAutomationField {
+  """
+  A dotted path into the event, like `alert.labels.severity`.
+  """
+  path: String!
+  description: String!
+  example: String!
+  """
+  The values it takes, when there is a fixed set.
+  """
+  values: [String!]
+}
+
+type TasksAutomationTriggerInfo {
+  trigger: TasksAutomationTrigger!
+  description: String!
+  fields: [TasksAutomationField!]! @listSize(assumedSize: 15)
+}
+
+type TasksAutomationTest {
+  matched: Boolean!
+  status: TasksAutomationRunStatus!
+  """
+  What each action would do: `{type, task, outcome: planned, detail}`.
+  """
+  actions: JSON!
+  error: String
+}
+
+input TasksCreateAutomationInput {
+  board: String!
+  name: String!
+  enabled: Boolean! = true
+  trigger: TasksAutomationTrigger!
+  key: String
+  conditions: JSON
+  actions: JSON!
+}
+
+input TasksUpdateAutomationInput {
+  id: ID!
+  name: String
+  enabled: Boolean
+  trigger: TasksAutomationTrigger
+  """
+  Null clears it.
+  """
+  key: String
+  conditions: JSON
+  actions: JSON
+}
+
+input TasksTestAutomationInput {
+  """
+  A saved rule to test; or give board, trigger, conditions and actions to test an unsaved one.
+  """
+  id: ID
+  board: String
+  trigger: TasksAutomationTrigger
+  key: String
+  conditions: JSON
+  actions: JSON
+  event: ID!
 }
 
 type TasksTaskConnection {

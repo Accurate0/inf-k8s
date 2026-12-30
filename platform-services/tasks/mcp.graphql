@@ -276,3 +276,29 @@ query McpTasksUsers($kind: TasksAssigneeKind)
     displayName
   }
 }
+
+query McpTasksAutomations($board: String!)
+@mcpTool(
+  name: "tasks_automations"
+  title: "List board automations"
+  description: "Lists a board's automation rules: what triggers each (task changes, alerts, pushes, deploys), its conditions and actions, and its latest runs. Rules move tasks on their own, such as REVIEW to DONE once the linked commits are live, so check here before doing that by hand."
+  path: "tasksAutomations"
+) {
+  tasksAutomations(board: $board) {
+    name
+    enabled
+    trigger
+    key
+    conditions
+    actions
+    lastRunAt
+    runs(first: 5) {
+      status
+      error
+      createdAt
+      tasks {
+        ref
+      }
+    }
+  }
+}

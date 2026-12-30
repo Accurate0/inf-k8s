@@ -87,6 +87,7 @@ export interface NewTask {
   parent?: string | null;
   dueDate?: string | null;
   estimate?: number | null;
+  automationKey?: string | null;
 }
 
 export interface TaskChanges {
@@ -594,6 +595,41 @@ export class Store {
     return this.#hydrate(rows);
   }
 
+  async openByKey(boardId: string, key: string): Promise<TaskView | undefined> {
+    const [row] = await this.#db
+      .select()
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.boardId, boardId),
+          eq(tasks.automationKey, key),
+          notInArray(tasks.status, CLOSED),
+        ),
+      )
+      .orderBy(desc(tasks.createdAt))
+      .limit(1);
+    return row ? (await this.#hydrate([row]))[0] : undefined;
+  }
+
+  async openForApplication(name: string): Promise<TaskView[]> {
+    const rows = await this.#db
+      .select()
+      .from(tasks)
+      .where(
+        and(
+          arrayContains(tasks.applications, [name.toLowerCase()]),
+          notInArray(tasks.status, CLOSED),
+          exists(
+            this.#db
+              .select({ one: sql`1` })
+              .from(links)
+              .where(and(eq(links.taskId, tasks.id), eq(links.kind, 'commit'))),
+          ),
+        ),
+      );
+    return this.#hydrate(rows);
+  }
+
   comments(taskId: string): Promise<Comment[]> {
     return this.#db
       .select()
@@ -656,6 +692,7 @@ export class Store {
           priority: input.priority,
           labels,
           applications,
+          automationKey: input.automationKey ?? null,
           createdBy: actor,
         })
         .returning();

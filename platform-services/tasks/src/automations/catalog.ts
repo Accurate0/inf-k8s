@@ -1,0 +1,151 @@
+import type { Trigger } from './rules.ts';
+
+export interface Field {
+  path: string;
+  description: string;
+  example: string;
+  values?: string[];
+}
+
+const STATUSES = ['BACKLOG', 'TODO', 'IN_PROGRESS', 'REVIEW', 'DONE', 'CANCELLED'];
+const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+const TYPES = ['TASK', 'BUG', 'STORY', 'EPIC'];
+
+const TASK: Field[] = [
+  { path: 'task.ref', description: 'The task reference', example: 'k8s-42' },
+  { path: 'task.board', description: 'The board key', example: 'k8s' },
+  { path: 'task.title', description: 'The title', example: 'Rotate the registry key' },
+  { path: 'task.type', description: 'The type', example: 'BUG', values: TYPES },
+  { path: 'task.status', description: 'The status now', example: 'REVIEW', values: STATUSES },
+  {
+    path: 'task.priority',
+    description: 'The priority',
+    example: 'HIGH',
+    values: PRIORITIES,
+  },
+  { path: 'task.labels', description: 'Labels, a list', example: 'alert' },
+  { path: 'task.applications', description: 'Affected Flux apps, a list', example: 'tasks' },
+  { path: 'task.assignees', description: 'Assignee names, a list', example: 'claude-code' },
+  { path: 'task.parent', description: "The parent's reference", example: 'k8s-8' },
+  { path: 'actor', description: 'Who made the change', example: 'anurag/claude-code' },
+];
+
+const ALERT: Field[] = [
+  { path: 'alert.labels.alertname', description: 'The alert name', example: 'KubePodCrashLooping' },
+  {
+    path: 'alert.labels.severity',
+    description: 'Severity label',
+    example: 'warning',
+    values: ['critical', 'warning', 'info'],
+  },
+  {
+    path: 'alert.labels.app',
+    description: 'The app label from k8s-alerts rules',
+    example: 'tasks',
+  },
+  { path: 'alert.labels.namespace', description: 'Namespace label', example: 'tasks' },
+  {
+    path: 'alert.app',
+    description: 'The app label, or the namespace when there is none',
+    example: 'tasks',
+  },
+  { path: 'alert.labels', description: 'Any label: alert.labels.<name>', example: '' },
+  {
+    path: 'alert.annotations.summary',
+    description: 'Summary annotation',
+    example: 'tasks is crash looping',
+  },
+  { path: 'alert.annotations.description', description: 'Description annotation', example: '' },
+  {
+    path: 'alert.priority',
+    description: 'A task priority from severity: critical is CRITICAL, warning HIGH, else MEDIUM',
+    example: 'HIGH',
+    values: PRIORITIES,
+  },
+  { path: 'alert.status', description: 'firing or resolved', example: 'firing' },
+  {
+    path: 'alert.startsAt',
+    description: 'When it started firing',
+    example: '2026-12-30T10:00:00Z',
+  },
+  { path: 'alert.endsAt', description: 'When it resolved', example: '' },
+  { path: 'alert.fingerprint', description: "Alertmanager's fingerprint", example: 'a1b2c3d4e5f6' },
+  { path: 'alert.generatorURL', description: 'The query behind it', example: '' },
+  {
+    path: 'alert.consoleURL',
+    description: "The app's console page",
+    example: 'https://ortzi.cloud/apps/tasks',
+  },
+];
+
+const COMMIT: Field[] = [
+  { path: 'commit.repository', description: 'owner/name', example: 'anurag/k8s' },
+  { path: 'commit.sha', description: 'Full sha', example: '0132e744c1d2' },
+  { path: 'commit.short', description: 'Short sha', example: '0132e744' },
+  { path: 'commit.title', description: 'First line of the message', example: 'tasks: automations' },
+  { path: 'commit.message', description: 'Whole message', example: '' },
+  { path: 'commit.author', description: 'Author name', example: 'Anurag Singh' },
+  { path: 'commit.url', description: 'Web link', example: '' },
+  { path: 'branch', description: 'The branch pushed to', example: 'main' },
+  { path: 'refs', description: 'Task references in the message, a list', example: 'k8s-127' },
+];
+
+const LIVE: Field[] = [
+  { path: 'app', description: 'The Flux app now running everything built', example: 'tasks' },
+  {
+    path: 'heads',
+    description: 'What it runs: the cluster revision and each image source commit',
+    example: 'anurag/k8s@0132e744',
+  },
+];
+
+export const CATALOG: Record<Trigger, Field[]> = {
+  'task.created': TASK,
+  'task.status': [
+    ...TASK,
+    {
+      path: 'change.from',
+      description: 'The status before',
+      example: 'IN_PROGRESS',
+      values: STATUSES,
+    },
+    { path: 'change.to', description: 'The status after', example: 'REVIEW', values: STATUSES },
+  ],
+  'task.assigned': [
+    ...TASK,
+    {
+      path: 'change.kind',
+      description: 'USER or AGENT',
+      example: 'AGENT',
+      values: ['USER', 'AGENT'],
+    },
+    { path: 'change.name', description: 'Who was assigned', example: 'claude-code' },
+  ],
+  'task.linked': [
+    ...TASK,
+    {
+      path: 'change.kind',
+      description: 'The link kind',
+      example: 'COMMIT',
+      values: ['REPO', 'BRANCH', 'COMMIT', 'PR', 'RUN', 'URL'],
+    },
+    { path: 'change.ref', description: 'What was linked', example: 'anurag/k8s@0132e744' },
+  ],
+  'task.live': [...TASK, ...LIVE],
+  'alert.firing': ALERT,
+  'alert.resolved': ALERT,
+  'commit.pushed': COMMIT,
+  'app.live': LIVE,
+};
+
+export const TRIGGER_DESCRIPTIONS: Record<Trigger, string> = {
+  'task.created': 'A task is created',
+  'task.status': "A task's status changes",
+  'task.assigned': 'Someone is assigned to a task',
+  'task.linked': 'A link is added to a task',
+  'task.live': 'Every commit linked to a task runs in all its affected apps',
+  'alert.firing': 'Alertmanager reports an alert firing',
+  'alert.resolved': 'Alertmanager reports an alert resolved',
+  'commit.pushed': 'A commit lands on the default branch of a repository with the webhook',
+  'app.live': 'A Flux app runs everything built for it and is ready',
+};

@@ -1,6 +1,10 @@
+import { Engine } from './automations/engine.ts';
+import { ForgejoAncestry } from './automations/forgejo.ts';
+import { Automations } from './automations/repo.ts';
 import { Authenticator, parseConfig } from './auth.ts';
 import { RedisBus } from './bus.ts';
 import { connect, migrate } from './db.ts';
+import { hooks } from './hooks.ts';
 import { resolvers } from './resolvers.ts';
 import { executableSchema } from './schema.ts';
 import { server } from './server.ts';
@@ -23,20 +27,39 @@ await migrate(pool);
 const bus = await RedisBus.connect(env('REDIS_URL'));
 const store = new Store(db, bus, env('FORGEJO_URL'));
 
-const schema = executableSchema(resolvers(store, bus));
+const engine = new Engine(
+  db,
+  pool,
+  store,
+  new ForgejoAncestry(env('FORGEJO_URL'), process.env.FORGEJO_TOKEN),
+);
+const automations = new Automations(db);
+
+const schema = executableSchema(resolvers(store, bus, { automations, engine }));
 const auth = new Authenticator(parseConfig(process.env.SUBGRAPH_AUTH));
 const port = Number(env('PORT', '4000'));
 
 const app = server(schema, auth, (principal) =>
   principal.kind === 'user' ? store.touchUser(principal.name) : Promise.resolve(),
 );
+hooks(
+  app,
+  {
+    alertmanager: process.env.ALERTMANAGER_HOOK_TOKEN,
+    bridge: process.env.BRIDGE_HOOK_TOKEN,
+    forgejo: process.env.FORGEJO_WEBHOOK_SECRET,
+  },
+  (events) => engine.ingest(events),
+);
 await app.listen({ port, host: '0.0.0.0' });
 console.log(`listening on :${port}`);
+engine.start();
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
     void app
       .close()
+      .then(() => engine.stop())
       .then(() => bus.close())
       .then(() => pool.end())
       .then(stopTracing)
