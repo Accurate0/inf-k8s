@@ -11,3 +11,14 @@ services:
     volumes:
       - {{ homeassistant_root }}/config:/config
       - /run/dbus:/run/dbus:ro
+
+  matter-server:
+    image: {{ homeassistant_matter_image }}:{{ homeassistant_matter_image_tag }}
+    container_name: matter-server
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TZ: "{{ homeassistant_timezone }}"
+      LISTEN_ADDRESS: "{{ homeassistant_matter_listen_address }}"
+    volumes:
+      - {{ homeassistant_root }}/matter:/data

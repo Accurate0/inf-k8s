@@ -6,3 +6,7 @@ homeassistant_image: ghcr.io/home-assistant/home-assistant
 homeassistant_image_tag: "2026.12"
 homeassistant_port: 80
 homeassistant_timezone: Australia/Perth
+homeassistant_matter_image: ghcr.io/matter-js/matterjs-server
+# renovate: datasource=docker depName=ghcr.io/matter-js/matterjs-server
+homeassistant_matter_image_tag: "1.6"
+homeassistant_matter_listen_address: 127.0.0.1

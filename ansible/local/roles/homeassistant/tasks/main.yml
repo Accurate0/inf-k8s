@@ -10,6 +10,14 @@
         state: directory
         mode: "0755"
 
+    - name: Create the matter server data directory
+      ansible.builtin.file:
+        path: "{{ homeassistant_root }}/matter"
+        state: directory
+        owner: "1000"
+        group: "1000"
+        mode: "0755"
+
     - name: Set the listen port
       ansible.builtin.blockinfile:
         path: "{{ homeassistant_root }}/config/configuration.yaml"
