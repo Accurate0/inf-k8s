@@ -17,6 +17,7 @@ import { version } from './commands/version';
 import { status } from './commands/status';
 import { supergraph, supergraphCheck } from './commands/supergraph';
 import { appPaths, discover, inK8sRepo, loadApp, requireApp } from './repo/discover';
+import { CLUSTER_PLATFORM } from './ci/docker';
 
 const USAGE = `usage: ortzi app <command> [flags]
 
@@ -116,7 +117,7 @@ export const run = cli({
     latest: { type: 'boolean' },
     image: { type: 'string', multiple: true },
     path: { type: 'string', multiple: true },
-    platform: { type: 'string', default: 'linux/amd64' },
+    platform: { type: 'string', default: CLUSTER_PLATFORM },
     schema: { type: 'string' },
     documents: { type: 'string' },
     mcp: { type: 'string' },

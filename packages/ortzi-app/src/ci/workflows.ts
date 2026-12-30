@@ -4,6 +4,7 @@ import { appNamespace } from '../core/app.ts';
 import { envResource, openbaoPath, workflowResources } from './ci.ts';
 import { HEADER } from '../core/generated.ts';
 import { inRepoBuild } from './builds.ts';
+import { CLUSTER_PLATFORM } from './docker.ts';
 
 export const ciProvider = (app: App) => (inRepoBuild(app) as Build).ci;
 
@@ -146,6 +147,7 @@ function renderForgejoWorkflow(app: App, target: Target, actions: ActionVersions
         with: {
           context,
           file: build.dockerfile ?? `${dir}/Dockerfile`,
+          platforms: CLUSTER_PLATFORM,
           push: `\${{ ${ON_MAIN} }}`,
           tags: `${build.image}:latest,${build.image}:\${{ github.sha }}`,
           labels: [

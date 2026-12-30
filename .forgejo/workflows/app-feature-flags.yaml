@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-12-29T06:57:41.007Z
+# generated at 2026-12-30T16:14:31.448Z
 name: app feature-flags
 on:
   push:
@@ -37,6 +37,7 @@ jobs:
         with:
           context: .
           file: platform-services/feature-flags/Dockerfile
+          platforms: linux/amd64
           push: ${{ github.ref == 'refs/heads/main' }}
           tags: registry.anurag.sh/containers/feature-flags:latest,registry.anurag.sh/containers/feature-flags:${{ github.sha }}
           labels: |-

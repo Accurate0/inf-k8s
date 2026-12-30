@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-11-25T14:03:04.580Z
+# generated at 2026-12-30T16:14:31.438Z
 name: app bridge
 on:
   push:
@@ -34,6 +34,7 @@ jobs:
         with:
           context: platform-services/bridge
           file: platform-services/bridge/Dockerfile
+          platforms: linux/amd64
           push: ${{ github.ref == 'refs/heads/main' }}
           tags: registry.anurag.sh/containers/bridge:latest,registry.anurag.sh/containers/bridge:${{ github.sha }}
           labels: |-

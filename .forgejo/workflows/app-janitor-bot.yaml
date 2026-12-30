@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-11-24T09:24:49.591Z
+# generated at 2026-12-30T16:14:31.462Z
 name: app janitor-bot
 on:
   push:
@@ -36,6 +36,7 @@ jobs:
         with:
           context: .
           file: platform-services/janitor-bot/Dockerfile
+          platforms: linux/amd64
           push: ${{ github.ref == 'refs/heads/main' }}
           tags: registry.anurag.sh/containers/janitor-bot:latest,registry.anurag.sh/containers/janitor-bot:${{ github.sha }}
           labels: |-

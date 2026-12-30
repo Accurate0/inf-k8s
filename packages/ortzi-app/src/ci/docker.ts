@@ -2,6 +2,8 @@ import type { Build } from '../core/types';
 
 export const METADATA = '.cache/ortzi-app/build-metadata.json';
 
+export const CLUSTER_PLATFORM = 'linux/amd64';
+
 export function localTag(sha: string, dirty: boolean, now: Date): string {
   if (!dirty) {
     return sha;

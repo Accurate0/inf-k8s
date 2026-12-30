@@ -165,6 +165,7 @@ test('the release tag flux deploys is added only after build and test pass', () 
   assert.equal(workflow.jobs.build.outputs.digest, '${{ steps.build.outputs.digest }}');
   const build = workflow.jobs.build.steps.find((step: { id?: string }) => step.id === 'build');
   assert.doesNotMatch(build.with.tags, /main-/);
+  assert.equal(build.with.platforms, 'linux/amd64');
 
   const release = workflow.jobs.release;
   assert.deepEqual(release.needs, ['build', 'test']);
