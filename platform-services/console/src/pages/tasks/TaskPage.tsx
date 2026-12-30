@@ -1,4 +1,4 @@
-import { Bot, ChevronRight, Link2, Lock, Pencil, Plus, Trash2, User, X } from 'lucide-react';
+import { Bot, ChevronRight, Link2, Lock, Pencil, Trash2, User, X } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import Markdown from 'react-markdown';
 import { graphql, useFragment, useLazyLoadQuery } from 'react-relay';
@@ -40,6 +40,7 @@ import {
   TaskLink,
   TypeIcon,
 } from './parts';
+import { TaskPicker } from './TaskPicker';
 import {
   dueState,
   isClosed,
@@ -402,7 +403,12 @@ function DetailView({
         <aside className="space-y-4">
           <StatusPicker task={task} />
           <Details task={task} />
-          <Dependencies taskRef={task.ref} blockedBy={task.blockedBy} blocking={task.blocking} />
+          <Dependencies
+            taskRef={task.ref}
+            board={task.board.key}
+            blockedBy={task.blockedBy}
+            blocking={task.blocking}
+          />
           <Links taskRef={task.ref} links={task.links} />
           {task.workflowRuns?.length ? <Runs runs={task.workflowRuns} /> : null}
         </aside>
@@ -949,28 +955,21 @@ function ParentField({
   onSave: (input: { parent: string | null }, message: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState('');
 
   if (editing) {
     return (
-      <form
-        className="flex gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSave({ parent: draft.trim() || null }, 'parent saved');
+      <TaskPicker
+        autoFocus
+        board={task.board.key}
+        exclude={[task.ref, ...(task.parent ? [task.parent.ref] : [])]}
+        prefer="EPIC"
+        placeholder="search for a parent"
+        onPick={(ref) => {
+          onSave({ parent: ref }, 'parent saved');
           setEditing(false);
         }}
-      >
-        <input
-          autoFocus
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => e.key === 'Escape' && setEditing(false)}
-          placeholder="epic, like k8s-4"
-          className={cn(inputClass, 'min-w-0 flex-1')}
-        />
-        <Button type="submit">Save</Button>
-      </form>
+        onCancel={() => setEditing(false)}
+      />
     );
   }
 
@@ -993,10 +992,7 @@ function ParentField({
         <span className="ml-auto flex shrink-0 gap-1">
           <button
             type="button"
-            onClick={() => {
-              setDraft(task.parent?.ref ?? '');
-              setEditing(true);
-            }}
+            onClick={() => setEditing(true)}
             className="text-muted hover:text-fg"
             aria-label="change parent"
           >
@@ -1190,16 +1186,17 @@ type Related = Detail['blockedBy'][number];
 
 function Dependencies({
   taskRef,
+  board,
   blockedBy,
   blocking,
 }: {
   taskRef: string;
+  board: string;
   blockedBy: readonly Related[];
   blocking: readonly Related[];
 }) {
   const add = useAction<TaskPageAddDependencyMutation>(addDependency, WRITE);
   const remove = useAction<TaskPageRemoveDependencyMutation>(removeDependency, WRITE);
-  const [draft, setDraft] = useState('');
 
   const row = (other: Related, onRemove?: () => void) => (
     <li key={other.id} className="flex items-center gap-2 text-sm">
@@ -1262,27 +1259,12 @@ function Dependencies({
           </div>
         ) : null}
         {add.allowed ? (
-          <form
-            className="flex gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              add.run(
-                { ref: taskRef, blockedBy: draft.trim() },
-                `now waits on ${draft.trim()}`,
-                () => setDraft(''),
-              );
-            }}
-          >
-            <input
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder="blocked by, like k8s-12"
-              className={cn(inputClass, 'min-w-0 flex-1')}
-            />
-            <Button type="submit" busy={add.busy} disabled={!draft.trim()}>
-              <Plus className="size-4" />
-            </Button>
-          </form>
+          <TaskPicker
+            board={board}
+            exclude={[taskRef, ...blockedBy.map((other) => other.ref)]}
+            placeholder="search for a blocking task"
+            onPick={(ref) => add.run({ ref: taskRef, blockedBy: ref }, `now waits on ${ref}`)}
+          />
         ) : null}
       </div>
     </Card>
