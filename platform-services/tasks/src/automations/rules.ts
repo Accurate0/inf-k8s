@@ -266,6 +266,16 @@ export function checkDefinition(input: {
   };
 }
 
+export function slugify(name: string): string {
+  return name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 63)
+    .replace(/-+$/, '');
+}
+
 export function lookup(payload: unknown, path: string): unknown {
   let current: unknown = payload;
   for (const part of path.split('.')) {

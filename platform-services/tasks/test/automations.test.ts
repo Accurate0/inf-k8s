@@ -107,7 +107,7 @@ test('a firing alert opens one bug, then comments on it', { skip }, async () => 
   assert.deepEqual(bug.labels, ['alert']);
   assert.deepEqual(bug.applications, ['tasks']);
   assert.equal(bug.title, 'TasksDown · tasks');
-  assert.equal(bug.createdBy, 'automation:Bug from a firing alert');
+  assert.equal(bug.createdBy, 'automation/bug-from-a-firing-alert');
 
   assert.equal(await engine.ingest(firing('2026-12-30T10:00:00Z')), 0);
   await engine.ingest(firing('2026-12-30T12:00:00Z'));
@@ -204,7 +204,8 @@ test(
     assert.equal(done.status, 'done');
     const [comment] = await env.store.comments(task.id);
     assert.match(comment!.body, /^Live in (tasks, console|console, tasks): /);
-    assert.equal(comment!.author, 'automation:Done when live');
+    assert.equal(comment!.author, 'automation');
+    assert.equal(comment!.agent, 'done-when-live');
   },
 );
 
@@ -289,6 +290,7 @@ test('a dry run says what would happen and changes nothing', { skip }, async () 
     {
       boardId: rule!.boardId,
       name: rule!.name,
+      slug: rule!.slug,
       trigger: 'alert.firing',
       key: rule!.key,
       conditions: rule!.conditions as never,
@@ -464,3 +466,70 @@ test('rules are managed over graphql with the automation scope', { skip }, async
   );
   assert.equal(removed.data!.tasksDeleteAutomation, true);
 });
+
+test(
+  'rules act as the built-in automation user, and disabling it pauses them',
+  { skip },
+  async () => {
+    const [user] = await env.store.users('automation');
+    assert.deepEqual(
+      [user?.kind, user?.name, user?.displayName],
+      ['automation', 'automation', 'Automation'],
+    );
+    await assert.rejects(
+      env.store.updateUser('automation', 'automation', { name: 'robot' }),
+      /cannot be renamed/,
+    );
+
+    await env.store.updateUser('automation', 'automation', { disabled: true });
+    await engine.ingest(firing('2026-12-30T10:00:00Z'));
+    await engine.tick();
+    assert.equal((await all()).length, 0);
+
+    const [rule] = (await automations.list('k8s')).filter((row) => row.trigger === 'alert.firing');
+    const [run] = await automations.runs(rule!.id, 1);
+    assert.equal(run?.status, 'failed');
+    assert.match(String(run?.error), /automation automation is disabled/);
+
+    await env.store.updateUser('automation', 'automation', { disabled: false });
+    await engine.ingest(firing('2026-12-30T11:00:00Z'));
+    await engine.tick();
+    assert.equal((await all()).length, 1);
+  },
+);
+
+test(
+  'rule ids are slugs of their names, unique per board and kept through renames',
+  { skip },
+  async () => {
+    const rules = await automations.list('k8s');
+    assert.deepEqual(rules.map((rule) => rule.slug).sort(), [
+      'bug-from-a-firing-alert',
+      'done-when-live',
+      'link-commits-that-mention-a-task',
+      'note-a-resolved-alert',
+    ]);
+
+    const created = await automations.create(
+      'k8s',
+      {
+        name: 'Triage Bugs!',
+        trigger: 'task.created',
+        actions: [{ type: 'label', add: ['triage'] }],
+      },
+      me,
+    );
+    assert.equal(created.slug, 'triage-bugs');
+    await assert.rejects(
+      automations.create(
+        'k8s',
+        { name: 'triage bugs', trigger: 'task.created', actions: [{ type: 'label', add: ['x'] }] },
+        me,
+      ),
+      /already exists/,
+    );
+
+    const renamed = await automations.update(created.id, { name: 'Label new bugs' });
+    assert.equal(renamed.slug, 'triage-bugs');
+  },
+);

@@ -512,7 +512,7 @@ export function resolvers(store: Store, bus: Bus, services?: AutomationServices)
         }
 
         const result = await engine.dryRun(
-          { boardId, name: saved?.name ?? 'test', ...definition },
+          { boardId, name: saved?.name ?? 'test', slug: saved?.slug ?? 'test', ...definition },
           event.id,
         );
         return {

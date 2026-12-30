@@ -53,7 +53,10 @@ export interface TaskView extends Task {
 export interface Caller {
   name: string;
   agent?: string | null;
+  automation?: boolean;
 }
+
+export const AUTOMATION_USER = 'automation';
 
 export interface AssigneeRef {
   kind: AssigneeKind;
@@ -339,7 +342,7 @@ export class Store {
       }
       if (changes.disabled !== undefined && changes.disabled !== null) {
         if (kind === 'user') {
-          throw invalid('only agents can be disabled');
+          throw invalid('only agents and automation can be disabled');
         }
         set.disabled = changes.disabled;
       }
@@ -349,6 +352,9 @@ export class Store {
       if (renamed) {
         if (kind === 'user') {
           throw invalid('users are named by kanidm and cannot be renamed');
+        }
+        if (kind === 'automation') {
+          throw invalid('the automation user cannot be renamed');
         }
         set.name = checkAgentName(changes.name!);
         const [taken] = await tx
@@ -1098,6 +1104,10 @@ export class Store {
   }
 
   async #checkAgent(tx: Tx, caller: Caller): Promise<void> {
+    if (caller.automation) {
+      await this.#known(tx, { kind: 'automation', name: caller.name });
+      return;
+    }
     if (caller.agent) {
       await this.#known(tx, { kind: 'agent', name: caller.agent });
     }
@@ -1112,24 +1122,30 @@ export class Store {
       throw invalid(
         ref.kind === 'agent'
           ? `unknown agent ${ref.name}; register it first`
-          : `unknown user ${ref.name}; they appear once they have signed in`,
+          : ref.kind === 'automation'
+            ? `unknown automation user ${ref.name}`
+            : `unknown user ${ref.name}; they appear once they have signed in`,
       );
     }
     if (row.disabled) {
-      throw invalid(`agent ${ref.name} is disabled`);
+      throw invalid(`${ref.kind} ${ref.name} is disabled`);
     }
     return row;
   }
 
   async #renameAgent(tx: Tx, from: string, to: string): Promise<void> {
     const suffixed = (column: AnyPgColumn) => sql`split_part(${column}, '/', 1) || '/' || ${to}`;
-    const agentOf = (column: AnyPgColumn) => sql`split_part(${column}, '/', 2) = ${from}`;
+    const agentOf = (column: AnyPgColumn) =>
+      sql`split_part(${column}, '/', 2) = ${from} and split_part(${column}, '/', 1) <> ${AUTOMATION_USER}`;
 
     await tx
       .update(assignees)
       .set({ assignedBy: suffixed(assignees.assignedBy) })
       .where(agentOf(assignees.assignedBy));
-    await tx.update(comments).set({ agent: to }).where(eq(comments.agent, from));
+    await tx
+      .update(comments)
+      .set({ agent: to })
+      .where(and(eq(comments.agent, from), sql`${comments.author} <> ${AUTOMATION_USER}`));
     await tx
       .update(tasks)
       .set({ createdBy: suffixed(tasks.createdBy) })

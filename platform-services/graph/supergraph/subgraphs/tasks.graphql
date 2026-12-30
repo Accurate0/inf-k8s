@@ -260,6 +260,10 @@ type TasksTask implements Node @key(fields: "id") {
 enum TasksAssigneeKind {
   USER
   AGENT
+  """
+  The built-in `automation` user that rules act as. History records it as `automation/<rule slug>`.
+  """
+  AUTOMATION
 }
 
 type TasksUser {
@@ -270,7 +274,7 @@ type TasksUser {
   name: String!
   displayName: String
   """
-  Disabled agents cannot be assigned or acted as.
+  Disabled agents cannot be assigned or acted as; disabling the automation user pauses every rule.
   """
   disabled: Boolean!
   createdBy: String!
@@ -442,6 +446,11 @@ type TasksAutomation {
   id: ID!
   board: TasksBoard!
   name: String!
+  """
+  The rule's id on its board, made from its name when it was created and kept through renames.
+  History records the rule's actions as `automation/<slug>`.
+  """
+  slug: String!
   enabled: Boolean!
   trigger: TasksAutomationTrigger!
   """

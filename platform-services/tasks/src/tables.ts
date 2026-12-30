@@ -21,7 +21,7 @@ import {
 export const STATUSES = ['backlog', 'todo', 'in_progress', 'review', 'done', 'cancelled'] as const;
 export const PRIORITIES = ['low', 'medium', 'high', 'critical'] as const;
 export const TYPES = ['task', 'bug', 'story', 'epic'] as const;
-export const ASSIGNEE_KINDS = ['user', 'agent'] as const;
+export const ASSIGNEE_KINDS = ['user', 'agent', 'automation'] as const;
 export const LINK_KINDS = ['repo', 'branch', 'commit', 'pr', 'run', 'url'] as const;
 export const EVENT_KINDS = [
   'created',
@@ -230,6 +230,7 @@ export const automations = pgTable(
       .notNull()
       .references(() => boards.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
+    slug: text('slug').notNull(),
     enabled: boolean('enabled').notNull().default(true),
     trigger: text('trigger').notNull(),
     key: text('key'),
@@ -242,6 +243,8 @@ export const automations = pgTable(
   },
   (table) => [
     unique('tasks_automations_board_name').on(table.boardId, table.name),
+    unique('tasks_automations_board_slug').on(table.boardId, table.slug),
+    check('tasks_automations_slug', sql`${table.slug} ~ '^[a-z0-9][a-z0-9-]{0,62}$'`),
     index('tasks_automations_trigger').on(table.trigger),
     check('tasks_automations_name', sql`length(${table.name}) between 1 and 100`),
   ],

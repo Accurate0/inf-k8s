@@ -10,7 +10,7 @@ import {
   automations,
   boards,
 } from '../tables.ts';
-import { checkDefinition, type Trigger } from './rules.ts';
+import { checkDefinition, slugify, type Trigger } from './rules.ts';
 
 export interface AutomationInput {
   name?: string | null;
@@ -31,6 +31,9 @@ function checkName(name: string | null | undefined): string {
   const trimmed = name?.trim() ?? '';
   if (!trimmed || trimmed.length > 100) {
     throw invalid('an automation name must be 1-100 characters');
+  }
+  if (!slugify(trimmed)) {
+    throw invalid('an automation name needs a letter or digit');
   }
   return trimmed;
 }
@@ -77,12 +80,14 @@ export class Automations {
       actions: input.actions,
     });
 
+    const name = checkName(input.name);
     try {
       const [row] = await this.#db
         .insert(automations)
         .values({
           boardId: target.id,
-          name: checkName(input.name),
+          name,
+          slug: slugify(name),
           enabled: input.enabled ?? true,
           ...definition,
           createdBy: actorOf(caller),
@@ -91,7 +96,9 @@ export class Automations {
       return row!;
     } catch (error) {
       if (isUnique(error)) {
-        throw invalid(`an automation named ${input.name?.trim()} already exists on ${board}`);
+        throw invalid(
+          `an automation named ${name}, or with the id ${slugify(name)}, already exists on ${board}`,
+        );
       }
       throw error;
     }

@@ -2,7 +2,7 @@ import { and, asc, count, eq, gt, gte, inArray, isNull, lt, lte, sql } from 'dri
 import type pg from 'pg';
 import type { Db } from '../db.ts';
 import { forgejoTarget } from '../links.ts';
-import { type Caller, parseRef, type Store, type TaskView } from '../store.ts';
+import { AUTOMATION_USER, type Caller, parseRef, type Store, type TaskView } from '../store.ts';
 import {
   type Automation,
   type AutomationEvent,
@@ -12,6 +12,7 @@ import {
   automations,
   boards,
   events,
+  users,
   PRIORITIES,
   type Priority,
   type RunStatus,
@@ -29,6 +30,7 @@ import {
   type Definition,
   matches,
   render,
+  slugify,
   TASK_TRIGGERS,
   type Trigger,
 } from './rules.ts';
@@ -64,7 +66,6 @@ const RATE_LIMIT = 5;
 const PRUNE_EVERY_MS = 60 * 60_000;
 const CURSOR = 'task-events';
 const APP = /^[a-z0-9][a-z0-9-]{0,62}$/;
-const ACTOR = 'automation:';
 
 const TASK_EVENT_TRIGGERS: Record<string, Trigger> = {
   created: 'task.created',
@@ -84,7 +85,7 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 const refOf = (view: TaskView) => `${view.boardKey}-${view.number}`;
 
-export const automationActor = (name: string) => `${ACTOR}${name}`;
+export const automationActor = (slug: string) => `${AUTOMATION_USER}/${slug}`;
 
 export class Engine {
   readonly #db: Db;
@@ -230,6 +231,7 @@ export class Engine {
           DEFAULT_RULES.map((rule) => ({
             boardId,
             name: rule.name,
+            slug: slugify(rule.name),
             trigger: rule.trigger,
             key: rule.key,
             conditions: rule.conditions,
@@ -243,7 +245,10 @@ export class Engine {
     this.#seeded.add(boardId);
   }
 
-  async dryRun(automation: { boardId: string; name: string } & Definition, eventId: number) {
+  async dryRun(
+    automation: { boardId: string; name: string; slug: string } & Definition,
+    eventId: number,
+  ) {
     const [event] = await this.#db
       .select()
       .from(automationEvents)
@@ -257,6 +262,16 @@ export class Engine {
   }
 
   async #seedDefaults(): Promise<void> {
+    await this.#db
+      .insert(users)
+      .values({
+        kind: 'automation',
+        name: AUTOMATION_USER,
+        displayName: 'Automation',
+        createdBy: 'system',
+      })
+      .onConflictDoNothing();
+
     const rows = await this.#db.select({ id: boards.id }).from(boards);
     for (const row of rows) {
       if (!this.#seeded.has(row.id)) {
@@ -441,7 +456,13 @@ export class Engine {
   }
 
   async #run(
-    rule: { id: string; boardId: string; boardKey: string; name: string } & Definition,
+    rule: {
+      id: string;
+      boardId: string;
+      boardKey: string;
+      name: string;
+      slug: string;
+    } & Definition,
     event: AutomationEvent,
     apply: boolean,
   ): Promise<RunResult> {
@@ -452,7 +473,7 @@ export class Engine {
     }
     result.matched = true;
 
-    const actor = automationActor(rule.name);
+    const actor = automationActor(rule.slug);
     if (payload.actor === actor) {
       result.error = 'the event came from this rule';
       return result;
@@ -471,7 +492,7 @@ export class Engine {
       }
     }
 
-    const caller: Caller = { name: actor };
+    const caller: Caller = { name: AUTOMATION_USER, agent: rule.slug, automation: true };
     try {
       for (const action of rule.actions) {
         if (action.type === 'create_task') {

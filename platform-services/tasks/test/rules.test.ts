@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFAULT_RULES } from '../src/automations/defaults.ts';
-import { checkDefinition, matches, render } from '../src/automations/rules.ts';
+import { checkDefinition, matches, render, slugify } from '../src/automations/rules.ts';
 import {
   alertmanagerEvents,
   liveEvent,
@@ -179,4 +179,12 @@ test('live events need an app and valid heads, and dedupe on the heads', () => {
   assert.equal(a.dedupeKey, b!.dedupeKey);
   assert.equal(liveEvent({ app: 'Bad App', heads: [] }), undefined);
   assert.equal(liveEvent({ app: 'tasks', heads: [{ repository: 'nope', sha: 'zz' }] }), undefined);
+});
+
+test('rule slugs come from the name', () => {
+  assert.equal(slugify('Done when live'), 'done-when-live');
+  assert.equal(slugify('  Bug from a firing alert!  '), 'bug-from-a-firing-alert');
+  assert.equal(slugify('Ship/ROLL out — v2'), 'ship-roll-out-v2');
+  assert.equal(slugify('?!'), '');
+  assert.equal(slugify('a'.repeat(70)).length, 63);
 });
