@@ -23,6 +23,14 @@ resources:
       console_users: [platform_admins]
     scopeMaps:
       console_users: [openid, email, profile, groups]
+  - name: slos
+    type: slo
+    objectives:
+      - name: console-availability
+        target: 99.9
+        window: 7d
+        summary: console serves without 5xx
+        indicator: {source: route, route: console, kind: availability}
 workloads:
   - name: console
     image: registry.anurag.sh/containers/console

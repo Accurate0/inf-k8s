@@ -64,6 +64,14 @@ resources:
           source: logs
           expr: >-
             _time:1h kubernetes.pod_namespace:="maccas-api" kubernetes.container_name:="maccas-api" ("increasing error count" or "new tokens fetched") | stats count() if ("increasing error count") failed, count() if ("new tokens fetched") fetched | math failed / (failed + fetched) as ratio | filter ratio:>0.25 failed:>5 | fields ratio
+  - name: slos
+    type: slo
+    objectives:
+      - name: web-availability
+        target: 99
+        window: 7d
+        summary: maccas.one serves without 5xx
+        indicator: {source: route, route: maccas-web-route, kind: availability}
 workloads:
   - name: maccas-migration
     image: registry.anurag.sh/containers/maccas-migration

@@ -79,6 +79,19 @@ resources:
         query:
           source: logs
           expr: '_time:5m kubernetes.pod_namespace:="graph" kubernetes.container_name:="router" "panicked" | stats count() panics | filter panics:>0'
+  - name: slos
+    type: slo
+    objectives:
+      - name: router-availability
+        target: 99.9
+        window: 7d
+        summary: graph router answers without 5xx
+        indicator: {source: route, route: graph, kind: availability}
+      - name: router-latency
+        target: 99
+        window: 7d
+        summary: graph router answers within 2.5s
+        indicator: {source: route, route: graph, kind: latency, threshold: 2500ms}
 workloads:
   - name: router
     image: registry.anurag.sh/containers/graph-router

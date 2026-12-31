@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-12-08T10:05:14.027Z
+# generated at 2026-12-31T06:21:42.378Z
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/helm.toolkit.fluxcd.io/helmrelease_v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -468,3 +468,90 @@ spec:
         severity: warning
         summary: over a quarter of maccas account token refreshes failed in the last hour
         description: normally under 10% fail; a jump usually means McDonald's is rejecting the client credentials or user agent, or the database is unreachable
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: maccas-api-k8s-slo
+  namespace: flux-system
+  annotations:
+    event.toolkit.fluxcd.io/app: maccas-api
+spec:
+  interval: 1h
+  releaseName: maccas-api-k8s-slo
+  targetNamespace: maccas-api
+  storageNamespace: maccas-api
+  chartRef:
+    kind: OCIRepository
+    name: maccas-api-k8s-slo
+    namespace: flux-system
+  maxHistory: 3
+  install:
+    strategy:
+      name: RetryOnFailure
+  upgrade:
+    cleanupOnFail: true
+    strategy:
+      name: RemediateOnFailure
+    remediation:
+      retries: 2
+  rollback:
+    cleanupOnFail: true
+  driftDetection:
+    mode: enabled
+  values:
+    name: maccas-api
+    namespace: maccas-api
+    records:
+      - record: slo:sli_error:ratio_rate5m
+        expr: (sum(rate(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~"httproute/maccas-api/(maccas-web-route)/.*",envoy_response_code_class="5"}[5m])) or vector(0)) / (sum(rate(envoy_cluster_upstream_rq_total{envoy_cluster_name=~"httproute/maccas-api/(maccas-web-route)/.*"}[5m])) > 0)
+        labels:
+          slo: web-availability
+      - record: slo:sli_error:ratio_rate30m
+        expr: (sum(rate(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~"httproute/maccas-api/(maccas-web-route)/.*",envoy_response_code_class="5"}[30m])) or vector(0)) / (sum(rate(envoy_cluster_upstream_rq_total{envoy_cluster_name=~"httproute/maccas-api/(maccas-web-route)/.*"}[30m])) > 0)
+        labels:
+          slo: web-availability
+      - record: slo:sli_error:ratio_rate1h
+        expr: (sum(rate(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~"httproute/maccas-api/(maccas-web-route)/.*",envoy_response_code_class="5"}[1h])) or vector(0)) / (sum(rate(envoy_cluster_upstream_rq_total{envoy_cluster_name=~"httproute/maccas-api/(maccas-web-route)/.*"}[1h])) > 0)
+        labels:
+          slo: web-availability
+      - record: slo:sli_error:ratio_rate2h
+        expr: (sum(rate(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~"httproute/maccas-api/(maccas-web-route)/.*",envoy_response_code_class="5"}[2h])) or vector(0)) / (sum(rate(envoy_cluster_upstream_rq_total{envoy_cluster_name=~"httproute/maccas-api/(maccas-web-route)/.*"}[2h])) > 0)
+        labels:
+          slo: web-availability
+      - record: slo:sli_error:ratio_rate6h
+        expr: (sum(rate(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~"httproute/maccas-api/(maccas-web-route)/.*",envoy_response_code_class="5"}[6h])) or vector(0)) / (sum(rate(envoy_cluster_upstream_rq_total{envoy_cluster_name=~"httproute/maccas-api/(maccas-web-route)/.*"}[6h])) > 0)
+        labels:
+          slo: web-availability
+      - record: slo:sli_error:ratio_rate1d
+        expr: (sum(rate(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~"httproute/maccas-api/(maccas-web-route)/.*",envoy_response_code_class="5"}[1d])) or vector(0)) / (sum(rate(envoy_cluster_upstream_rq_total{envoy_cluster_name=~"httproute/maccas-api/(maccas-web-route)/.*"}[1d])) > 0)
+        labels:
+          slo: web-availability
+      - record: slo:sli_error:ratio_rate3d
+        expr: (sum(rate(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~"httproute/maccas-api/(maccas-web-route)/.*",envoy_response_code_class="5"}[3d])) or vector(0)) / (sum(rate(envoy_cluster_upstream_rq_total{envoy_cluster_name=~"httproute/maccas-api/(maccas-web-route)/.*"}[3d])) > 0)
+        labels:
+          slo: web-availability
+      - record: slo:sli_error:ratio_rate7d
+        expr: avg_over_time(slo:sli_error:ratio_rate5m{app="maccas-api",namespace="maccas-api",slo="web-availability"}[7d])
+        labels:
+          slo: web-availability
+      - record: slo:objective:ratio
+        expr: vector(0.99)
+        labels:
+          slo: web-availability
+          window: 7d
+    alerts:
+      - alert: web-availability-burn-fast
+        expr: (slo:sli_error:ratio_rate1h{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.144 and slo:sli_error:ratio_rate5m{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.144) or (slo:sli_error:ratio_rate6h{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.06 and slo:sli_error:ratio_rate30m{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.06)
+        for: 2m
+        severity: critical
+        summary: "maccas.one serves without 5xx: error budget burning fast"
+        labels:
+          slo: web-availability
+      - alert: web-availability-burn-slow
+        expr: (slo:sli_error:ratio_rate1d{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.03 and slo:sli_error:ratio_rate2h{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.03) or (slo:sli_error:ratio_rate3d{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.01 and slo:sli_error:ratio_rate6h{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.01)
+        for: 15m
+        severity: warning
+        summary: "maccas.one serves without 5xx: error budget burning slow"
+        labels:
+          slo: web-availability

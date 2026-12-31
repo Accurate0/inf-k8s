@@ -35,6 +35,19 @@ resources:
           description: create, change and delete the rules that act on tasks from alerts, pushes, deploys and task changes
           grantedBy:
             - {groups: [tasks_users]}
+  - name: slos
+    type: slo
+    objectives:
+      - name: tasks-availability
+        target: 99
+        window: 7d
+        summary: tasks server spans succeed
+        indicator: {source: traces, service: tasks, kind: availability}
+      - name: tasks-latency
+        target: 99
+        window: 7d
+        summary: tasks server spans finish within 512ms
+        indicator: {source: traces, service: tasks, kind: latency, threshold: 512ms}
 workloads:
   - name: tasks
     image: registry.anurag.sh/containers/tasks

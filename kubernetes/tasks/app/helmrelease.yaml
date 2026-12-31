@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-12-30T17:31:34.584Z
+# generated at 2026-12-31T06:21:42.432Z
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/helm.toolkit.fluxcd.io/helmrelease_v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -204,3 +204,141 @@ spec:
       - name: hooks
         managedSecrets:
           - secretName: tasks-hooks
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tasks-k8s-slo
+  namespace: flux-system
+  annotations:
+    event.toolkit.fluxcd.io/app: tasks
+spec:
+  interval: 1h
+  releaseName: tasks-k8s-slo
+  targetNamespace: tasks
+  storageNamespace: tasks
+  chartRef:
+    kind: OCIRepository
+    name: tasks-k8s-slo
+    namespace: flux-system
+  maxHistory: 3
+  install:
+    strategy:
+      name: RetryOnFailure
+  upgrade:
+    cleanupOnFail: true
+    strategy:
+      name: RemediateOnFailure
+    remediation:
+      retries: 2
+  rollback:
+    cleanupOnFail: true
+  driftDetection:
+    mode: enabled
+  values:
+    name: tasks
+    namespace: tasks
+    records:
+      - record: slo:sli_error:ratio_rate5m
+        expr: (sum(rate(traces_spanmetrics_calls_total{service="tasks",span_kind="SPAN_KIND_SERVER",status_code="STATUS_CODE_ERROR"}[5m])) or vector(0)) / (sum(rate(traces_spanmetrics_calls_total{service="tasks",span_kind="SPAN_KIND_SERVER"}[5m])) > 0)
+        labels:
+          slo: tasks-availability
+      - record: slo:sli_error:ratio_rate30m
+        expr: (sum(rate(traces_spanmetrics_calls_total{service="tasks",span_kind="SPAN_KIND_SERVER",status_code="STATUS_CODE_ERROR"}[30m])) or vector(0)) / (sum(rate(traces_spanmetrics_calls_total{service="tasks",span_kind="SPAN_KIND_SERVER"}[30m])) > 0)
+        labels:
+          slo: tasks-availability
+      - record: slo:sli_error:ratio_rate1h
+        expr: (sum(rate(traces_spanmetrics_calls_total{service="tasks",span_kind="SPAN_KIND_SERVER",status_code="STATUS_CODE_ERROR"}[1h])) or vector(0)) / (sum(rate(traces_spanmetrics_calls_total{service="tasks",span_kind="SPAN_KIND_SERVER"}[1h])) > 0)
+        labels:
+          slo: tasks-availability
+      - record: slo:sli_error:ratio_rate2h
+        expr: (sum(rate(traces_spanmetrics_calls_total{service="tasks",span_kind="SPAN_KIND_SERVER",status_code="STATUS_CODE_ERROR"}[2h])) or vector(0)) / (sum(rate(traces_spanmetrics_calls_total{service="tasks",span_kind="SPAN_KIND_SERVER"}[2h])) > 0)
+        labels:
+          slo: tasks-availability
+      - record: slo:sli_error:ratio_rate6h
+        expr: (sum(rate(traces_spanmetrics_calls_total{service="tasks",span_kind="SPAN_KIND_SERVER",status_code="STATUS_CODE_ERROR"}[6h])) or vector(0)) / (sum(rate(traces_spanmetrics_calls_total{service="tasks",span_kind="SPAN_KIND_SERVER"}[6h])) > 0)
+        labels:
+          slo: tasks-availability
+      - record: slo:sli_error:ratio_rate1d
+        expr: (sum(rate(traces_spanmetrics_calls_total{service="tasks",span_kind="SPAN_KIND_SERVER",status_code="STATUS_CODE_ERROR"}[1d])) or vector(0)) / (sum(rate(traces_spanmetrics_calls_total{service="tasks",span_kind="SPAN_KIND_SERVER"}[1d])) > 0)
+        labels:
+          slo: tasks-availability
+      - record: slo:sli_error:ratio_rate3d
+        expr: (sum(rate(traces_spanmetrics_calls_total{service="tasks",span_kind="SPAN_KIND_SERVER",status_code="STATUS_CODE_ERROR"}[3d])) or vector(0)) / (sum(rate(traces_spanmetrics_calls_total{service="tasks",span_kind="SPAN_KIND_SERVER"}[3d])) > 0)
+        labels:
+          slo: tasks-availability
+      - record: slo:sli_error:ratio_rate7d
+        expr: avg_over_time(slo:sli_error:ratio_rate5m{app="tasks",namespace="tasks",slo="tasks-availability"}[7d])
+        labels:
+          slo: tasks-availability
+      - record: slo:objective:ratio
+        expr: vector(0.99)
+        labels:
+          slo: tasks-availability
+          window: 7d
+      - record: slo:sli_error:ratio_rate5m
+        expr: 1 - (sum(rate(traces_spanmetrics_latency_bucket{service="tasks",span_kind="SPAN_KIND_SERVER",le="0.512"}[5m])) / (sum(rate(traces_spanmetrics_latency_count{service="tasks",span_kind="SPAN_KIND_SERVER"}[5m])) > 0))
+        labels:
+          slo: tasks-latency
+      - record: slo:sli_error:ratio_rate30m
+        expr: 1 - (sum(rate(traces_spanmetrics_latency_bucket{service="tasks",span_kind="SPAN_KIND_SERVER",le="0.512"}[30m])) / (sum(rate(traces_spanmetrics_latency_count{service="tasks",span_kind="SPAN_KIND_SERVER"}[30m])) > 0))
+        labels:
+          slo: tasks-latency
+      - record: slo:sli_error:ratio_rate1h
+        expr: 1 - (sum(rate(traces_spanmetrics_latency_bucket{service="tasks",span_kind="SPAN_KIND_SERVER",le="0.512"}[1h])) / (sum(rate(traces_spanmetrics_latency_count{service="tasks",span_kind="SPAN_KIND_SERVER"}[1h])) > 0))
+        labels:
+          slo: tasks-latency
+      - record: slo:sli_error:ratio_rate2h
+        expr: 1 - (sum(rate(traces_spanmetrics_latency_bucket{service="tasks",span_kind="SPAN_KIND_SERVER",le="0.512"}[2h])) / (sum(rate(traces_spanmetrics_latency_count{service="tasks",span_kind="SPAN_KIND_SERVER"}[2h])) > 0))
+        labels:
+          slo: tasks-latency
+      - record: slo:sli_error:ratio_rate6h
+        expr: 1 - (sum(rate(traces_spanmetrics_latency_bucket{service="tasks",span_kind="SPAN_KIND_SERVER",le="0.512"}[6h])) / (sum(rate(traces_spanmetrics_latency_count{service="tasks",span_kind="SPAN_KIND_SERVER"}[6h])) > 0))
+        labels:
+          slo: tasks-latency
+      - record: slo:sli_error:ratio_rate1d
+        expr: 1 - (sum(rate(traces_spanmetrics_latency_bucket{service="tasks",span_kind="SPAN_KIND_SERVER",le="0.512"}[1d])) / (sum(rate(traces_spanmetrics_latency_count{service="tasks",span_kind="SPAN_KIND_SERVER"}[1d])) > 0))
+        labels:
+          slo: tasks-latency
+      - record: slo:sli_error:ratio_rate3d
+        expr: 1 - (sum(rate(traces_spanmetrics_latency_bucket{service="tasks",span_kind="SPAN_KIND_SERVER",le="0.512"}[3d])) / (sum(rate(traces_spanmetrics_latency_count{service="tasks",span_kind="SPAN_KIND_SERVER"}[3d])) > 0))
+        labels:
+          slo: tasks-latency
+      - record: slo:sli_error:ratio_rate7d
+        expr: avg_over_time(slo:sli_error:ratio_rate5m{app="tasks",namespace="tasks",slo="tasks-latency"}[7d])
+        labels:
+          slo: tasks-latency
+      - record: slo:objective:ratio
+        expr: vector(0.99)
+        labels:
+          slo: tasks-latency
+          window: 7d
+    alerts:
+      - alert: tasks-availability-burn-fast
+        expr: (slo:sli_error:ratio_rate1h{app="tasks",namespace="tasks",slo="tasks-availability"} > 0.144 and slo:sli_error:ratio_rate5m{app="tasks",namespace="tasks",slo="tasks-availability"} > 0.144) or (slo:sli_error:ratio_rate6h{app="tasks",namespace="tasks",slo="tasks-availability"} > 0.06 and slo:sli_error:ratio_rate30m{app="tasks",namespace="tasks",slo="tasks-availability"} > 0.06)
+        for: 2m
+        severity: critical
+        summary: "tasks server spans succeed: error budget burning fast"
+        labels:
+          slo: tasks-availability
+      - alert: tasks-availability-burn-slow
+        expr: (slo:sli_error:ratio_rate1d{app="tasks",namespace="tasks",slo="tasks-availability"} > 0.03 and slo:sli_error:ratio_rate2h{app="tasks",namespace="tasks",slo="tasks-availability"} > 0.03) or (slo:sli_error:ratio_rate3d{app="tasks",namespace="tasks",slo="tasks-availability"} > 0.01 and slo:sli_error:ratio_rate6h{app="tasks",namespace="tasks",slo="tasks-availability"} > 0.01)
+        for: 15m
+        severity: warning
+        summary: "tasks server spans succeed: error budget burning slow"
+        labels:
+          slo: tasks-availability
+      - alert: tasks-latency-burn-fast
+        expr: (slo:sli_error:ratio_rate1h{app="tasks",namespace="tasks",slo="tasks-latency"} > 0.144 and slo:sli_error:ratio_rate5m{app="tasks",namespace="tasks",slo="tasks-latency"} > 0.144) or (slo:sli_error:ratio_rate6h{app="tasks",namespace="tasks",slo="tasks-latency"} > 0.06 and slo:sli_error:ratio_rate30m{app="tasks",namespace="tasks",slo="tasks-latency"} > 0.06)
+        for: 2m
+        severity: critical
+        summary: "tasks server spans finish within 512ms: error budget burning fast"
+        labels:
+          slo: tasks-latency
+      - alert: tasks-latency-burn-slow
+        expr: (slo:sli_error:ratio_rate1d{app="tasks",namespace="tasks",slo="tasks-latency"} > 0.03 and slo:sli_error:ratio_rate2h{app="tasks",namespace="tasks",slo="tasks-latency"} > 0.03) or (slo:sli_error:ratio_rate3d{app="tasks",namespace="tasks",slo="tasks-latency"} > 0.01 and slo:sli_error:ratio_rate6h{app="tasks",namespace="tasks",slo="tasks-latency"} > 0.01)
+        for: 15m
+        severity: warning
+        summary: "tasks server spans finish within 512ms: error budget burning slow"
+        labels:
+          slo: tasks-latency
