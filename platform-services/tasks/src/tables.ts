@@ -20,7 +20,8 @@ import {
 
 export const STATUSES = ['backlog', 'todo', 'in_progress', 'review', 'done', 'cancelled'] as const;
 export const PRIORITIES = ['low', 'medium', 'high', 'critical'] as const;
-export const TYPES = ['task', 'bug', 'story', 'epic', 'upgrade'] as const;
+export const TYPES = ['task', 'bug', 'story', 'epic', 'upgrade', 'reference'] as const;
+export const REFERENCE_STATUSES = ['todo', 'cancelled'] as const;
 export const ASSIGNEE_KINDS = ['user', 'agent', 'automation'] as const;
 export const LINK_KINDS = ['repo', 'branch', 'commit', 'pr', 'run', 'url'] as const;
 export const EVENT_KINDS = [
@@ -47,6 +48,11 @@ export const typeEnum = pgEnum('tasks_type', TYPES);
 export const assigneeKindEnum = pgEnum('tasks_assignee_kind', ASSIGNEE_KINDS);
 export const linkKindEnum = pgEnum('tasks_link_kind', LINK_KINDS);
 export const eventKindEnum = pgEnum('tasks_event_kind', EVENT_KINDS);
+
+export const taskVector = (title: unknown, body: unknown) =>
+  sql`(setweight(to_tsvector('english', ${title}), 'A') || setweight(to_tsvector('english', ${body}), 'B'))`;
+
+export const commentVector = (body: unknown) => sql`to_tsvector('english', ${body})`;
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 
@@ -105,6 +111,7 @@ export const tasks = pgTable(
     index('tasks_tasks_applications').using('gin', table.applications),
     index('tasks_tasks_title_trgm').using('gin', sql`${table.title} gin_trgm_ops`),
     index('tasks_tasks_body_trgm').using('gin', sql`${table.body} gin_trgm_ops`),
+    index('tasks_tasks_search').using('gin', taskVector(table.title, table.body)),
     index('tasks_tasks_board_rank').on(table.boardId, table.rank),
     index('tasks_tasks_parent').on(table.parentId),
     index('tasks_tasks_automation_key')
@@ -112,6 +119,10 @@ export const tasks = pgTable(
       .where(sql`${table.automationKey} is not null`),
     check('tasks_tasks_estimate', sql`${table.estimate} >= 0`),
     check('tasks_tasks_title', sql`length(${table.title}) between 1 and 300`),
+    check(
+      'tasks_tasks_reference_status',
+      sql`${table.type}::text <> 'reference' or ${table.status}::text in ('todo', 'cancelled')`,
+    ),
   ],
 );
 
@@ -221,6 +232,7 @@ export const comments = pgTable(
   (table) => [
     index('tasks_comments_task').on(table.taskId, table.createdAt),
     check('tasks_comments_body', sql`length(${table.body}) between 1 and 20000`),
+    index('tasks_comments_search').using('gin', commentVector(table.body)),
   ],
 );
 

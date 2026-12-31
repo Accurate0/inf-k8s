@@ -369,3 +369,108 @@ test('board repos qualify bare links', { skip }, async () => {
     [['anurag/k8s@8a712501', 'https://git.anurag.sh/anurag/k8s/commit/8a712501']],
   );
 });
+
+test(
+  'full-text search ranks title over body over comment, and snippets the matches',
+  { skip },
+  async () => {
+    const comment = await add('unrelated', { body: 'nothing here' });
+    await env.store.addComment(
+      comment.boardKey + '-' + comment.number,
+      'garage stale handle again',
+      me,
+    );
+    await add('notes', { body: 'the garage pod hit a stale handle on the nfs export' });
+    await add('garage stale handle', { status: 'done' });
+
+    const page = await env.store.search('stale handle', {}, me, 10);
+    assert.deepEqual(
+      page.hits.map((hit) => hit.view.title),
+      ['garage stale handle', 'notes', 'unrelated'],
+    );
+    assert.equal(page.total, 3);
+
+    const [title, body, onComment] = page.hits;
+    assert.deepEqual(title!.matches[0]!.field, 'title');
+    assert.deepEqual(
+      body!.matches.map((match) => match.field),
+      ['body'],
+    );
+
+    const match = onComment!.matches.find((entry) => entry.field === 'comment')!;
+    assert.equal(match.comment?.body, 'garage stale handle again');
+    assert.deepEqual(
+      match.highlights.map(({ start, length }) => match.snippet.slice(start, start + length)),
+      ['stale', 'handle'],
+    );
+
+    const phrase = await env.store.search('"stale handle" -nfs', {}, me, 10);
+    assert.deepEqual(
+      phrase.hits.map((hit) => hit.view.title),
+      ['garage stale handle', 'unrelated'],
+    );
+  },
+);
+
+test('search falls back to substrings and similarity, and ranks refs first', { skip }, async () => {
+  await add('restart garage-0 when the export goes stale');
+  await add('zorblax widget');
+  const third = await add('mentions k8s-2 in passing');
+
+  const identifier = await env.store.search('garage-0', {}, me, 10);
+  assert.deepEqual(
+    identifier.hits.map((hit) => hit.view.title),
+    ['restart garage-0 when the export goes stale'],
+  );
+
+  const typo = await env.store.search('zorbax widgt', {}, me, 10);
+  assert.deepEqual(
+    typo.hits.map((hit) => hit.view.title),
+    ['zorblax widget'],
+  );
+
+  const ref = await env.store.search('k8s-2', {}, me, 10);
+  assert.equal(ref.hits[0]!.view.title, 'zorblax widget');
+  assert.equal(ref.hits[0]!.matches[0]!.field, 'ref');
+  assert.ok(ref.hits.some((hit) => hit.view.id === third.id));
+
+  const filtered = await env.store.search('garage', { status: ['done'] }, me, 10);
+  assert.equal(filtered.total, 0);
+});
+
+test(
+  'references stay out of lists, are current or retired, and rank up in search',
+  { skip },
+  async () => {
+    await add('flux runbook', { type: 'reference', body: 'how to suspend flux kustomizations' });
+    await add('suspend flux for the upgrade', { body: 'flux' });
+
+    const open = await env.store.list({ board: 'k8s', status: ['todo'] }, me, 10);
+    assert.deepEqual(
+      open.tasks.map((task) => task.title),
+      ['suspend flux for the upgrade'],
+    );
+    const references = await env.store.list({ board: 'k8s', type: ['reference'] }, me, 10);
+    assert.deepEqual(
+      references.tasks.map((task) => task.title),
+      ['flux runbook'],
+    );
+
+    const found = await env.store.search('flux', {}, me, 10);
+    assert.equal(found.hits[0]!.view.title, 'flux runbook');
+
+    await assert.rejects(
+      env.store.moveTask('k8s-1', 'in_progress', {}, me),
+      /current \(TODO\) or retired/,
+    );
+    await assert.rejects(
+      add('bad', { type: 'reference', status: 'backlog' }),
+      /current \(TODO\) or retired/,
+    );
+    assert.equal((await env.store.moveTask('k8s-1', 'cancelled', {}, me)).status, 'cancelled');
+
+    await env.store.moveTask('k8s-2', 'done', {}, me);
+    const converted = await env.store.updateTask('k8s-2', { type: 'reference' }, me);
+    assert.equal(converted.status, 'todo');
+  },
+);

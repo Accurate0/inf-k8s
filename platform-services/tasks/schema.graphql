@@ -34,9 +34,16 @@ type Query {
     @requiresScopes(scopes: [["tasks:task:read"]])
     @listSize(assumedSize: 50)
   """
-  Tasks across boards, most urgent first. `mine` matches the caller as a user assignee, or the `agent` named.
+  Tasks across boards, most urgent first. `mine` matches the caller as a user assignee, or the `agent` named. References are left out unless `type` names REFERENCE.
   """
   tasksTasks(filter: TasksFilter! = {}, first: Int = 50, after: String): TasksTaskConnection!
+    @requiresScopes(scopes: [["tasks:task:read"]])
+    @listSize(slicingArguments: ["first"], sizedFields: ["edges"])
+  """
+  Tasks across boards by relevance to `query`, done ones and references included, matching titles, descriptions and comments.
+  `query` takes web search syntax: quoted phrases, `-word` to exclude, `or`. A ref like `k8s-42` ranks first.
+  """
+  tasksSearch(query: String!, filter: TasksFilter! = {}, first: Int = 20, after: String): TasksSearchConnection!
     @requiresScopes(scopes: [["tasks:task:read"]])
     @listSize(slicingArguments: ["first"], sizedFields: ["edges"])
   """
@@ -200,6 +207,10 @@ enum TasksType {
   STORY
   EPIC
   UPGRADE
+  """
+  A living manual page, runbook or decision record: no workflow, current (TODO) or retired (CANCELLED), left out of board lists unless asked for by type.
+  """
+  REFERENCE
 }
 
 enum TasksStatus {
@@ -613,6 +624,50 @@ type TasksTaskConnection {
 type TasksTaskEdge {
   cursor: String!
   node: TasksTask!
+}
+
+type TasksSearchConnection {
+  edges: [TasksSearchEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type TasksSearchEdge {
+  cursor: String!
+  node: TasksTask!
+  """
+  Relevance; higher matches better. Only comparable within one search.
+  """
+  score: Float!
+  """
+  Where the query matched, with highlighted snippets.
+  """
+  matches: [TasksSearchMatch!]!
+}
+
+type TasksSearchMatch {
+  field: TasksSearchField!
+  snippet: String!
+  """
+  Highlighted spans of `snippet`, in UTF-16 code units.
+  """
+  highlights: [TasksRange!]!
+  """
+  The comment matched, for a COMMENT match.
+  """
+  comment: TasksComment
+}
+
+enum TasksSearchField {
+  REF
+  TITLE
+  BODY
+  COMMENT
+}
+
+type TasksRange {
+  start: Int!
+  length: Int!
 }
 
 input TasksFilter {

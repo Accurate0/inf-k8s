@@ -9,6 +9,7 @@ import {
   notExists,
   ilike,
   inArray,
+  ne,
   notInArray,
   or,
   type SQL,
@@ -29,6 +30,7 @@ import {
   type Board,
   boards,
   type Comment,
+  commentVector,
   comments,
   dependencies,
   type Event,
@@ -38,7 +40,9 @@ import {
   type LinkKind,
   type Priority,
   links,
+  REFERENCE_STATUSES,
   type Status,
+  taskVector,
   tasks,
   type Task,
   type TaskType,
@@ -77,6 +81,70 @@ export interface Filter {
   type?: TaskType[] | null;
   parent?: string | null;
   application?: string | null;
+}
+
+export type SearchField = 'ref' | 'title' | 'body' | 'comment';
+
+export interface Snippet {
+  snippet: string;
+  highlights: { start: number; length: number }[];
+}
+
+export interface SearchMatch extends Snippet {
+  field: SearchField;
+  comment?: Comment;
+}
+
+export interface SearchHit {
+  view: TaskView;
+  score: number;
+  matches: SearchMatch[];
+}
+
+export function parseHeadline(text: string): Snippet | undefined {
+  const highlights: Snippet['highlights'] = [];
+  let snippet = '';
+  let open = -1;
+  for (const char of text) {
+    if (char === START) {
+      open = snippet.length;
+    } else if (char === STOP) {
+      if (open >= 0 && snippet.length > open) {
+        highlights.push({ start: open, length: snippet.length - open });
+      }
+      open = -1;
+    } else {
+      snippet += char;
+    }
+  }
+  return highlights.length ? { snippet, highlights } : undefined;
+}
+
+const highlightAll = (text: string): Snippet => ({
+  snippet: text,
+  highlights: [{ start: 0, length: text.length }],
+});
+
+export function substringSnippet(
+  text: string,
+  needle: string,
+  whole: boolean,
+): Snippet | undefined {
+  const at = text.toLowerCase().indexOf(needle.toLowerCase());
+  if (at < 0) {
+    return undefined;
+  }
+  if (whole) {
+    return { snippet: text, highlights: [{ start: at, length: needle.length }] };
+  }
+
+  const from = Math.max(0, at - SNIPPET_CONTEXT);
+  const to = Math.min(text.length, at + needle.length + SNIPPET_CONTEXT);
+  const prefix = from > 0 ? '… ' : '';
+  return {
+    snippet: `${prefix}${text.slice(from, to)}${to < text.length ? ' …' : ''}`,
+    highlights: [{ start: prefix.length + at - from, length: needle.length }],
+  };
 }
 
 export interface NewTask {
@@ -132,6 +200,13 @@ const SEEN_TTL_MS = 5 * 60_000;
 const AGENT_NAME = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 const MAX_PAGE = 200;
 const MAX_REFS = 50;
+const MAX_SEARCH_PAGE = 50;
+const SIMILARITY = 0.4;
+const SNIPPET_CONTEXT = 80;
+const START = '\u27e6';
+const STOP = '\u27e7';
+const TITLE_HEADLINE = `StartSel=${START}, StopSel=${STOP}, HighlightAll=true`;
+const BODY_HEADLINE = `StartSel=${START}, StopSel=${STOP}, MaxFragments=2, MaxWords=30, MinWords=10, FragmentDelimiter=" … "`;
 
 export const notFound = (what: string) =>
   new GraphQLError(`${what} not found`, { extensions: { code: 'NOT_FOUND' } });
@@ -160,6 +235,15 @@ function checkName(name: string, what: string): string {
     throw invalid(`${what} must be 1-100 characters`);
   }
   return trimmed;
+}
+
+const isReferenceStatus = (status: Status) =>
+  (REFERENCE_STATUSES as readonly Status[]).includes(status);
+
+function checkReferenceStatus(type: TaskType, status: Status): void {
+  if (type === 'reference' && !isReferenceStatus(status)) {
+    throw invalid('references are current (TODO) or retired (CANCELLED)');
+  }
 }
 
 function checkTitle(title: string): string {
@@ -544,7 +628,7 @@ export class Store {
     return this.#db
       .select({ status: tasks.status, count: count() })
       .from(tasks)
-      .where(eq(tasks.boardId, boardId))
+      .where(and(eq(tasks.boardId, boardId), ne(tasks.type, 'reference')))
       .groupBy(tasks.status);
   }
 
@@ -595,20 +679,12 @@ export class Store {
     return row ? (await this.#hydrate([row]))[0] : undefined;
   }
 
-  async list(
-    filter: Filter,
-    caller: Caller,
-    first: number,
-    after?: string | null,
-  ): Promise<{ tasks: TaskView[]; offset: number; total: number; more: boolean }> {
-    const limit = Math.min(Math.max(first, 1), MAX_PAGE);
-    const offset = decodeCursor(after);
-
+  async #conditions(filter: Filter, caller: Caller): Promise<(SQL | undefined)[] | undefined> {
     const conditions: (SQL | undefined)[] = [];
     if (filter.board) {
       const board = await this.board(filter.board);
       if (!board) {
-        return { tasks: [], offset, total: 0, more: false };
+        return undefined;
       }
       conditions.push(eq(tasks.boardId, board.id));
     }
@@ -640,13 +716,33 @@ export class Store {
     if (filter.parent) {
       const parent = await this.task(filter.parent);
       if (!parent) {
-        return { tasks: [], offset, total: 0, more: false };
+        return undefined;
       }
       conditions.push(eq(tasks.parentId, parent.id));
     }
     if (filter.application) {
       conditions.push(arrayContains(tasks.applications, [filter.application.toLowerCase()]));
     }
+    return conditions;
+  }
+
+  async list(
+    filter: Filter,
+    caller: Caller,
+    first: number,
+    after?: string | null,
+  ): Promise<{ tasks: TaskView[]; offset: number; total: number; more: boolean }> {
+    const limit = Math.min(Math.max(first, 1), MAX_PAGE);
+    const offset = decodeCursor(after);
+
+    const conditions = await this.#conditions(filter, caller);
+    if (!conditions) {
+      return { tasks: [], offset, total: 0, more: false };
+    }
+    if (!filter.type?.length) {
+      conditions.push(ne(tasks.type, 'reference'));
+    }
+
     const needle = filter.search?.trim();
     let exact: SQL | undefined;
     if (needle) {
@@ -678,6 +774,165 @@ export class Store {
       total: total?.count ?? 0,
       more: rows.length > limit,
     };
+  }
+
+  async search(
+    query: string,
+    filter: Filter,
+    caller: Caller,
+    first: number,
+    after?: string | null,
+  ): Promise<{ hits: SearchHit[]; offset: number; total: number; more: boolean }> {
+    const limit = Math.min(Math.max(first, 1), MAX_SEARCH_PAGE);
+    const offset = decodeCursor(after);
+    const needle = query.trim();
+    if (!needle || needle.length > 500) {
+      throw invalid('query must be 1-500 characters');
+    }
+
+    const conditions = await this.#conditions(filter, caller);
+    if (!conditions) {
+      return { hits: [], offset, total: 0, more: false };
+    }
+
+    const tsquery = sql`websearch_to_tsquery('english', ${needle})`;
+    const vector = taskVector(tasks.title, tasks.body);
+    const pattern = `%${needle.replace(/[\\%_]/g, '\\$&')}%`;
+    const substring = or(ilike(tasks.title, pattern), ilike(tasks.body, pattern))!;
+    const similarity = sql`word_similarity(${needle}, ${tasks.title})`;
+    const commentRank = sql`coalesce((select max(ts_rank_cd(${commentVector(comments.body)}, ${tsquery})) from ${comments} where ${comments.taskId} = ${tasks.id} and ${commentVector(comments.body)} @@ ${tsquery}), 0)`;
+    const exact = this.#refMatch(needle);
+
+    const matches: SQL[] = [
+      sql`${vector} @@ ${tsquery}`,
+      sql`${commentRank} > 0`,
+      substring,
+      sql`${similarity} > ${SIMILARITY}`,
+    ];
+    if (exact) {
+      matches.push(exact);
+    }
+    conditions.push(or(...matches));
+
+    const score = sql<number>`((ts_rank_cd(${vector}, ${tsquery}) + 0.5 * ${commentRank} + 0.2 * ${similarity} + case when ${substring} then 0.1 else 0 end) * case when ${tasks.type} = 'reference' then 1.5 else 1 end * case when ${tasks.status} = 'cancelled' then 0.8 else 1 end)::float8`;
+    const where = and(...conditions);
+    const [rows, [total]] = await Promise.all([
+      this.#db
+        .select({ task: tasks, score, exact: sql<boolean>`${exact ?? sql`false`}` })
+        .from(tasks)
+        .where(where)
+        .orderBy(
+          ...(exact ? [desc(sql`${exact}`)] : []),
+          desc(score),
+          desc(tasks.updatedAt),
+          asc(tasks.id),
+        )
+        .limit(limit + 1)
+        .offset(offset),
+      this.#db.select({ count: count() }).from(tasks).where(where),
+    ]);
+
+    const page = rows.slice(0, limit);
+    const ids = page.map((row) => row.task.id);
+    const [views, snippets] = await Promise.all([
+      this.#hydrate(page.map((row) => row.task)),
+      this.#snippets(ids, needle, tsquery),
+    ]);
+
+    return {
+      hits: views.map((view, index) => {
+        const row = page[index]!;
+        const found = snippets.get(view.id);
+        const matches: SearchMatch[] = [];
+        if (row.exact) {
+          matches.push({ field: 'ref', ...highlightAll(`${view.boardKey}-${view.number}`) });
+        }
+        const title = found?.title ?? substringSnippet(view.title, needle, true);
+        if (title) {
+          matches.push({ field: 'title', ...title });
+        }
+        const body = found?.body ?? substringSnippet(view.body, needle, false);
+        if (body) {
+          matches.push({ field: 'body', ...body });
+        }
+        if (found?.comment) {
+          matches.push({ field: 'comment', ...found.comment.snippet, comment: found.comment.row });
+        }
+        if (!matches.length) {
+          matches.push({ field: 'title', snippet: view.title, highlights: [] });
+        }
+        return { view, score: Number(row.score), matches };
+      }),
+      offset,
+      total: total?.count ?? 0,
+      more: rows.length > limit,
+    };
+  }
+
+  async #snippets(
+    ids: string[],
+    needle: string,
+    tsquery: SQL,
+  ): Promise<
+    Map<
+      string,
+      {
+        title?: Snippet;
+        body?: Snippet;
+        comment?: { row: Comment; snippet: Snippet };
+      }
+    >
+  > {
+    const found = new Map<
+      string,
+      { title?: Snippet; body?: Snippet; comment?: { row: Comment; snippet: Snippet } }
+    >();
+    if (!ids.length) {
+      return found;
+    }
+
+    const headline = (column: unknown, options: string) =>
+      sql<string>`ts_headline('english', ${column}, ${tsquery}, ${options})`;
+    const [texts, notes] = await Promise.all([
+      this.#db
+        .select({
+          id: tasks.id,
+          title: headline(tasks.title, TITLE_HEADLINE),
+          body: headline(tasks.body, BODY_HEADLINE),
+        })
+        .from(tasks)
+        .where(inArray(tasks.id, ids)),
+      this.#db
+        .selectDistinctOn([comments.taskId], {
+          comment: comments,
+          snippet: headline(comments.body, BODY_HEADLINE),
+        })
+        .from(comments)
+        .where(
+          and(inArray(comments.taskId, ids), sql`${commentVector(comments.body)} @@ ${tsquery}`),
+        )
+        .orderBy(
+          comments.taskId,
+          desc(sql`ts_rank_cd(${commentVector(comments.body)}, ${tsquery})`),
+        ),
+    ]);
+
+    for (const text of texts) {
+      found.set(text.id, {
+        title: parseHeadline(text.title),
+        body: parseHeadline(text.body),
+      });
+    }
+    for (const note of notes) {
+      const snippet =
+        parseHeadline(note.snippet) ?? substringSnippet(note.comment.body, needle, false);
+      if (snippet) {
+        const entry = found.get(note.comment.taskId) ?? {};
+        entry.comment = { row: note.comment, snippet };
+        found.set(note.comment.taskId, entry);
+      }
+    }
+    return found;
   }
 
   cursor(offset: number): string {
@@ -795,6 +1050,7 @@ export class Store {
     const applications = await this.#checkApplications(this.#db, input.applications);
     const dueDate = checkDueDate(input.dueDate ?? null);
     const estimate = checkEstimate(input.estimate ?? null);
+    checkReferenceStatus(input.type, input.status);
 
     const { id, board } = await this.#db.transaction(async (tx) => {
       await this.#checkAgent(tx, caller);
@@ -885,6 +1141,9 @@ export class Store {
       }
       if (changes.type !== undefined && changes.type !== null) {
         set.type = changes.type;
+        if (changes.type === 'reference' && !isReferenceStatus(task.status)) {
+          set.status = 'todo';
+        }
       }
       if (changes.dueDate !== undefined) {
         set.dueDate = checkDueDate(changes.dueDate);
@@ -906,6 +1165,9 @@ export class Store {
 
       await tx.update(tasks).set(set).where(eq(tasks.id, task.id));
       await this.#log(tx, task.id, 'edited', actor, { fields });
+      if (set.status && set.status !== task.status) {
+        await this.#log(tx, task.id, 'status', actor, { from: task.status, to: set.status });
+      }
       return true;
     });
   }
@@ -919,6 +1181,9 @@ export class Store {
   ): Promise<TaskView> {
     const moving = status !== undefined && status !== null;
     return this.#change(ref, caller, moving ? 'status' : 'ranked', async (tx, task, actor) => {
+      if (moving) {
+        checkReferenceStatus(task.type, status);
+      }
       const rank = await this.#rankBetween(tx, task, position);
       const statusChanged = moving && task.status !== status;
       if (!statusChanged && (rank === null || rank === task.rank)) {

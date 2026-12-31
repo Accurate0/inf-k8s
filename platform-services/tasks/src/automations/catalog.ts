@@ -9,7 +9,7 @@ export interface Field {
 
 const STATUSES = ['BACKLOG', 'TODO', 'IN_PROGRESS', 'REVIEW', 'DONE', 'CANCELLED'];
 const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
-const TYPES = ['TASK', 'BUG', 'STORY', 'EPIC', 'UPGRADE'];
+const TYPES = ['TASK', 'BUG', 'STORY', 'EPIC', 'UPGRADE', 'REFERENCE'];
 
 const TASK: Field[] = [
   { path: 'task.ref', description: 'The task reference', example: 'k8s-42' },

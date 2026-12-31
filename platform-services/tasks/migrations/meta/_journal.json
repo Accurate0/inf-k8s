@@ -71,6 +71,13 @@
       "when": 1798696096415,
       "tag": "0009_application_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798709991791,
+      "tag": "0010_search_fts",
+      "breakpoints": true
     }
   ]
 }

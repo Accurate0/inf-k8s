@@ -888,6 +888,7 @@
         "Query.tasksAutomations",
         "Query.tasksBoard",
         "Query.tasksBoards",
+        "Query.tasksSearch",
         "Query.tasksTask",
         "Query.tasksTasks",
         "Query.tasksUsers",

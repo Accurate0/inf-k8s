@@ -272,6 +272,50 @@ export function resolvers(store: Store, bus: Bus, services?: AutomationServices)
           totalCount: page.total,
         };
       },
+      tasksSearch: async (
+        _,
+        args: {
+          query: string;
+          filter: Filter & { status?: string[]; type?: string[]; assignee?: AssigneeInput };
+          first: number;
+          after?: string;
+        },
+        context,
+      ) => {
+        const filter: Filter = {
+          ...args.filter,
+          status: args.filter.status?.map((status) => lower<Status>(status)),
+          type: args.filter.type?.map((type) => lower<TaskType>(type)),
+          assignee: assigneeRef(args.filter.assignee),
+          search: null,
+        };
+        const page = await store.search(
+          args.query,
+          filter,
+          caller(context),
+          args.first,
+          args.after,
+        );
+        return {
+          edges: page.hits.map((hit, index) => ({
+            cursor: store.cursor(page.offset + index + 1),
+            node: task(hit.view),
+            score: hit.score,
+            matches: hit.matches.map((match) => ({
+              ...match,
+              field: upper(match.field),
+              comment: match.comment ?? null,
+            })),
+          })),
+          pageInfo: {
+            hasPreviousPage: page.offset > 0,
+            hasNextPage: page.more,
+            startCursor: page.hits.length ? store.cursor(page.offset + 1) : null,
+            endCursor: page.hits.length ? store.cursor(page.offset + page.hits.length) : null,
+          },
+          totalCount: page.total,
+        };
+      },
       tasksUsers: (_, args: { kind?: string | null; includeDisabled?: boolean | null }) =>
         store.users(args.kind ? lower(args.kind) : null, args.includeDisabled ?? false),
       tasksApplications: async (_, args: { includeDeleted?: boolean | null }) =>
