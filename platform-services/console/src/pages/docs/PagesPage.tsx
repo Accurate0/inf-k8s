@@ -612,7 +612,7 @@ function PageView({
           </div>
         ) : null}
         {page.body.trim() ? (
-          <Prose text={page.body} className="max-w-none text-[15px]" />
+          <Prose anchors text={page.body} className="max-w-none text-[15px]" />
         ) : (
           <p className="text-sm text-muted">This page is empty.</p>
         )}

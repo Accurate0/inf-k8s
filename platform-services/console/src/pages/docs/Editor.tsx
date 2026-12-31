@@ -40,6 +40,7 @@ import { environment } from '@/relay';
 import { inputClass } from '../flags/flags';
 import type { EditorLatestQuery } from './__generated__/EditorLatestQuery.graphql';
 import type { EditorSaveMutation } from './__generated__/EditorSaveMutation.graphql';
+import { HeadingIds } from './headingIds';
 import { draftKey, isConflict, readDraft, type Draft } from './page';
 import { Suggest, type SuggestBridge, type SuggestItem, type SuggestState } from './suggest';
 
@@ -137,6 +138,7 @@ export function PageEditor({
         placeholder: 'Write, or type / for blocks and @ for pages and tasks',
       }),
       Markdown,
+      HeadingIds,
       Suggest.configure({ bridge: () => bridge.get(), board }),
     ],
     [board, bridge],

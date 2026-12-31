@@ -39,7 +39,8 @@ export const currentUserName = () =>
   currentUser?.profile.preferred_username ?? currentUser?.profile.name ?? null;
 
 export async function signInAgain(): Promise<never> {
-  await userManager.signinRedirect({ state: window.location.pathname + window.location.search });
+  const { pathname, search, hash } = window.location;
+  await userManager.signinRedirect({ state: pathname + search + hash });
   return new Promise<never>(() => {});
 }
 
