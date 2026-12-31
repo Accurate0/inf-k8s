@@ -723,10 +723,11 @@ test('app slos read objectives and error ratios from the recording rules in its 
     assert.ok(Math.abs(latency.burnRate1h - 1) < 1e-9);
     assert.equal(latency.burnRate6h, null);
 
+    assert.ok(s.queries.some((q) => q.startsWith('1 - (sum(rate(slo:raw_latency[14d]))) / ')));
     assert.ok(
       s.queries.some((q) =>
         q.startsWith(
-          '1 - slo:sli_error:ratio_rate14d{app="graph",namespace="graph",slo="router-latency"} / ',
+          '1 - (slo:sli_error:ratio_rate7d{app="graph",namespace="graph",slo="router-availability"}) / ',
         ),
       ),
     );

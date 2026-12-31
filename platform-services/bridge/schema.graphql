@@ -278,7 +278,7 @@ type FluxAppSlo {
 	burnRate1h: Float
 	burnRate6h: Float
 	"""
-	Budget remaining over the last day.
+	Budget remaining at each point over the last window, computed from the raw metrics so it covers time before the rules existed.
 	"""
 	history: [KubernetesUsagePoint!]!
 }

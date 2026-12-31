@@ -960,6 +960,25 @@ export function monitoring() {
     const query = url.searchParams.get('query') ?? '';
     queries.push(query);
 
+    if (url.pathname === '/api/v1/rules' && url.searchParams.get('type') === 'record') {
+      return respond({
+        data: {
+          groups: [
+            {
+              rules: [
+                {
+                  type: 'recording',
+                  name: 'slo:sli_error:ratio_rate14d',
+                  query: 'sum(rate(slo:raw_latency[14d]))',
+                  labels: { app: 'graph', namespace: 'graph', slo: 'router-latency' },
+                },
+              ],
+            },
+          ],
+        },
+      });
+    }
+
     if (url.pathname === '/api/v1/rules') {
       return respond({ data: { groups: [...PROMETHEUS_RULES, ...LOG_RULES] } });
     }

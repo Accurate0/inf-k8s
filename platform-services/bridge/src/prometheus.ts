@@ -134,6 +134,11 @@ export type Haproxy = Fields<typeof HAPROXY_PROCESS_QUERIES> & {
 
 const HISTORY_POINTS = 120;
 
+const windowHours = (window: string) => {
+  const match = /^([0-9]+)([hd])$/.exec(window);
+  return match ? Number(match[1]) * (match[2] === 'd' ? 24 : 1) : 24;
+};
+
 const ROUTER = 'namespace="graph",http_route="/v1/graphql"';
 const SUBGRAPH = 'namespace="graph"';
 const ENVOY_ROUTE = (series: string, extra = '') =>
@@ -339,11 +344,12 @@ export class Prometheus {
       const keyOf = (m: Sample['metric']) =>
         m.slo && m.namespace && namespaces.has(m.namespace) ? `${m.namespace}/${m.slo}` : undefined;
 
-      const [objectives, windowed, hour, sixHours] = await Promise.all([
+      const [objectives, windowed, hour, sixHours, rules] = await Promise.all([
         this.#query(`slo:objective:ratio{${selector}}`),
         this.#series(`{__name__=~"slo:sli_error:ratio_rate(7d|14d)",${selector}}`, keyOf),
         this.#series(`slo:sli_error:ratio_rate1h{${selector}}`, keyOf),
         this.#series(`slo:sli_error:ratio_rate6h{${selector}}`, keyOf),
+        this.#windowRules(),
       ]);
 
       const found = objectives.flatMap(({ metric, value }) => {
@@ -360,7 +366,8 @@ export class Prometheus {
           const budget = 1 - objective;
           const burn = (ratio?: number) => (ratio === undefined ? undefined : ratio / budget);
           const errorRatio = windowed.get(key);
-          const series = `slo:sli_error:ratio_rate${window}{${selector},namespace=${JSON.stringify(metric.namespace)},slo=${JSON.stringify(metric.slo)}}`;
+          const recorded = `slo:sli_error:ratio_rate${window}{${selector},namespace=${JSON.stringify(metric.namespace)},slo=${JSON.stringify(metric.slo)}}`;
+          const series = rules.get(`${app}/${key}`) ?? recorded;
 
           return {
             name: metric.slo!,
@@ -371,7 +378,7 @@ export class Prometheus {
             budgetRemaining: errorRatio === undefined ? undefined : 1 - errorRatio / budget,
             burnRate1h: burn(hour.get(key)),
             burnRate6h: burn(sixHours.get(key)),
-            history: await this.#lastHours(`1 - ${series} / ${budget}`, 24),
+            history: await this.#lastHours(`1 - (${series}) / ${budget}`, windowHours(window)),
           };
         }),
       );
@@ -553,6 +560,29 @@ export class Prometheus {
       }
 
       return alertRules((await response.json()) as RuleGroups);
+    });
+  }
+
+  #windowRules(): Promise<Map<string, string>> {
+    return this.#cached('slo-rules', async () => {
+      const response = await this.#fetch(`${this.#url}/api/v1/rules?type=record`, {
+        template: '/api/v1/rules',
+        headers: { accept: 'application/json' },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        throw new Error(`prometheus rules returned ${response.status}`);
+      }
+
+      const body = (await response.json()) as RuleGroups;
+      const found = new Map<string, string>();
+      for (const rule of (body.data?.groups ?? []).flatMap((group) => group.rules ?? [])) {
+        const { app, namespace, slo } = rule.labels ?? {};
+        if (/^slo:sli_error:ratio_rate(7d|14d)$/.test(rule.name) && app && namespace && slo) {
+          found.set(`${app}/${namespace}/${slo}`, rule.query);
+        }
+      }
+      return found;
     });
   }
 
