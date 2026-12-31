@@ -1,4 +1,5 @@
 fragment McpTaskLink on TasksLink {
+  id
   kind
   ref
   url
@@ -236,6 +237,23 @@ mutation McpTasksLink($ref: String!, $link: TasksLinkInput!, $agent: String)
   args: {agent: {description: "Your agent name, recorded as acting for the user."}}
 ) {
   tasksAddLink(ref: $ref, link: $link, agent: $agent) {
+    ref
+    links {
+      ...McpTaskLink
+    }
+  }
+}
+
+mutation McpTasksUnlink($id: ID!, $agent: String)
+@mcpTool(
+  name: "tasks_unlink"
+  title: "Remove a link"
+  description: "Removes a link from its task, by the id tasks_get or tasks_link gives it."
+  path: "tasksRemoveLink"
+  idempotent: true
+  args: {agent: {description: "Your agent name, recorded as acting for the user."}}
+) {
+  tasksRemoveLink(id: $id, agent: $agent) {
     ref
     links {
       ...McpTaskLink
