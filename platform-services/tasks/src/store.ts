@@ -254,6 +254,16 @@ export interface TaskPage {
   more: boolean;
 }
 
+export interface Violation {
+  rule: string;
+  message: string;
+}
+
+export interface Guard {
+  move(view: TaskView, to: Status, actor: string): Promise<Violation[]>;
+  create(input: NewTask & { status: Status }, actor: string): Promise<Violation[]>;
+}
+
 export interface UserChanges {
   name?: string | null;
   displayName?: string | null;
@@ -281,6 +291,19 @@ export const notFound = (what: string) =>
 
 export const invalid = (message: string) =>
   new GraphQLError(message, { extensions: { code: 'BAD_USER_INPUT' } });
+
+export const WORKFLOW_RULE = 'WORKFLOW_RULE';
+
+export const blocked = (violations: Violation[]) =>
+  new GraphQLError(
+    violations.map((violation) => `${violation.rule}: ${violation.message}`).join('; '),
+    {
+      extensions: {
+        code: WORKFLOW_RULE,
+        rules: violations.map((violation) => violation.rule),
+      },
+    },
+  );
 
 export function parseRef(ref: string): { board: string; number: number } {
   const match = /^([a-z][a-z0-9]{0,15})-(\d{1,9})$/.exec(ref.trim().toLowerCase());
@@ -449,11 +472,16 @@ export class Store {
   readonly #forgejo: string;
   readonly #seen = new Map<string, number>();
   #catalog: { at: number; names: Promise<Set<string>> } | undefined;
+  #guard: Guard | undefined;
 
   constructor(db: Db, bus: Bus, forgejo = 'https://git.anurag.sh') {
     this.#db = db;
     this.#bus = bus;
     this.#forgejo = forgejo;
+  }
+
+  setGuard(guard: Guard | undefined): void {
+    this.#guard = guard;
   }
 
   async touchUser(name: string): Promise<void> {
@@ -1303,6 +1331,12 @@ export class Store {
     const dueDate = checkDueDate(input.dueDate ?? null);
     const estimate = checkEstimate(input.estimate ?? null);
     const status = input.status ?? 'todo';
+    if (this.#guard && status !== 'todo' && !caller.automation) {
+      const violations = await this.#guard.create({ ...input, status }, actor);
+      if (violations.length) {
+        throw blocked(violations);
+      }
+    }
 
     const { id, board } = await this.#db.transaction(async (tx) => {
       await this.checkAgent(tx, caller);
@@ -1459,8 +1493,26 @@ export class Store {
     status: Status | null | undefined,
     position: Position,
     caller: Caller,
+    override?: string | null,
   ): Promise<TaskView> {
     const moving = status !== undefined && status !== null;
+    const reason = override?.trim() ?? '';
+    if (reason.length > 2000) {
+      throw invalid('an override reason must be at most 2000 characters');
+    }
+
+    let overridden: string[] = [];
+    if (moving && this.#guard) {
+      const current = await this.task(ref);
+      if (current && current.status !== status) {
+        const violations = await this.#guard.move(current, status, actorOf(caller));
+        if (violations.length && !reason) {
+          throw blocked(violations);
+        }
+        overridden = violations.map((violation) => violation.rule);
+      }
+    }
+
     return this.#change(ref, caller, moving ? 'status' : 'ranked', async (tx, task, actor) => {
       const rank = await this.#rankBetween(tx, task, position);
       const statusChanged = moving && task.status !== status;
@@ -1472,9 +1524,27 @@ export class Store {
         .update(tasks)
         .set({ ...(statusChanged ? { status } : {}), ...(rank ? { rank } : {}) })
         .where(eq(tasks.id, task.id));
-      if (statusChanged) {
-        await this.#log(tx, task.id, 'status', actor, { from: task.status, to: status });
+      if (!statusChanged) {
+        return true;
       }
+
+      if (!overridden.length) {
+        await this.#log(tx, task.id, 'status', actor, { from: task.status, to: status });
+        return true;
+      }
+
+      await this.#log(tx, task.id, 'status', actor, {
+        from: task.status,
+        to: status,
+        override: reason,
+        rules: overridden,
+      });
+      await tx.insert(comments).values({
+        taskId: task.id,
+        author: caller.name,
+        agent: caller.agent ?? null,
+        body: `Override: ${reason}`,
+      });
       return true;
     });
   }

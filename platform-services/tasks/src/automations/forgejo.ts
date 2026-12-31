@@ -5,6 +5,7 @@ export interface Ancestry {
 }
 
 const MAX_CACHED = 2000;
+const TIMEOUT_MS = 5000;
 
 export class ForgejoAncestry implements Ancestry {
   readonly #base: string;
@@ -35,6 +36,7 @@ export class ForgejoAncestry implements Ancestry {
       `${this.#base}/api/v1/repos/${repository}/compare/${tip}...${target}`,
       {
         headers: this.#token ? { authorization: `token ${this.#token}` } : {},
+        signal: AbortSignal.timeout(TIMEOUT_MS),
         template: '/api/v1/repos/{repository}/compare/{basehead}',
       },
     );

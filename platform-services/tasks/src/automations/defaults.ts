@@ -130,4 +130,49 @@ export const DEFAULT_RULES: DefaultRule[] = [
       { type: 'comment', body: 'Duplicate of {{change.other}}.' },
     ],
   },
+  {
+    name: 'Assignee before IN_PROGRESS',
+    trigger: 'task.transition',
+    key: null,
+    conditions: {
+      mode: 'all',
+      rules: [
+        { field: 'change.to', op: 'eq', value: 'IN_PROGRESS' },
+        { field: 'task.assigneeCount', op: 'eq', value: '0' },
+      ],
+    },
+    actions: [{ type: 'require', message: 'Assign someone before starting' }],
+  },
+  {
+    name: 'Evidence before REVIEW',
+    trigger: 'task.transition',
+    key: null,
+    conditions: {
+      mode: 'all',
+      rules: [
+        { field: 'change.to', op: 'eq', value: 'REVIEW' },
+        { field: 'task.linkCount', op: 'eq', value: '0' },
+        { field: 'task.commentCount', op: 'eq', value: '0' },
+      ],
+    },
+    actions: [{ type: 'require', message: 'Add a link or a comment saying what to review' }],
+  },
+  {
+    name: 'DONE only when live',
+    trigger: 'task.transition',
+    key: null,
+    conditions: {
+      mode: 'all',
+      rules: [
+        { field: 'change.to', op: 'eq', value: 'DONE' },
+        { field: 'task.live', op: 'eq', value: 'pending' },
+      ],
+    },
+    actions: [
+      {
+        type: 'require',
+        message: 'Linked commits are not live yet; DONE moves automatically once they deploy',
+      },
+    ],
+  },
 ];

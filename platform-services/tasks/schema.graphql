@@ -129,7 +129,8 @@ type Mutation {
     @requiresScopes(scopes: [["tasks:task:write"]])
   """
   Changes the status, the rank, or both. `after`/`before` name the neighbours to rank between, as on the board after a drag;
-  naming one is enough.
+  naming one is enough. A status change that a TASK_TRANSITION workflow rule blocks fails with the `WORKFLOW_RULE`
+  error code, unless `override` gives a reason; the reason is posted as a comment and recorded in the history.
   """
   tasksMoveTask(
     ref: String!
@@ -137,6 +138,7 @@ type Mutation {
     after: String
     before: String
     agent: String
+    override: String
   ): TasksTask! @requiresScopes(scopes: [["tasks:task:write"]])
   """
   Adds an assignee; with no assignee given, assigns the caller, or the `agent` when one is named.
@@ -172,6 +174,7 @@ type Mutation {
   """
   `conditions` is `{mode: all|any, rules: [{field, op, value}]}`; `actions` is a list like
   `[{type: comment, body: "..."}]`. Text fields take `{{path}}` templates from the trigger's fields.
+  TASK_TRANSITION rules take only `{type: require, message}` actions, and no other trigger takes them.
   """
   tasksCreateAutomation(input: TasksCreateAutomationInput!): TasksAutomation!
     @requiresScopes(scopes: [["tasks:automation:write"]])
@@ -183,6 +186,7 @@ type Mutation {
   tasksDeleteAutomation(id: ID!): Boolean! @requiresScopes(scopes: [["tasks:automation:write"]])
   """
   Evaluates a rule against a past event without changing anything, and says what it would do.
+  A TASK_TRANSITION rule is tested against moving the task `ref` to `to` instead of an event.
   """
   tasksTestAutomation(input: TasksTestAutomationInput!): TasksAutomationTest!
     @requiresScopes(scopes: [["tasks:task:read"]])
@@ -758,6 +762,11 @@ enum TasksAutomationTrigger {
   Linked commits are deployed: every commit linked to the task runs in all of its affected apps.
   """
   TASK_LIVE
+  """
+  A task's status is about to change. Not an event: these workflow rules run before the change is written, and when
+  their conditions match, their `require` actions block it unless the mover gives an override reason.
+  """
+  TASK_TRANSITION
   ALERT_FIRING
   ALERT_RESOLVED
   """
@@ -896,7 +905,12 @@ input TasksTestAutomationInput {
   key: String
   conditions: JSON
   actions: JSON
-  event: ID!
+  """
+  The past event to test against; for TASK_TRANSITION give `ref` and `to` instead.
+  """
+  event: ID
+  ref: String
+  to: TasksStatus
 }
 
 type TasksTaskConnection {

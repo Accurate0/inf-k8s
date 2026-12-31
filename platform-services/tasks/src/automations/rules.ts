@@ -8,6 +8,7 @@ export const TRIGGERS = [
   'task.linked',
   'task.related',
   'task.live',
+  'task.transition',
   'alert.firing',
   'alert.resolved',
   'commit.pushed',
@@ -28,6 +29,8 @@ export const TASK_TRIGGERS: readonly Trigger[] = [
 ];
 
 export const PR_TRIGGERS: readonly Trigger[] = ['pr.opened', 'pr.closed'];
+
+export const TRANSITION: Trigger = 'task.transition';
 
 export const OPERATORS = [
   'eq',
@@ -73,7 +76,8 @@ export type Action =
   | { type: 'label'; add?: string[]; remove?: string[] }
   | { type: 'add_applications'; applications: string[] }
   | { type: 'link_commit' }
-  | { type: 'link_pr' };
+  | { type: 'link_pr' }
+  | { type: 'require'; message: string };
 
 export const ACTION_TYPES = [
   'create_task',
@@ -84,6 +88,7 @@ export const ACTION_TYPES = [
   'add_applications',
   'link_commit',
   'link_pr',
+  'require',
 ] as const;
 
 export interface Definition {
@@ -214,6 +219,14 @@ export function checkActions(value: unknown, trigger: Trigger): Action[] {
     }
 
     const type = oneOf(action.type, ACTION_TYPES, `${where}.type`);
+    if ((type === 'require') !== (trigger === TRANSITION)) {
+      throw invalid(
+        trigger === TRANSITION
+          ? `${where}: task.transition rules only take require actions`
+          : `${where}: require only works on the task.transition trigger`,
+      );
+    }
+
     switch (type) {
       case 'create_task':
         return {
@@ -255,6 +268,8 @@ export function checkActions(value: unknown, trigger: Trigger): Action[] {
           throw invalid(`${where}: link_pr only works on the pr.opened and pr.closed triggers`);
         }
         return { type: 'link_pr' };
+      case 'require':
+        return { type, message: text(action.message, `${where}.message`)! };
       default:
         if (trigger !== 'commit.pushed') {
           throw invalid(`${where}: link_commit only works on the commit.pushed trigger`);

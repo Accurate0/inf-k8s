@@ -1,5 +1,6 @@
 import { Engine } from './automations/engine.ts';
 import { ForgejoAncestry } from './automations/forgejo.ts';
+import { Guards } from './automations/guards.ts';
 import { Automations } from './automations/repo.ts';
 import { Authenticator, parseConfig } from './auth.ts';
 import { RedisBus } from './bus.ts';
@@ -38,16 +39,15 @@ const storage = new S3Storage({
 const pages = new PageStore(db, bus, storage, store);
 
 const forgejo = env('FORGEJO_URL').replace(/\/+$/, '');
-const engine = new Engine(
-  db,
-  pool,
-  store,
-  new ForgejoAncestry(forgejo, process.env.FORGEJO_TOKEN),
-  { commitURL: (repository, sha) => `${forgejo}/${repository}/commit/${sha}` },
-);
-const automations = new Automations(db);
+const ancestry = new ForgejoAncestry(forgejo, process.env.FORGEJO_TOKEN);
+const engine = new Engine(db, pool, store, ancestry, {
+  commitURL: (repository, sha) => `${forgejo}/${repository}/commit/${sha}`,
+});
+const guards = new Guards(db, store, ancestry);
+store.setGuard(guards);
+const automations = new Automations(db, () => guards.invalidate());
 
-const schema = executableSchema(resolvers(store, bus, pages, { automations, engine }));
+const schema = executableSchema(resolvers(store, bus, pages, { automations, engine, guards }));
 const auth = new Authenticator(parseConfig(process.env.SUBGRAPH_AUTH));
 const port = Number(env('PORT', '4000'));
 

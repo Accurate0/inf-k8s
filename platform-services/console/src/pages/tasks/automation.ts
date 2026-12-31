@@ -10,6 +10,7 @@ export const TRIGGER_LABEL: Record<string, string> = {
   TASK_ASSIGNED: 'Task assigned',
   TASK_LINKED: 'Link added',
   TASK_LIVE: 'Linked commits are deployed',
+  TASK_TRANSITION: 'Status about to change',
   ALERT_FIRING: 'Alert firing',
   ALERT_RESOLVED: 'Alert resolved',
   COMMIT_PUSHED: 'Commit pushed',
@@ -27,6 +28,10 @@ export const TASK_TRIGGERS = new Set([
   'TASK_LINKED',
   'TASK_LIVE',
 ]);
+
+export const TRANSITION = 'TASK_TRANSITION';
+
+export const isWorkflowRule = (trigger: string) => trigger === TRANSITION;
 
 export const OPERATORS = [
   { op: 'eq', label: 'is' },
@@ -53,16 +58,21 @@ export const ACTION_LABEL: Record<string, string> = {
   add_applications: 'Add affected apps',
   link_commit: 'Link the commit',
   link_pr: 'Link the pull request',
+  require: 'Block the move',
 };
 
 export const PR_TRIGGERS = new Set(['PR_OPENED', 'PR_CLOSED']);
 
 export const actionFits = (type: string, trigger: string) =>
-  type === 'link_commit'
-    ? trigger === 'COMMIT_PUSHED'
-    : type === 'link_pr'
-      ? PR_TRIGGERS.has(trigger)
-      : true;
+  isWorkflowRule(trigger)
+    ? type === 'require'
+    : type === 'require'
+      ? false
+      : type === 'link_commit'
+        ? trigger === 'COMMIT_PUSHED'
+        : type === 'link_pr'
+          ? PR_TRIGGERS.has(trigger)
+          : true;
 
 export const ACTION_TYPES = Object.keys(ACTION_LABEL);
 
@@ -102,6 +112,8 @@ export function describeAction(action: Record<string, unknown>): string {
       return 'link the commit';
     case 'link_pr':
       return 'link the pull request';
+    case 'require':
+      return `block: ${String(action.message ?? '')}`;
     default:
       return String(action.type);
   }

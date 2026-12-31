@@ -5,6 +5,7 @@ import Fastify from 'fastify';
 import { graphql } from 'graphql';
 import { Engine } from '../src/automations/engine.ts';
 import type { Ancestry } from '../src/automations/forgejo.ts';
+import { Guards } from '../src/automations/guards.ts';
 import { Automations } from '../src/automations/repo.ts';
 import { sql } from 'drizzle-orm';
 import {
@@ -26,6 +27,7 @@ const HEAD = 'c'.repeat(40);
 let env: Awaited<ReturnType<typeof fresh>>;
 let engine: Engine;
 let automations: Automations;
+let guards: Guards;
 const ancestors = new Set<string>();
 
 const ancestry: Ancestry = {
@@ -38,7 +40,9 @@ before(async () => {
     engine = new Engine(env.db, env.pool, env.store, ancestry, {
       commitURL: (repository, sha) => `https://git.example/${repository}/commit/${sha}`,
     });
-    automations = new Automations(env.db);
+    guards = new Guards(env.db, env.store, ancestry, 0);
+    env.store.setGuard(guards);
+    automations = new Automations(env.db, () => guards.invalidate());
   }
 });
 
@@ -101,11 +105,14 @@ test('every board gets the default rules once', { skip }, async () => {
     'pr.opened',
     'task.live',
     'task.related',
+    'task.transition',
+    'task.transition',
+    'task.transition',
   ]);
 
   await automations.delete(rules[0]!.id);
   await engine.tick();
-  assert.equal((await automations.list('k8s')).length, 7);
+  assert.equal((await automations.list('k8s')).length, 10);
 });
 
 test('boards seeded before a default existed get only the new ones', { skip }, async () => {
@@ -117,9 +124,12 @@ test('boards seeded before a default existed get only the new ones', { skip }, a
 
   const names = (await automations.list('old')).map((rule) => rule.name).sort();
   assert.deepEqual(names, [
+    'Assignee before IN_PROGRESS',
     'Cancel duplicates',
     'Cancel when a Renovate PR closes',
+    'DONE only when live',
     'Done when a Renovate PR merges',
+    'Evidence before REVIEW',
     'Task from a Renovate PR',
   ]);
 });
@@ -299,10 +309,11 @@ test(
   'a task in review goes done once its commits run in every affected app',
   { skip },
   async () => {
-    const task = await add('ship it', { applications: ['tasks', 'console'], status: 'review' });
+    const task = await add('ship it', { applications: ['tasks', 'console'] });
     const ref = `k8s-${task.number}`;
     await env.store.addLink(ref, { kind: 'commit', ref: `anurag/k8s@${SHA_A}` }, me);
     await env.store.addLink(ref, { kind: 'commit', ref: `anurag/tasks@${SHA_B}` }, me);
+    await env.store.moveTask(ref, 'review', {}, me);
     ancestors.add(`anurag/k8s:${HEAD}:${SHA_A}`);
     ancestors.add(`anurag/tasks:${HEAD}:${SHA_B}`);
 
@@ -330,7 +341,11 @@ test(
 );
 
 test('a task already live goes done when it later reaches review', { skip }, async () => {
-  const task = await add('late review', { applications: ['tasks'], status: 'in_progress' });
+  const task = await add('late review', {
+    applications: ['tasks'],
+    status: 'in_progress',
+    assignees: [{ kind: 'user', name: 'anurag' }],
+  });
   const ref = `k8s-${task.number}`;
   await env.store.addLink(ref, { kind: 'commit', ref: `anurag/k8s@${SHA_A}` }, me);
   ancestors.add(`anurag/k8s:${HEAD}:${SHA_A}`);
@@ -346,9 +361,10 @@ test('a task already live goes done when it later reaches review', { skip }, asy
 });
 
 test('a commit not yet running keeps the task in review', { skip }, async () => {
-  const task = await add('not yet', { applications: ['tasks'], status: 'review' });
+  const task = await add('not yet', { applications: ['tasks'] });
   const ref = `k8s-${task.number}`;
   await env.store.addLink(ref, { kind: 'commit', ref: `anurag/k8s@${SHA_A}` }, me);
+  await env.store.moveTask(ref, 'review', {}, me);
 
   await live([{ repository: 'anurag/k8s', sha: HEAD }]);
   await engine.tick();
@@ -382,6 +398,7 @@ test('task rules act on the task, and never re-trigger themselves', { skip }, as
   );
 
   const task = await add('ping pong');
+  await env.store.addComment(`k8s-${task.number}`, 'ready for a look', me);
   await env.store.moveTask(`k8s-${task.number}`, 'review', {}, me);
   for (let round = 0; round < 15; round += 1) {
     await engine.tick();
@@ -506,7 +523,7 @@ test('hooks check credentials, parse sources and dedupe', { skip }, async () => 
 
 test('rules are managed over graphql with the automation scope', { skip }, async () => {
   const schema = executableSchema(
-    resolvers(env.store, env.bus, env.pages, { automations, engine }),
+    resolvers(env.store, env.bus, env.pages, { automations, engine, guards }),
   );
   const run = (source: string, variableValues: Record<string, unknown>, scopes: string[]) =>
     graphql({
@@ -573,7 +590,7 @@ test('rules are managed over graphql with the automation scope', { skip }, async
     tasks: [{ ref: `k8s-${bug.number}` }],
     event: { trigger: 'TASK_CREATED', summary: `k8s-${bug.number} created by anurag` },
   });
-  assert.equal((listed.data!.tasksAutomationTriggers as unknown[]).length, 12);
+  assert.equal((listed.data!.tasksAutomationTriggers as unknown[]).length, 13);
 
   const [event] = await automations.events('task.created', 1);
   const tested = await run(
@@ -640,11 +657,14 @@ test(
   async () => {
     const rules = await automations.list('k8s');
     assert.deepEqual(rules.map((rule) => rule.slug).sort(), [
+      'assignee-before-in-progress',
       'bug-from-a-firing-alert',
       'cancel-duplicates',
       'cancel-when-a-renovate-pr-closes',
+      'done-only-when-live',
       'done-when-a-renovate-pr-merges',
       'done-when-live',
+      'evidence-before-review',
       'link-commits-that-mention-a-task',
       'note-a-resolved-alert',
       'task-from-a-renovate-pr',

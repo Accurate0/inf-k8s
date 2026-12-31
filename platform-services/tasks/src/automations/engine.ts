@@ -1,7 +1,6 @@
 import { and, asc, count, eq, gt, gte, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 import type pg from 'pg';
 import type { Db } from '../db.ts';
-import { forgejoTarget } from '../links.ts';
 import { AUTOMATION_USER, type Caller, parseRef, type Store, type TaskView } from '../store.ts';
 import {
   type Automation,
@@ -23,6 +22,7 @@ import {
 } from '../tables.ts';
 import { DEFAULT_RULES } from './defaults.ts';
 import type { Ancestry } from './forgejo.ts';
+import { liveness } from './liveness.ts';
 import {
   type Action,
   type CreateTaskAction,
@@ -35,6 +35,7 @@ import {
   TASK_TRIGGERS,
   type Trigger,
 } from './rules.ts';
+import { snapshot } from './snapshot.ts';
 import type { Head, IncomingEvent } from './sources.ts';
 
 export interface ActionOutcome {
@@ -341,12 +342,12 @@ export class Engine {
         continue;
       }
 
-      const snapshot = await this.#snapshot(view);
+      const task = await snapshot(this.#store, view);
       incoming.push({
         trigger,
         dedupeKey: `task-event:${event.id}`,
-        summary: `${snapshot.ref} ${trigger.slice(5)} by ${event.actor}`,
-        payload: { task: snapshot, actor: event.actor, change: this.#change(event.kind, detail) },
+        summary: `${task.ref} ${trigger.slice(5)} by ${event.actor}`,
+        payload: { task, actor: event.actor, change: this.#change(event.kind, detail) },
       });
     }
 
@@ -381,22 +382,6 @@ export class Engine {
       default:
         return {};
     }
-  }
-
-  async #snapshot(view: TaskView): Promise<Record<string, unknown> & { ref: string }> {
-    const parent = view.parentId ? await this.#store.taskById(view.parentId) : undefined;
-    return {
-      ref: refOf(view),
-      board: view.boardKey,
-      title: view.title,
-      type: upper(view.type),
-      status: upper(view.status),
-      priority: upper(view.priority),
-      labels: view.labels,
-      applications: view.applications,
-      assignees: view.assignees.map((assignee) => assignee.name),
-      parent: parent ? refOf(parent) : '',
-    };
   }
 
   async #pending(): Promise<AutomationEvent[]> {
@@ -762,6 +747,9 @@ export class Engine {
         return done(true, { pr: pr.ref });
       }
 
+      case 'require':
+        return done(false);
+
       case 'link_commit': {
         const commit = payload.commit as
           { repository?: string; sha?: string; title?: string } | undefined;
@@ -832,51 +820,16 @@ export class Engine {
 
   async #checkLive(taskId: string): Promise<void> {
     const view = await this.#store.taskById(taskId);
-    if (!view || ['done', 'cancelled'].includes(view.status) || !view.applications.length) {
+    if (!view || ['done', 'cancelled'].includes(view.status)) {
       return;
     }
 
-    const commits = (await this.#store.links(view.id)).flatMap((link) => {
-      if (link.role !== 'work') {
-        return [];
-      }
-      const target = forgejoTarget(link);
-      return target?.kind === 'commit' ? [{ repository: target.repo, sha: target.value }] : [];
-    });
-    if (!commits.length) {
+    const { state, commits, heads } = await liveness(this.#db, this.#store, this.#ancestry, view);
+    if (state !== 'live') {
       return;
     }
 
-    const states = await this.#db
-      .select()
-      .from(automationState)
-      .where(
-        inArray(
-          automationState.key,
-          view.applications.map((name) => `app:${name}`),
-        ),
-      );
-    if (states.length < view.applications.length) {
-      return;
-    }
-
-    const heads = new Map(states.map((state) => [state.key.slice(4), state.value as Head[]]));
-    let checked = 0;
-    for (const commit of commits) {
-      for (const appHeads of heads.values()) {
-        for (const head of appHeads.filter((entry) => entry.repository === commit.repository)) {
-          if (!(await this.#ancestry.contains(commit.repository, head.sha, commit.sha))) {
-            return;
-          }
-          checked += 1;
-        }
-      }
-    }
-    if (!checked) {
-      return;
-    }
-
-    const snapshot = await this.#snapshot(view);
+    const task = await snapshot(this.#store, view);
     const commitURL = this.#commitURL;
     const described = [...heads.values()].flat().map((head) => {
       const label = `${head.repository}@${head.sha.slice(0, 8)}`;
@@ -887,9 +840,9 @@ export class Engine {
       {
         trigger: 'task.live',
         dedupeKey: `task-live:${view.id}:${view.status}:${shas.join(',')}`,
-        summary: `${snapshot.ref}: linked commits deployed in ${[...heads.keys()].join(', ')}`,
+        summary: `${task.ref}: linked commits deployed in ${[...heads.keys()].join(', ')}`,
         payload: {
-          task: snapshot,
+          task,
           app: [...heads.keys()].join(', '),
           heads: [...new Set(described)],
           revisions: [...heads.values()].flat(),

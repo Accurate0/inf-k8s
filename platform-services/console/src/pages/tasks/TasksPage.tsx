@@ -41,6 +41,7 @@ import { PeopleTab } from './PeopleTab';
 import { SearchTab } from './SearchTab';
 import { SimilarTasks } from './SimilarTasks';
 import { TaskList } from './TaskList';
+import { useMove } from './workflow';
 
 const moveTask = graphql`
   mutation TasksPageMoveMutation(
@@ -48,8 +49,9 @@ const moveTask = graphql`
     $status: TasksStatus
     $after: String
     $before: String
+    $override: String
   ) {
-    tasksMoveTask(ref: $ref, status: $status, after: $after, before: $before) {
+    tasksMoveTask(ref: $ref, status: $status, after: $after, before: $before, override: $override) {
       ...task_card
     }
   }
@@ -471,7 +473,7 @@ function Board({
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [dragging, setDragging] = useState<string | null>(null);
   const [target, setTarget] = useState<Target | null>(null);
-  const move = useAction<TasksPageMoveMutation>(moveTask, WRITE);
+  const move = useMove<TasksPageMoveMutation>(moveTask, WRITE);
   useBoardEvents(board.key, refresh);
 
   const shown = useMemo(() => [...tasks].sort(byRank), [tasks]);

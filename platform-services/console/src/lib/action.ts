@@ -15,19 +15,27 @@ export function useAction<T extends MutationParameters>(
     variables: T['variables'],
     done: string,
     onDone?: (response: T['response']) => void,
+    onFailed?: (error: Error) => boolean,
   ) =>
     commit({
       variables,
       onCompleted: (response, errors) => {
         if (errors?.length) {
-          toast('error', errors.map((e) => e.message).join('; '));
+          const message = errors.map((e) => e.message).join('; ');
+          if (!onFailed?.(new Error(message))) {
+            toast('error', message);
+          }
           return;
         }
 
         toast('ok', done);
         onDone?.(response);
       },
-      onError: (error) => toast('error', error.message),
+      onError: (error) => {
+        if (!onFailed?.(error)) {
+          toast('error', error.message);
+        }
+      },
     });
 
   return { run, busy, allowed, denied: allowed ? undefined : `needs the ${scope} scope` };

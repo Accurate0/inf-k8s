@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Pencil, Plus, Zap } from 'lucide-react';
+import { ChevronDown, ChevronRight, Pencil, Plus, ShieldCheck, Zap } from 'lucide-react';
 import { Suspense, useCallback, useState } from 'react';
 import { graphql, useLazyLoadQuery } from 'react-relay';
 import { Link } from 'react-router';
@@ -10,7 +10,13 @@ import type { AutomationsTabQuery } from './__generated__/AutomationsTabQuery.gr
 import type { AutomationsTabRunsQuery } from './__generated__/AutomationsTabRunsQuery.graphql';
 import type { AutomationsTabToggleMutation } from './__generated__/AutomationsTabToggleMutation.graphql';
 import { AutomationEditor, type Saved, type TriggerInfo } from './AutomationEditor';
-import { AUTOMATION_WRITE, describeAction, triggerLabel } from './automation';
+import {
+  AUTOMATION_WRITE,
+  describeAction,
+  isWorkflowRule,
+  TRANSITION,
+  triggerLabel,
+} from './automation';
 
 const toggle = graphql`
   mutation AutomationsTabToggleMutation($input: TasksUpdateAutomationInput!) {
@@ -24,7 +30,7 @@ const toggle = graphql`
 export function AutomationsTab({ board }: { board: string }) {
   const [bump, setBump] = useState(0);
   const refresh = useCallback(() => setBump((n) => n + 1), []);
-  const [editing, setEditing] = useState<string | 'new' | null>(null);
+  const [editing, setEditing] = useState<string | 'new' | 'new-workflow' | null>(null);
 
   const data = useLazyLoadQuery<AutomationsTabQuery>(
     graphql`
@@ -59,6 +65,8 @@ export function AutomationsTab({ board }: { board: string }) {
   );
 
   const rules = data.tasksAutomations ?? [];
+  const workflow = rules.filter((rule) => isWorkflowRule(rule.trigger));
+  const automations = rules.filter((rule) => !isWorkflowRule(rule.trigger));
   const triggers: readonly TriggerInfo[] = data.tasksAutomationTriggers ?? [];
   const create = useAction<AutomationsTabToggleMutation>(toggle, AUTOMATION_WRITE);
   const done = () => {
@@ -66,59 +74,95 @@ export function AutomationsTab({ board }: { board: string }) {
     refresh();
   };
 
+  const list = (shown: readonly Rule[], empty: string) =>
+    shown.length ? (
+      <Card>
+        <ul className="divide-y divide-line">
+          {shown.map((rule) =>
+            editing === rule.id ? (
+              <li key={rule.id} className="p-4">
+                <AutomationEditor
+                  board={board}
+                  triggers={triggers}
+                  saved={rule as Saved}
+                  onDone={done}
+                />
+              </li>
+            ) : (
+              <RuleRow
+                key={rule.id}
+                rule={rule}
+                triggers={triggers}
+                onEdit={() => setEditing(rule.id)}
+              />
+            ),
+          )}
+        </ul>
+      </Card>
+    ) : (
+      <Card>
+        <Empty>{empty}</Empty>
+      </Card>
+    );
+
   return (
     <div className="grid gap-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="max-w-3xl text-sm text-muted">
-          Rules act on this board's tasks when something happens: a task changes, a commit names a
-          task, an app finishes deploying, or an alert fires. Each rule checks its conditions
-          against the event, then runs its actions in order.
-        </p>
-        <Button
-          variant="primary"
-          className="ml-auto"
-          disabled={!create.allowed}
-          title={create.denied}
-          onClick={() => setEditing('new')}
-        >
-          <Plus className="size-4" />
-          New automation
-        </Button>
-      </div>
+      <section className="grid gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="max-w-3xl">
+            <h3 className="text-sm font-semibold">Workflow rules</h3>
+            <p className="text-sm text-muted">
+              Checked before a task's status changes. When a rule's conditions hold, the move is
+              refused with its message, unless whoever moves it gives a reason to override, which is
+              posted as a comment.
+            </p>
+          </div>
+          <Button
+            className="ml-auto"
+            disabled={!create.allowed}
+            title={create.denied}
+            onClick={() => setEditing('new-workflow')}
+          >
+            <Plus className="size-4" />
+            New workflow rule
+          </Button>
+        </div>
 
-      {editing === 'new' ? (
-        <AutomationEditor board={board} triggers={triggers} onDone={done} />
-      ) : null}
+        {editing === 'new-workflow' ? (
+          <AutomationEditor board={board} triggers={triggers} trigger={TRANSITION} onDone={done} />
+        ) : null}
 
-      {rules.length ? (
-        <Card>
-          <ul className="divide-y divide-line">
-            {rules.map((rule) =>
-              editing === rule.id ? (
-                <li key={rule.id} className="p-4">
-                  <AutomationEditor
-                    board={board}
-                    triggers={triggers}
-                    saved={rule as Saved}
-                    onDone={done}
-                  />
-                </li>
-              ) : (
-                <RuleRow
-                  key={rule.id}
-                  rule={rule}
-                  triggers={triggers}
-                  onEdit={() => setEditing(rule.id)}
-                />
-              ),
-            )}
-          </ul>
-        </Card>
-      ) : (
-        <Card>
-          <Empty>No automations on this board yet.</Empty>
-        </Card>
-      )}
+        {list(workflow, 'No workflow rules on this board.')}
+      </section>
+
+      <section className="grid gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="max-w-3xl">
+            <h3 className="text-sm font-semibold">Automations</h3>
+            <p className="text-sm text-muted">
+              Rules act on this board's tasks when something happens: a task changes, a commit names
+              a task, an app finishes deploying, or an alert fires. Each rule checks its conditions
+              against the event, then runs its actions in order.
+            </p>
+          </div>
+          <Button
+            variant="primary"
+            className="ml-auto"
+            disabled={!create.allowed}
+            title={create.denied}
+            onClick={() => setEditing('new')}
+          >
+            <Plus className="size-4" />
+            New automation
+          </Button>
+        </div>
+
+        {editing === 'new' ? (
+          <AutomationEditor board={board} triggers={triggers} onDone={done} />
+        ) : null}
+
+        {list(automations, 'No automations on this board yet.')}
+      </section>
     </div>
   );
 }
@@ -138,19 +182,26 @@ function RuleRow({
   const update = useAction<AutomationsTabToggleMutation>(toggle, AUTOMATION_WRITE);
   const actions = Array.isArray(rule.actions) ? (rule.actions as Record<string, unknown>[]) : [];
   const description = triggers.find((t) => t.trigger === rule.trigger)?.description;
+  const workflow = isWorkflowRule(rule.trigger);
 
   return (
     <li className={cn(!rule.enabled && 'bg-subtle/40')}>
       <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-        <button
-          type="button"
-          onClick={() => setOpen((o) => !o)}
-          className="text-muted hover:text-fg"
-          aria-label={open ? 'hide runs' : 'show runs'}
-        >
-          {open ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
-        </button>
-        <Zap className={cn('size-4', rule.enabled ? 'text-warn' : 'text-muted')} />
+        {workflow ? (
+          <ShieldCheck className={cn('size-4', rule.enabled ? 'text-accent' : 'text-muted')} />
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => setOpen((o) => !o)}
+              className="text-muted hover:text-fg"
+              aria-label={open ? 'hide runs' : 'show runs'}
+            >
+              {open ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
+            </button>
+            <Zap className={cn('size-4', rule.enabled ? 'text-warn' : 'text-muted')} />
+          </>
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className={cn('font-medium', !rule.enabled && 'text-muted')}>{rule.name}</span>
@@ -160,19 +211,21 @@ function RuleRow({
             >
               {rule.slug}
             </span>
-            <Tag>{triggerLabel(rule.trigger)}</Tag>
+            {workflow ? null : <Tag>{triggerLabel(rule.trigger)}</Tag>}
           </div>
           <p className="mt-0.5 truncate text-xs text-muted" title={description}>
             {actions.map(describeAction).join(' → ') || 'no actions'}
           </p>
         </div>
-        <span
-          className="text-xs text-muted"
-          title={rule.lastRunAt ? absolute(rule.lastRunAt) : undefined}
-        >
-          {rule.runCount} {rule.runCount === 1 ? 'run' : 'runs'}
-          {rule.lastRunAt ? ` · last ${ago(rule.lastRunAt)}` : ''}
-        </span>
+        {workflow ? null : (
+          <span
+            className="text-xs text-muted"
+            title={rule.lastRunAt ? absolute(rule.lastRunAt) : undefined}
+          >
+            {rule.runCount} {rule.runCount === 1 ? 'run' : 'runs'}
+            {rule.lastRunAt ? ` · last ${ago(rule.lastRunAt)}` : ''}
+          </span>
+        )}
         <EnabledSwitch
           enabled={rule.enabled}
           busy={update.busy}
@@ -190,7 +243,7 @@ function RuleRow({
           Edit
         </Button>
       </div>
-      {open ? (
+      {open && !workflow ? (
         <div className="border-t border-line bg-subtle/30 px-4 py-3">
           <Suspense fallback={<Spinner label="runs" />}>
             <Runs id={rule.id} />

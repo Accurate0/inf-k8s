@@ -37,6 +37,37 @@ const TASK: Field[] = [
   { path: 'actor', description: 'Who made the change', example: 'anurag/claude-code' },
 ];
 
+const TRANSITION: Field[] = [
+  ...TASK,
+  {
+    path: 'change.from',
+    description: 'The status before; empty when the task is being created',
+    example: 'IN_PROGRESS',
+    values: STATUSES,
+  },
+  {
+    path: 'change.to',
+    description: 'The status it is moving to',
+    example: 'REVIEW',
+    values: STATUSES,
+  },
+  { path: 'task.assigneeCount', description: 'How many assignees it has', example: '0' },
+  {
+    path: 'task.linkCount',
+    description: 'How many work links it has; CAUSE links do not count',
+    example: '1',
+  },
+  { path: 'task.commentCount', description: 'How many comments it has', example: '0' },
+  { path: 'task.commitCount', description: 'How many work commit links it has', example: '2' },
+  {
+    path: 'task.live',
+    description:
+      "live once every work commit runs in all of the task's affected apps, pending until then, none with no work commits or no affected apps",
+    example: 'pending',
+    values: ['live', 'pending', 'none'],
+  },
+];
+
 const ALERT: Field[] = [
   { path: 'alert.labels.alertname', description: 'The alert name', example: 'KubePodCrashLooping' },
   {
@@ -190,6 +221,7 @@ export const CATALOG: Record<Trigger, Field[]> = {
     { path: 'change.other', description: 'The other task', example: 'k8s-12' },
   ],
   'task.live': [...TASK, ...LIVE],
+  'task.transition': TRANSITION,
   'alert.firing': ALERT,
   'alert.resolved': ALERT,
   'commit.pushed': COMMIT,
@@ -206,6 +238,8 @@ export const TRIGGER_DESCRIPTIONS: Record<Trigger, string> = {
   'task.related':
     'A task gains a relation to another: blocked by, duplicates, relates to, caused by or clones',
   'task.live': "Every commit linked to a task is deployed in all of the task's affected apps",
+  'task.transition':
+    "A task's status is about to change; require actions block the move unless the mover gives an override reason",
   'alert.firing': 'Alertmanager reports an alert firing',
   'alert.resolved': 'Alertmanager reports an alert resolved',
   'commit.pushed': 'A commit lands on the default branch of a repository with the webhook',

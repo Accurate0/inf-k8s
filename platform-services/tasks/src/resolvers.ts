@@ -1,7 +1,8 @@
 import { CATALOG, TRIGGER_DESCRIPTIONS } from './automations/catalog.ts';
 import type { Engine } from './automations/engine.ts';
+import type { Guards } from './automations/guards.ts';
 import type { AutomationInput, Automations } from './automations/repo.ts';
-import { checkDefinition, TRIGGERS, type Trigger } from './automations/rules.ts';
+import { checkDefinition, TRANSITION, TRIGGERS, type Trigger } from './automations/rules.ts';
 import type { BoardEvent, Bus, SpaceEvent } from './bus.ts';
 import { taskLists } from './loaders.ts';
 import type { PageFilter, PageHit, PageStore, PageView } from './pages/store.ts';
@@ -145,6 +146,7 @@ function targets(links: Link[], kind: 'commit' | 'pr') {
 export interface AutomationServices {
   automations: Automations;
   engine: Engine;
+  guards: Guards;
 }
 
 const triggerName = (trigger: string) => trigger.replace('.', '_').toUpperCase();
@@ -711,7 +713,14 @@ export function resolvers(
         ),
       tasksMoveTask: async (
         _,
-        args: { ref: string; status?: string; after?: string; before?: string; agent?: string },
+        args: {
+          ref: string;
+          status?: string;
+          after?: string;
+          before?: string;
+          agent?: string;
+          override?: string | null;
+        },
         context,
       ) =>
         task(
@@ -720,6 +729,7 @@ export function resolvers(
             args.status ? lower<Status>(args.status) : undefined,
             { after: args.after, before: args.before },
             caller(context, args.agent),
+            args.override,
           ),
         ),
       tasksAssign: async (
@@ -820,10 +830,16 @@ export function resolvers(
       tasksTestAutomation: async (
         _,
         args: {
-          input: AutomationArgs & { id?: string | null; board?: string | null; event: string };
+          input: AutomationArgs & {
+            id?: string | null;
+            board?: string | null;
+            event?: string | null;
+            ref?: string | null;
+            to?: string | null;
+          };
         },
       ) => {
-        const { automations, engine } = automationsOf();
+        const { automations, engine, guards } = automationsOf();
         const input = args.input;
         const saved = input.id
           ? await automations.get(decodeId(input.id, 'automation'))
@@ -847,20 +863,38 @@ export function resolvers(
           conditions: input.conditions === undefined ? saved?.conditions : input.conditions,
           actions: input.actions === undefined ? saved?.actions : input.actions,
         });
-        const event = await automations.event(numericId(input.event, 'automation-event'));
-        if (!event) {
-          throw notFound('automation event');
-        }
-        if (event.trigger !== definition.trigger) {
-          throw invalid(
-            `that event is ${triggerName(event.trigger)}, not ${triggerName(definition.trigger)}`,
-          );
-        }
+        const result = await (async () => {
+          if (definition.trigger === TRANSITION) {
+            if (!input.ref || !input.to) {
+              throw invalid(
+                'a TASK_TRANSITION rule is tested with a task ref and a status to move to',
+              );
+            }
+            const view = await required(store.task(input.ref), `task ${input.ref}`);
+            if (view.boardId !== boardId) {
+              throw invalid(`${input.ref} is not on the rule's board`);
+            }
+            return guards.dryRun(definition, view, lower<Status>(input.to));
+          }
 
-        const result = await engine.dryRun(
-          { boardId, name: saved?.name ?? 'test', slug: saved?.slug ?? 'test', ...definition },
-          event.id,
-        );
+          if (!input.event) {
+            throw invalid('give an event to test against');
+          }
+          const event = await automations.event(numericId(input.event, 'automation-event'));
+          if (!event) {
+            throw notFound('automation event');
+          }
+          if (event.trigger !== definition.trigger) {
+            throw invalid(
+              `that event is ${triggerName(event.trigger)}, not ${triggerName(definition.trigger)}`,
+            );
+          }
+
+          return engine.dryRun(
+            { boardId, name: saved?.name ?? 'test', slug: saved?.slug ?? 'test', ...definition },
+            event.id,
+          );
+        })();
         return {
           matched: result?.matched ?? false,
           status: (result?.status ?? 'skipped').toUpperCase(),

@@ -40,9 +40,11 @@ function checkName(name: string | null | undefined): string {
 
 export class Automations {
   readonly #db: Db;
+  readonly #changed: () => void;
 
-  constructor(db: Db) {
+  constructor(db: Db, changed: () => void = () => {}) {
     this.#db = db;
+    this.#changed = changed;
   }
 
   async list(board: string): Promise<Automation[]> {
@@ -93,6 +95,7 @@ export class Automations {
           createdBy: actorOf(caller),
         })
         .returning();
+      this.#changed();
       return row!;
     } catch (error) {
       if (isUnique(error)) {
@@ -132,6 +135,7 @@ export class Automations {
         })
         .where(eq(automations.id, id))
         .returning();
+      this.#changed();
       return row!;
     } catch (error) {
       if (isUnique(error)) {
@@ -150,6 +154,7 @@ export class Automations {
       .delete(automations)
       .where(eq(automations.id, id))
       .returning({ id: automations.id });
+    this.#changed();
     return removed.length > 0;
   }
 

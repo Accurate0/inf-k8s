@@ -67,6 +67,7 @@ import {
   useBoardEvents,
   WRITE,
 } from './task';
+import { useMove } from './workflow';
 
 const detailFragment = graphql`
   fragment TaskPage_detail on TasksTask {
@@ -181,8 +182,8 @@ const updateTask = graphql`
 `;
 
 const moveTask = graphql`
-  mutation TaskPageMoveMutation($ref: String!, $status: TasksStatus!) {
-    tasksMoveTask(ref: $ref, status: $status) {
+  mutation TaskPageMoveMutation($ref: String!, $status: TasksStatus!, $override: String) {
+    tasksMoveTask(ref: $ref, status: $status, override: $override) {
       ...TaskPage_detail
       ...task_card
     }
@@ -459,7 +460,7 @@ function DetailView({
 }
 
 function StatusPicker({ task }: { task: Detail }) {
-  const move = useAction<TaskPageMoveMutation>(moveTask, WRITE);
+  const move = useMove<TaskPageMoveMutation>(moveTask, WRITE);
   const clone = useAction<TaskPageCloneMutation>(cloneTask, WRITE);
   const navigate = useNavigate();
 

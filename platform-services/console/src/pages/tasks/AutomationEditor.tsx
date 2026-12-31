@@ -13,6 +13,7 @@ import type { AutomationEditorEventsQuery } from './__generated__/AutomationEdit
 import type {
   AutomationEditorTestMutation,
   AutomationEditorTestMutation$data,
+  TasksStatus,
 } from './__generated__/AutomationEditorTestMutation.graphql';
 import type {
   AutomationEditorUpdateMutation,
@@ -23,6 +24,7 @@ import {
   ACTION_TYPES,
   actionFits,
   AUTOMATION_WRITE,
+  isWorkflowRule,
   joinList,
   LIST_OPERATORS,
   OPERATORS,
@@ -31,6 +33,7 @@ import {
   splitList,
   STATUS_VALUES,
   TASK_TRIGGERS,
+  TRANSITION,
   triggerLabel,
   TYPE_VALUES,
   UNARY_OPERATORS,
@@ -120,15 +123,18 @@ const LIST_KEYS = new Set(['labels', 'applications', 'add', 'remove']);
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-function fromSaved(saved: Saved | undefined): Draft {
+const blankAction = (trigger: string): ActionDraft =>
+  isWorkflowRule(trigger) ? { type: 'require', message: '' } : { type: 'comment', body: '' };
+
+function fromSaved(saved: Saved | undefined, trigger: string): Draft {
   if (!saved) {
     return {
       name: '',
-      trigger: 'TASK_STATUS',
+      trigger,
       key: '',
       mode: 'all',
-      conditions: [],
-      actions: [{ type: 'comment', body: '' }],
+      conditions: isWorkflowRule(trigger) ? [{ field: 'change.to', op: 'eq', value: '' }] : [],
+      actions: [blankAction(trigger)],
     };
   }
 
@@ -192,21 +198,25 @@ export function AutomationEditor({
   board,
   triggers,
   saved,
+  trigger = 'TASK_STATUS',
   onDone,
 }: {
   board: string;
   triggers: readonly TriggerInfo[];
   saved?: Saved;
+  trigger?: string;
   onDone: () => void;
 }) {
-  const [draft, setDraft] = useState<Draft>(() => fromSaved(saved));
+  const [draft, setDraft] = useState<Draft>(() => fromSaved(saved, trigger));
   const create = useAction<AutomationEditorCreateMutation>(createAutomation, AUTOMATION_WRITE);
   const update = useAction<AutomationEditorUpdateMutation>(updateAutomation, AUTOMATION_WRITE);
   const remove = useAction<AutomationEditorDeleteMutation>(deleteAutomation, AUTOMATION_WRITE);
   const info = triggers.find((t) => t.trigger === draft.trigger);
   const fields = info?.fields ?? [];
   const taskTrigger = TASK_TRIGGERS.has(draft.trigger);
-  const keyed = draft.actions.some((action) => action.type === 'create_task') || !taskTrigger;
+  const workflow = isWorkflowRule(draft.trigger);
+  const keyed =
+    !workflow && (draft.actions.some((action) => action.type === 'create_task') || !taskTrigger);
 
   const set = (changes: Partial<Draft>) => setDraft((current) => ({ ...current, ...changes }));
   const setCondition = (index: number, changes: Partial<ConditionDraft>) =>
@@ -247,7 +257,7 @@ export function AutomationEditor({
 
   return (
     <Card
-      title={saved ? `Edit ${saved.name}` : 'New automation'}
+      title={saved ? `Edit ${saved.name}` : workflow ? 'New workflow rule' : 'New automation'}
       actions={
         <Button variant="ghost" onClick={onDone} aria-label="close">
           <X className="size-4" />
@@ -275,14 +285,15 @@ export function AutomationEditor({
           <Labeled label="When">
             <select
               value={draft.trigger}
-              onChange={(e) =>
+              onChange={(e) => {
+                const actions = draft.actions.filter((action) =>
+                  actionFits(String(action.type), e.target.value),
+                );
                 set({
                   trigger: e.target.value,
-                  actions: draft.actions.filter((action) =>
-                    actionFits(String(action.type), e.target.value),
-                  ),
-                })
-              }
+                  actions: actions.length ? actions : [blankAction(e.target.value)],
+                });
+              }}
               className={cn(inputClass, 'w-56')}
             >
               {triggers.map((t) => (
@@ -361,9 +372,7 @@ export function AutomationEditor({
             variant="ghost"
             className="mt-2"
             disabled={draft.actions.length >= 10}
-            onClick={() =>
-              set({ actions: [...draft.actions, { type: 'comment', body: '' } as ActionDraft] })
-            }
+            onClick={() => set({ actions: [...draft.actions, blankAction(draft.trigger)] })}
           >
             <Plus className="size-3.5" />
             Action
@@ -388,9 +397,13 @@ export function AutomationEditor({
 
         <Fields fields={fields} />
 
-        <Suspense fallback={<Spinner label="recent events" />}>
-          <TestPanel board={board} saved={saved} draft={draft} />
-        </Suspense>
+        {workflow ? (
+          <TransitionTestPanel board={board} saved={saved} draft={draft} />
+        ) : (
+          <Suspense fallback={<Spinner label="recent events" />}>
+            <TestPanel board={board} saved={saved} draft={draft} />
+          </Suspense>
+        )}
 
         <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
           <Button
@@ -656,6 +669,20 @@ function ActionCard({
         {action.type === 'link_pr' ? (
           <p className="text-xs text-muted">Links the pull request to the task.</p>
         ) : null}
+        {action.type === 'require' ? (
+          <>
+            {text(
+              'message',
+              'Message shown to whoever moves it',
+              'Assign someone before starting',
+              'w-[32rem] max-w-full',
+            )}
+            <p className="basis-full text-xs text-muted">
+              When the conditions hold, the move is refused with this message, unless the mover
+              gives a reason to override it.
+            </p>
+          </>
+        ) : null}
       </div>
     </li>
   );
@@ -777,6 +804,76 @@ function TestPanel({ board, saved, draft }: { board: string; saved?: Saved; draf
           No {triggerLabel(draft.trigger).toLowerCase()} events yet to try the rule against.
         </p>
       )}
+    </Section>
+  );
+}
+
+function TransitionTestPanel({
+  board,
+  saved,
+  draft,
+}: {
+  board: string;
+  saved?: Saved;
+  draft: Draft;
+}) {
+  const [ref, setRef] = useState('');
+  const [to, setTo] = useState('IN_PROGRESS');
+  const [result, setResult] = useState<TestResult | null>(null);
+  const test = useAction<AutomationEditorTestMutation>(testAutomation, READ);
+
+  return (
+    <Section title="Try it">
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          value={ref}
+          onChange={(e) => {
+            setRef(e.target.value);
+            setResult(null);
+          }}
+          placeholder={`${board}-42`}
+          aria-label="task"
+          className={cn(inputClass, 'w-40 font-mono')}
+        />
+        <span className="text-xs text-muted">moving to</span>
+        <select
+          value={to}
+          onChange={(e) => {
+            setTo(e.target.value);
+            setResult(null);
+          }}
+          aria-label="status"
+          className={cn(inputClass, 'w-40')}
+        >
+          {STATUS_VALUES.map((status) => (
+            <option key={status} value={status}>
+              {status.toLowerCase().replace('_', ' ')}
+            </option>
+          ))}
+        </select>
+        <Button
+          busy={test.busy}
+          disabled={!test.allowed || !ref.trim()}
+          onClick={() =>
+            test.run(
+              {
+                input: {
+                  ...(saved ? { id: saved.id } : { board }),
+                  ...definitionOf({ ...draft, trigger: TRANSITION }),
+                  ref: ref.trim(),
+                  to: to as TasksStatus,
+                },
+              },
+              'tested, nothing changed',
+              (response) => setResult(response.tasksTestAutomation),
+            )
+          }
+        >
+          <FlaskConical className="size-3.5" />
+          Test
+        </Button>
+      </div>
+      {result ? <TestOutcome result={result} /> : null}
     </Section>
   );
 }
