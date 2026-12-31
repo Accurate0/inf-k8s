@@ -229,7 +229,7 @@ mutation McpTasksCreate($input: TasksCreateTaskInput!)
 ) {
   tasksCreateTask(input: $input) {
     ...McpTaskSummary
-    similar {
+    similar(first: 5) {
       score
       task {
         ref
