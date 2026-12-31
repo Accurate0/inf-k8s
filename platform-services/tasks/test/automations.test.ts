@@ -196,6 +196,20 @@ test('pull request events only arrive from boards with that repo', { skip }, asy
   assert.equal((await all()).length, 0);
 });
 
+test(
+  'an alert for an app that is not in the catalog opens a bug without it',
+  { skip },
+  async () => {
+    await env.store.syncApplications(['console']);
+    await engine.ingest(firing('2026-12-30T10:00:00Z'));
+    await engine.tick();
+
+    const [bug] = await all();
+    assert.ok(bug);
+    assert.deepEqual(bug.applications, []);
+  },
+);
+
 test('a firing alert opens one bug, then comments on it', { skip }, async () => {
   await engine.ingest(firing('2026-12-30T10:00:00Z'));
   await engine.tick();
@@ -410,8 +424,11 @@ test('a dry run says what would happen and changes nothing', { skip }, async () 
 
 test('hooks check credentials, parse sources and dedupe', { skip }, async () => {
   const app = Fastify();
-  hooks(app, { alertmanager: 'am-token', forgejo: 'hook-secret' }, (events) =>
-    engine.ingest(events),
+  hooks(
+    app,
+    { alertmanager: 'am-token', bridge: 'bridge-token', forgejo: 'hook-secret' },
+    (events) => engine.ingest(events),
+    (names) => env.store.syncApplications(names),
   );
   await app.ready();
 
@@ -438,7 +455,18 @@ test('hooks check credentials, parse sources and dedupe', { skip }, async () => 
     (await post('alertmanager', alerts, { authorization: 'Bearer wrong' })).statusCode,
     401,
   );
-  assert.equal((await post('bridge', {}, { authorization: 'Bearer x' })).statusCode, 503);
+  assert.equal((await post('bridge', {}, { authorization: 'Bearer x' })).statusCode, 401);
+
+  const bridge = { authorization: 'Bearer bridge-token' };
+  const synced = await post('bridge', { applications: ['tasks', 'bridge'] }, bridge);
+  assert.equal(synced.statusCode, 200);
+  assert.deepEqual(synced.json(), { live: 2, deleted: 3 });
+  assert.equal((await post('bridge', { applications: [] }, bridge)).statusCode, 400);
+  assert.equal((await post('bridge', { applications: ['Not ok'] }, bridge)).statusCode, 400);
+  assert.deepEqual(
+    (await env.store.applications()).map((row) => row.name),
+    ['bridge', 'tasks'],
+  );
   assert.equal((await post('nope', {})).statusCode, 404);
 
   const accepted = await post('alertmanager', alerts, { authorization: 'Bearer am-token' });

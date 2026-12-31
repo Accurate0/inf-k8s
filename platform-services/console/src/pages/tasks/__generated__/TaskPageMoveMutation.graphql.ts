@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<9076fa67c696aedb95b8e8961e91edf5>>
+ * @generated SignedSource<<04dac4311dcee4dde6eb7dcf8e9bdd32>>
  * @lightSyntaxTransform
  */
 
@@ -209,13 +209,19 @@ return {
           {
             "alias": null,
             "args": null,
-            "concreteType": "FluxApp",
+            "concreteType": "TasksApplication",
             "kind": "LinkedField",
             "name": "applications",
             "plural": true,
             "selections": [
               (v9/*:: as any*/),
-              (v2/*:: as any*/)
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "deleted",
+                "storageKey": null
+              }
             ],
             "storageKey": null
           },
@@ -499,12 +505,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "f80cd4ca262fc73be2f7f9e94a41d880",
+    "cacheID": "ef3a023e639f48f80561e09d3bb1570d",
     "id": null,
     "metadata": {},
     "name": "TaskPageMoveMutation",
     "operationKind": "mutation",
-    "text": "mutation TaskPageMoveMutation(\n  $ref: String!\n  $status: TasksStatus!\n) {\n  tasksMoveTask(ref: $ref, status: $status) {\n    ...TaskPage_detail\n    ...task_card\n    id\n  }\n}\n\nfragment TaskPage_detail on TasksTask {\n  id\n  ref\n  type\n  title\n  body\n  status\n  priority\n  labels\n  applications {\n    name\n    id\n  }\n  blocked\n  dueDate\n  estimate\n  createdBy\n  createdAt\n  updatedAt\n  board {\n    key\n    name\n    id\n  }\n  parent {\n    ref\n    title\n    type\n    status\n    id\n  }\n  children {\n    id\n    ref\n    type\n    title\n    status\n    priority\n    estimate\n    assignees {\n      kind\n      name\n    }\n  }\n  assignees {\n    kind\n    name\n    assignedBy\n    assignedAt\n  }\n  blockedBy {\n    id\n    ref\n    title\n    status\n  }\n  blocking {\n    id\n    ref\n    title\n    status\n  }\n  links {\n    id\n    kind\n    ref\n    url\n    title\n  }\n  workflowRuns {\n    id\n    number\n    workflow\n    title\n    sha\n    status\n    startedAt\n    url\n  }\n  comments {\n    id\n    author\n    agent\n    body\n    editable\n    createdAt\n    updatedAt\n  }\n  events(first: 100) {\n    id\n    kind\n    actor\n    detail\n    createdAt\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  applications {\n    name\n    id\n  }\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    type\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
+    "text": "mutation TaskPageMoveMutation(\n  $ref: String!\n  $status: TasksStatus!\n) {\n  tasksMoveTask(ref: $ref, status: $status) {\n    ...TaskPage_detail\n    ...task_card\n    id\n  }\n}\n\nfragment TaskPage_detail on TasksTask {\n  id\n  ref\n  type\n  title\n  body\n  status\n  priority\n  labels\n  applications {\n    name\n    deleted\n  }\n  blocked\n  dueDate\n  estimate\n  createdBy\n  createdAt\n  updatedAt\n  board {\n    key\n    name\n    id\n  }\n  parent {\n    ref\n    title\n    type\n    status\n    id\n  }\n  children {\n    id\n    ref\n    type\n    title\n    status\n    priority\n    estimate\n    assignees {\n      kind\n      name\n    }\n  }\n  assignees {\n    kind\n    name\n    assignedBy\n    assignedAt\n  }\n  blockedBy {\n    id\n    ref\n    title\n    status\n  }\n  blocking {\n    id\n    ref\n    title\n    status\n  }\n  links {\n    id\n    kind\n    ref\n    url\n    title\n  }\n  workflowRuns {\n    id\n    number\n    workflow\n    title\n    sha\n    status\n    startedAt\n    url\n  }\n  comments {\n    id\n    author\n    agent\n    body\n    editable\n    createdAt\n    updatedAt\n  }\n  events(first: 100) {\n    id\n    kind\n    actor\n    detail\n    createdAt\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  applications {\n    name\n    deleted\n  }\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    type\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
   }
 };
 })();

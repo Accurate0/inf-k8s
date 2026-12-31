@@ -615,9 +615,11 @@ export class Engine {
       priority:
         inList<Priority>(render(action.priority ?? 'MEDIUM', payload), PRIORITIES) ?? 'medium',
       labels: (action.labels ?? []).map((label) => render(label, payload).trim()).filter(Boolean),
-      applications: (action.applications ?? [])
-        .map((name) => render(name, payload).trim().toLowerCase())
-        .filter((name) => APP.test(name)),
+      applications: await this.#store.liveApplications(
+        (action.applications ?? [])
+          .map((name) => render(name, payload).trim().toLowerCase())
+          .filter((name) => APP.test(name)),
+      ),
       assignees: [],
       blockedBy: [],
       automationKey: key || null,
@@ -709,9 +711,11 @@ export class Engine {
       }
 
       case 'add_applications': {
-        const added = action.applications
-          .map((name) => render(name, payload).trim().toLowerCase())
-          .filter((name) => APP.test(name));
+        const added = await this.#store.liveApplications(
+          action.applications
+            .map((name) => render(name, payload).trim().toLowerCase())
+            .filter((name) => APP.test(name)),
+        );
         const applications = [...new Set([...target.applications, ...added])];
         if (applications.length === target.applications.length) {
           return done(false, { applications });

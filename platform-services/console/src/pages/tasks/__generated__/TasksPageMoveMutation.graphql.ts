@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<0e0df72098eaa4de4066684907ff0404>>
+ * @generated SignedSource<<006fc3629405195edade4b776bafc10b>>
  * @lightSyntaxTransform
  */
 
@@ -183,13 +183,19 @@ return {
           {
             "alias": null,
             "args": null,
-            "concreteType": "FluxApp",
+            "concreteType": "TasksApplication",
             "kind": "LinkedField",
             "name": "applications",
             "plural": true,
             "selections": [
               (v9/*:: as any*/),
-              (v5/*:: as any*/)
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "deleted",
+                "storageKey": null
+              }
             ],
             "storageKey": null
           },
@@ -268,12 +274,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "ad38c4ebd17f6f0ac72ab63a8b2c6660",
+    "cacheID": "4d01706f756515b26c36701974fa5d4b",
     "id": null,
     "metadata": {},
     "name": "TasksPageMoveMutation",
     "operationKind": "mutation",
-    "text": "mutation TasksPageMoveMutation(\n  $ref: String!\n  $status: TasksStatus\n  $after: String\n  $before: String\n) {\n  tasksMoveTask(ref: $ref, status: $status, after: $after, before: $before) {\n    ...task_card\n    id\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  applications {\n    name\n    id\n  }\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    type\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
+    "text": "mutation TasksPageMoveMutation(\n  $ref: String!\n  $status: TasksStatus\n  $after: String\n  $before: String\n) {\n  tasksMoveTask(ref: $ref, status: $status, after: $after, before: $before) {\n    ...task_card\n    id\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  applications {\n    name\n    deleted\n  }\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    type\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
   }
 };
 })();

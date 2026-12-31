@@ -1,5 +1,5 @@
 import { Authenticator, parseConfig } from './auth.ts';
-import { DeployNotifier, schemaApps } from './deploys.ts';
+import { DeployNotifier, schemaAppNames, schemaApps } from './deploys.ts';
 import { Forgejo } from './forgejo.ts';
 import { Kubernetes, watched } from './kubernetes.ts';
 import { Logs } from './logs.ts';
@@ -66,6 +66,7 @@ const deploys =
         token: process.env.TASKS_HOOK_TOKEN,
         buildRepository: env('BUILD_REPOSITORY', 'anurag/k8s'),
         apps: schemaApps(schema),
+        names: schemaAppNames(schema),
         changes: kubernetes.changes,
       })
     : undefined;

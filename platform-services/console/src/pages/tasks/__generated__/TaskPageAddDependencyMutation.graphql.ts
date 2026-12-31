@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<ea737b922c59a501779accb085ebfcc8>>
+ * @generated SignedSource<<d3596bc7ae82afb6fcdad10b33bd6989>>
  * @lightSyntaxTransform
  */
 
@@ -212,13 +212,19 @@ return {
           {
             "alias": null,
             "args": null,
-            "concreteType": "FluxApp",
+            "concreteType": "TasksApplication",
             "kind": "LinkedField",
             "name": "applications",
             "plural": true,
             "selections": [
               (v10/*:: as any*/),
-              (v3/*:: as any*/)
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "deleted",
+                "storageKey": null
+              }
             ],
             "storageKey": null
           },
@@ -502,12 +508,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "b20628a53cb5fdafb8922e9e053d85e6",
+    "cacheID": "fd6d085b3996e721c2c88040656f6423",
     "id": null,
     "metadata": {},
     "name": "TaskPageAddDependencyMutation",
     "operationKind": "mutation",
-    "text": "mutation TaskPageAddDependencyMutation(\n  $ref: String!\n  $blockedBy: String!\n) {\n  tasksAddDependency(ref: $ref, blockedBy: $blockedBy) {\n    ...TaskPage_detail\n    ...task_card\n    id\n  }\n}\n\nfragment TaskPage_detail on TasksTask {\n  id\n  ref\n  type\n  title\n  body\n  status\n  priority\n  labels\n  applications {\n    name\n    id\n  }\n  blocked\n  dueDate\n  estimate\n  createdBy\n  createdAt\n  updatedAt\n  board {\n    key\n    name\n    id\n  }\n  parent {\n    ref\n    title\n    type\n    status\n    id\n  }\n  children {\n    id\n    ref\n    type\n    title\n    status\n    priority\n    estimate\n    assignees {\n      kind\n      name\n    }\n  }\n  assignees {\n    kind\n    name\n    assignedBy\n    assignedAt\n  }\n  blockedBy {\n    id\n    ref\n    title\n    status\n  }\n  blocking {\n    id\n    ref\n    title\n    status\n  }\n  links {\n    id\n    kind\n    ref\n    url\n    title\n  }\n  workflowRuns {\n    id\n    number\n    workflow\n    title\n    sha\n    status\n    startedAt\n    url\n  }\n  comments {\n    id\n    author\n    agent\n    body\n    editable\n    createdAt\n    updatedAt\n  }\n  events(first: 100) {\n    id\n    kind\n    actor\n    detail\n    createdAt\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  applications {\n    name\n    id\n  }\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    type\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
+    "text": "mutation TaskPageAddDependencyMutation(\n  $ref: String!\n  $blockedBy: String!\n) {\n  tasksAddDependency(ref: $ref, blockedBy: $blockedBy) {\n    ...TaskPage_detail\n    ...task_card\n    id\n  }\n}\n\nfragment TaskPage_detail on TasksTask {\n  id\n  ref\n  type\n  title\n  body\n  status\n  priority\n  labels\n  applications {\n    name\n    deleted\n  }\n  blocked\n  dueDate\n  estimate\n  createdBy\n  createdAt\n  updatedAt\n  board {\n    key\n    name\n    id\n  }\n  parent {\n    ref\n    title\n    type\n    status\n    id\n  }\n  children {\n    id\n    ref\n    type\n    title\n    status\n    priority\n    estimate\n    assignees {\n      kind\n      name\n    }\n  }\n  assignees {\n    kind\n    name\n    assignedBy\n    assignedAt\n  }\n  blockedBy {\n    id\n    ref\n    title\n    status\n  }\n  blocking {\n    id\n    ref\n    title\n    status\n  }\n  links {\n    id\n    kind\n    ref\n    url\n    title\n  }\n  workflowRuns {\n    id\n    number\n    workflow\n    title\n    sha\n    status\n    startedAt\n    url\n  }\n  comments {\n    id\n    author\n    agent\n    body\n    editable\n    createdAt\n    updatedAt\n  }\n  events(first: 100) {\n    id\n    kind\n    actor\n    detail\n    createdAt\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  applications {\n    name\n    deleted\n  }\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    type\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
   }
 };
 })();

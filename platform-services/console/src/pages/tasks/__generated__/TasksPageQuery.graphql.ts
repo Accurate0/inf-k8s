@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<a2440db11a095d42a9c9230dd57ad716>>
+ * @generated SignedSource<<8573e760b446326ded9fdaefa597970e>>
  * @lightSyntaxTransform
  */
 
@@ -609,13 +609,19 @@ return {
                       {
                         "alias": null,
                         "args": null,
-                        "concreteType": "FluxApp",
+                        "concreteType": "TasksApplication",
                         "kind": "LinkedField",
                         "name": "applications",
                         "plural": true,
                         "selections": [
                           (v4/*:: as any*/),
-                          (v6/*:: as any*/)
+                          {
+                            "alias": null,
+                            "args": null,
+                            "kind": "ScalarField",
+                            "name": "deleted",
+                            "storageKey": null
+                          }
                         ],
                         "storageKey": null
                       }
@@ -633,12 +639,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "242588c7d21f6efaed135adfde33cf07",
+    "cacheID": "a2a943908ecf5d7e75922826c33817e1",
     "id": null,
     "metadata": {},
     "name": "TasksPageQuery",
     "operationKind": "query",
-    "text": "query TasksPageQuery(\n  $board: String!\n  $hasBoard: Boolean!\n  $filter: TasksFilter!\n) {\n  tasksUsers(includeDisabled: true) {\n    kind\n    name\n    displayName\n    disabled\n    lastSeenAt\n  }\n  tasksBoards {\n    id\n    key\n    name\n    repo\n  }\n  tasksBoard(key: $board) @include(if: $hasBoard) {\n    labels\n    assignees {\n      kind\n      name\n    }\n    id\n  }\n  epics: tasksTasks(filter: {board: $board, type: [EPIC]}, first: 500) @include(if: $hasBoard) {\n    edges {\n      node {\n        ref\n        title\n        type\n        id\n      }\n    }\n  }\n  tasksTasks(filter: $filter, first: 500) @include(if: $hasBoard) {\n    totalCount\n    edges {\n      node {\n        id\n        ref\n        type\n        title\n        status\n        priority\n        labels\n        rank\n        estimate\n        dueDate\n        updatedAt\n        blocked\n        parent {\n          ref\n          title\n          type\n          id\n        }\n        assignees {\n          kind\n          name\n        }\n        ...task_card\n      }\n    }\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  applications {\n    name\n    id\n  }\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    type\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
+    "text": "query TasksPageQuery(\n  $board: String!\n  $hasBoard: Boolean!\n  $filter: TasksFilter!\n) {\n  tasksUsers(includeDisabled: true) {\n    kind\n    name\n    displayName\n    disabled\n    lastSeenAt\n  }\n  tasksBoards {\n    id\n    key\n    name\n    repo\n  }\n  tasksBoard(key: $board) @include(if: $hasBoard) {\n    labels\n    assignees {\n      kind\n      name\n    }\n    id\n  }\n  epics: tasksTasks(filter: {board: $board, type: [EPIC]}, first: 500) @include(if: $hasBoard) {\n    edges {\n      node {\n        ref\n        title\n        type\n        id\n      }\n    }\n  }\n  tasksTasks(filter: $filter, first: 500) @include(if: $hasBoard) {\n    totalCount\n    edges {\n      node {\n        id\n        ref\n        type\n        title\n        status\n        priority\n        labels\n        rank\n        estimate\n        dueDate\n        updatedAt\n        blocked\n        parent {\n          ref\n          title\n          type\n          id\n        }\n        assignees {\n          kind\n          name\n        }\n        ...task_card\n      }\n    }\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  applications {\n    name\n    deleted\n  }\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    type\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
   }
 };
 })();

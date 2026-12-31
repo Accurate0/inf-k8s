@@ -52,6 +52,7 @@ hooks(
     forgejo: process.env.FORGEJO_WEBHOOK_SECRET,
   },
   (events) => engine.ingest(events),
+  (names) => store.syncApplications(names),
 );
 await app.listen({ port, host: '0.0.0.0' });
 console.log(`listening on :${port}`);

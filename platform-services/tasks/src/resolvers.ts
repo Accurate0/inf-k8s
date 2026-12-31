@@ -274,6 +274,11 @@ export function resolvers(store: Store, bus: Bus, services?: AutomationServices)
       },
       tasksUsers: (_, args: { kind?: string | null; includeDisabled?: boolean | null }) =>
         store.users(args.kind ? lower(args.kind) : null, args.includeDisabled ?? false),
+      tasksApplications: async (_, args: { includeDeleted?: boolean | null }) =>
+        (await store.applications(args.includeDeleted ?? false)).map((row) => ({
+          name: row.name,
+          deleted: row.deletedAt !== null,
+        })),
       tasksAutomations: (_, args: { board: string }) =>
         automationsOf().automations.list(args.board),
       tasksAutomation: (_, args: { id: string }) =>
@@ -587,7 +592,10 @@ export function resolvers(store: Store, bus: Bus, services?: AutomationServices)
         const parent = view.parentId ? await store.taskById(view.parentId) : undefined;
         return parent ? task(parent) : null;
       },
-      applications: (view: TaskView) => view.applications.map(fluxApp),
+      applications: async (view: TaskView) => {
+        const deleted = await store.deletedApplications(view.applications);
+        return view.applications.map((name) => ({ name, deleted: deleted.has(name) }));
+      },
       children: async (view: TaskView) => (await store.children(view.id)).map(task),
       comments: (view: TaskView) => store.comments(view.id),
       blockedBy: async (view: TaskView) => (await store.blockedBy(view.id)).map(task),
@@ -598,6 +606,11 @@ export function resolvers(store: Store, bus: Bus, services?: AutomationServices)
       events: (view: TaskView, args: { first: number }) => store.events(view.id, args.first),
       createdAt: (view: TaskView) => view.createdAt.toISOString(),
       updatedAt: (view: TaskView) => view.updatedAt.toISOString(),
+    },
+
+    TasksApplication: {
+      fluxApp: (row: { name: string; deleted: boolean }) =>
+        row.deleted ? null : fluxApp(row.name),
     },
 
     FluxApp: {

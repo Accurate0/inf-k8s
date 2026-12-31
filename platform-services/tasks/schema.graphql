@@ -46,6 +46,12 @@ type Query {
     @requiresScopes(scopes: [["tasks:task:read"]])
     @listSize(assumedSize: 50)
   """
+  The Flux apps tasks can name as affected, by name; deleted ones only with `includeDeleted`.
+  """
+  tasksApplications(includeDeleted: Boolean = false): [TasksApplication!]!
+    @requiresScopes(scopes: [["tasks:task:read"]])
+    @listSize(assumedSize: 40)
+  """
   The board's automation rules, oldest first.
   """
   tasksAutomations(board: String!): [TasksAutomation!]!
@@ -225,7 +231,7 @@ type TasksTask implements Node @key(fields: "id") {
   """
   The Flux apps the task affects.
   """
-  applications: [FluxApp!]! @listSize(assumedSize: 3)
+  applications: [TasksApplication!]! @listSize(assumedSize: 3)
   """
   The task this one sits under, usually an epic.
   """
@@ -341,6 +347,21 @@ type TasksLink {
   The pull request, for links like `anurag/k8s#12`.
   """
   pullRequest: ForgejoPullRequest
+}
+
+"""
+A Flux app a task affects. Tasks keep the name of an app that was since deleted.
+"""
+type TasksApplication {
+  name: String!
+  """
+  The app is no longer in the cluster.
+  """
+  deleted: Boolean!
+  """
+  The live app, null once deleted.
+  """
+  fluxApp: FluxApp
 }
 
 type FluxApp @key(fields: "name") {

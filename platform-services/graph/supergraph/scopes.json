@@ -881,6 +881,7 @@
         "FluxApp.tasks",
         "Mutation.tasksTestAutomation",
         "Query.tasks",
+        "Query.tasksApplications",
         "Query.tasksAutomation",
         "Query.tasksAutomationEvents",
         "Query.tasksAutomationTriggers",

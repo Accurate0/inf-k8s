@@ -125,6 +125,7 @@ export const taskCardFragment = graphql`
     labels
     applications {
       name
+      deleted
     }
     blocked
     rank

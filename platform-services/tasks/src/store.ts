@@ -21,6 +21,8 @@ import type { BoardEvent, BoardEventKind, Bus } from './bus.ts';
 import { isRepo, resolveLink } from './links.ts';
 import type { Db, Tx } from './db.ts';
 import {
+  type Application,
+  applications as catalog,
   type Assignee,
   type AssigneeKind,
   assignees,
@@ -227,9 +229,11 @@ const checkLabels = (labels: string[]) => [
   ...new Set(labels.map((label) => checkName(label, 'a label').toLowerCase())),
 ];
 
+const CATALOG_TTL_MS = 30_000;
+
 const APPLICATION = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
-function checkApplications(applications: string[]): string[] {
+function applicationNames(applications: string[]): string[] {
   const names = [...new Set(applications.map((name) => name.trim().toLowerCase()))];
   for (const name of names) {
     if (!APPLICATION.test(name)) {
@@ -261,6 +265,7 @@ export class Store {
   readonly #bus: Bus;
   readonly #forgejo: string;
   readonly #seen = new Map<string, number>();
+  #catalog: { at: number; names: Promise<Set<string>> } | undefined;
 
   constructor(db: Db, bus: Bus, forgejo = 'https://git.anurag.sh') {
     this.#db = db;
@@ -282,6 +287,94 @@ export class Store {
         set: { lastSeenAt: new Date(now) },
       });
     this.#seen.set(name, now);
+  }
+
+  applications(includeDeleted = false): Promise<Application[]> {
+    return this.#db
+      .select()
+      .from(catalog)
+      .where(includeDeleted ? undefined : sql`${catalog.deletedAt} is null`)
+      .orderBy(asc(catalog.name));
+  }
+
+  async deletedApplications(names: string[]): Promise<Set<string>> {
+    if (!names.length) {
+      return new Set();
+    }
+
+    const live = await this.#liveCatalog();
+    return new Set(names.filter((name) => !live.has(name)));
+  }
+
+  #liveCatalog(): Promise<Set<string>> {
+    const now = Date.now();
+    if (!this.#catalog || now - this.#catalog.at > CATALOG_TTL_MS) {
+      const names = this.#db
+        .select({ name: catalog.name })
+        .from(catalog)
+        .where(sql`${catalog.deletedAt} is null`)
+        .then((rows) => new Set(rows.map((row) => row.name)));
+      names.catch(() => {
+        this.#catalog = undefined;
+      });
+      this.#catalog = { at: now, names };
+    }
+    return this.#catalog.names;
+  }
+
+  async liveApplications(names: string[]): Promise<string[]> {
+    const deleted = await this.deletedApplications(names);
+    return names.filter((name) => !deleted.has(name));
+  }
+
+  async syncApplications(names: string[]): Promise<{ live: number; deleted: number }> {
+    const live = applicationNames(names);
+    if (!live.length) {
+      throw invalid('an application sync needs at least one application');
+    }
+
+    const result = await this.#db.transaction(async (tx) => {
+      const now = new Date();
+      await tx
+        .insert(catalog)
+        .values(live.map((name) => ({ name, seenAt: now })))
+        .onConflictDoUpdate({ target: catalog.name, set: { seenAt: now, deletedAt: null } });
+      const gone = await tx
+        .update(catalog)
+        .set({ deletedAt: now })
+        .where(and(notInArray(catalog.name, live), sql`${catalog.deletedAt} is null`))
+        .returning({ name: catalog.name });
+      return { live: live.length, deleted: gone.length };
+    });
+    this.#catalog = undefined;
+    return result;
+  }
+
+  async #checkApplications(
+    db: Db | Tx,
+    applications: string[],
+    kept: string[] = [],
+  ): Promise<string[]> {
+    const names = applicationNames(applications);
+    const added = names.filter((name) => !kept.includes(name));
+    if (!added.length) {
+      return names;
+    }
+
+    const rows = await db
+      .select({ name: catalog.name, deletedAt: catalog.deletedAt })
+      .from(catalog)
+      .where(inArray(catalog.name, added));
+    const known = new Map(rows.map((row) => [row.name, row.deletedAt]));
+    for (const name of added) {
+      if (!known.has(name)) {
+        throw invalid(`unknown application ${JSON.stringify(name)}: not a Flux app`);
+      }
+      if (known.get(name)) {
+        throw invalid(`application ${JSON.stringify(name)} was deleted`);
+      }
+    }
+    return names;
   }
 
   users(kind?: AssigneeKind | null, includeDisabled = false): Promise<User[]> {
@@ -699,7 +792,7 @@ export class Store {
     const actor = actorOf(caller);
     const title = checkTitle(input.title);
     const labels = checkLabels(input.labels);
-    const applications = checkApplications(input.applications);
+    const applications = await this.#checkApplications(this.#db, input.applications);
     const dueDate = checkDueDate(input.dueDate ?? null);
     const estimate = checkEstimate(input.estimate ?? null);
 
@@ -784,7 +877,11 @@ export class Store {
         set.labels = checkLabels(changes.labels);
       }
       if (changes.applications !== undefined && changes.applications !== null) {
-        set.applications = checkApplications(changes.applications);
+        set.applications = await this.#checkApplications(
+          tx,
+          changes.applications,
+          task.applications,
+        );
       }
       if (changes.type !== undefined && changes.type !== null) {
         set.type = changes.type;

@@ -308,9 +308,20 @@ export const automationState = pgTable('tasks_automation_state', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const applications = pgTable(
+  'tasks_applications',
+  {
+    name: text('name').primaryKey(),
+    seenAt: timestamp('seen_at', { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (table) => [check('tasks_applications_name', sql`${table.name} ~ '^[a-z0-9][a-z0-9-]{0,62}$'`)],
+);
+
 export type Board = typeof boards.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
 export type User = typeof users.$inferSelect;
+export type Application = typeof applications.$inferSelect;
 export type Assignee = typeof assignees.$inferSelect;
 export type Link = typeof links.$inferSelect;
 export type Event = typeof events.$inferSelect;

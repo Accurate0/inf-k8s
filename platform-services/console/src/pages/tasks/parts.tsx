@@ -159,11 +159,26 @@ export function LabelBadge({ label, onRemove }: { label: string; onRemove?: () =
   );
 }
 
-export function AppBadge({ name, onRemove }: { name: string; onRemove?: () => void }) {
+export function AppBadge({
+  name,
+  deleted = false,
+  onRemove,
+}: {
+  name: string;
+  deleted?: boolean;
+  onRemove?: () => void;
+}) {
   return (
-    <span className="inline-flex max-w-full items-center gap-1 rounded-md border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-[11px] font-medium text-fg">
-      <Boxes className="size-3 shrink-0 text-accent" />
+    <span
+      title={deleted ? `${name} is no longer a Flux app` : undefined}
+      className={cn(
+        'inline-flex max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium',
+        deleted ? 'border-line bg-subtle text-muted' : 'border-accent/30 bg-accent/10 text-fg',
+      )}
+    >
+      <Boxes className={cn('size-3 shrink-0', deleted ? 'text-muted' : 'text-accent')} />
       <span className="truncate">{name}</span>
+      {deleted ? <span className="shrink-0">(deleted)</span> : null}
       {onRemove ? (
         <button
           type="button"
@@ -281,7 +296,7 @@ export function TaskCard({
         {data.labels.length || data.applications.length ? (
           <div className="mt-2 flex flex-wrap items-center gap-1">
             {data.applications.map((app) => (
-              <AppBadge key={app.name} name={app.name} />
+              <AppBadge key={app.name} name={app.name} deleted={app.deleted} />
             ))}
             {data.labels.map((label) => (
               <LabelBadge key={label} label={label} />

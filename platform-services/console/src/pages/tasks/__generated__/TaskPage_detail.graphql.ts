@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<6983615131e90076b517d870cf0f48d9>>
+ * @generated SignedSource<<185df44f00bcc3d5a2bfc77c2ebb1559>>
  * @lightSyntaxTransform
  */
 
@@ -17,6 +17,7 @@ export type TasksType = "BUG" | "EPIC" | "STORY" | "TASK" | "UPGRADE" | "%future
 import { FragmentRefs } from "relay-runtime";
 export type TaskPage_detail$data = {
   readonly applications: ReadonlyArray<{
+    readonly deleted: boolean;
     readonly name: string;
   }>;
   readonly assignees: ReadonlyArray<{
@@ -235,12 +236,19 @@ return {
     {
       "alias": null,
       "args": null,
-      "concreteType": "FluxApp",
+      "concreteType": "TasksApplication",
       "kind": "LinkedField",
       "name": "applications",
       "plural": true,
       "selections": [
-        (v7/*:: as any*/)
+        (v7/*:: as any*/),
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "deleted",
+          "storageKey": null
+        }
       ],
       "storageKey": null
     },
@@ -515,6 +523,6 @@ return {
 };
 })();
 
-(node as any).hash = "afe868f57b026b649a43f1201482f961";
+(node as any).hash = "311604e141472f0a6808c0e96a646c99";
 
 export default node;

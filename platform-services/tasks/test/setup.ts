@@ -13,8 +13,9 @@ export async function fresh() {
   const store = new Store(db, bus);
   const reset = async () => {
     await db.execute(
-      sql`truncate tasks_automation_runs, tasks_automation_events, tasks_automation_state, tasks_automations, tasks_events, tasks_links, tasks_dependencies, tasks_assignees, tasks_users, tasks_tasks, tasks_boards cascade`,
+      sql`truncate tasks_automation_runs, tasks_automation_events, tasks_automation_state, tasks_automations, tasks_events, tasks_links, tasks_dependencies, tasks_assignees, tasks_users, tasks_tasks, tasks_boards, tasks_applications cascade`,
     );
+    await store.syncApplications(['tasks', 'console', 'registry', 'graph']);
     await store.createBoard('k8s', 'Cluster');
     await db.execute(
       sql`insert into tasks_users (kind, name, created_by) values ('user', 'anurag', 'test'), ('user', 'sam', 'test'), ('agent', 'claude-code', 'test')`,

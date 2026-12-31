@@ -26,6 +26,7 @@ fragment McpTaskSummary on TasksTask {
   labels
   applications {
     name
+    deleted
   }
   blocked
   dueDate
@@ -143,7 +144,7 @@ mutation McpTasksCreate($input: TasksCreateTaskInput!)
 @mcpTool(
   name: "tasks_create"
   title: "Create a task"
-  description: "Creates a task, bug, story, epic or upgrade on a board, optionally naming the Flux apps it affects in input.applications. Set input.agent to your agent name so the board shows you acted for the user."
+  description: "Creates a task, bug, story, epic or upgrade on a board, optionally naming the Flux apps it affects in input.applications, from tasks_applications. Set input.agent to your agent name so the board shows you acted for the user."
   path: "tasksCreateTask"
 ) {
   tasksCreateTask(input: $input) {
@@ -281,6 +282,18 @@ query McpTasksUsers($kind: TasksAssigneeKind)
     kind
     name
     displayName
+  }
+}
+
+query McpTasksApplications
+@mcpTool(
+  name: "tasks_applications"
+  title: "List Flux apps"
+  description: "Lists the Flux apps a task can name in applications. Names outside this list are refused; a task keeps an app that was since deleted, shown with deleted: true."
+  path: "tasksApplications"
+) {
+  tasksApplications {
+    name
   }
 }
 

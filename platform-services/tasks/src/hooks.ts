@@ -18,6 +18,8 @@ export interface HookSecrets {
 
 export type Ingest = (events: IncomingEvent[]) => Promise<number>;
 
+export type SyncApplications = (names: string[]) => Promise<{ live: number; deleted: number }>;
+
 const errors = (message: string, code: string) => ({ errors: [{ message, extensions: { code } }] });
 
 function same(given: string, expected: string): boolean {
@@ -39,9 +41,20 @@ function signed(request: FastifyRequest, body: Buffer, secret: string): boolean 
   return Boolean(signature) && same(signature.toLowerCase(), expected);
 }
 
+const isApplicationList = (payload: unknown): payload is { applications: string[] } =>
+  typeof payload === 'object' &&
+  payload !== null &&
+  Array.isArray((payload as { applications?: unknown }).applications) &&
+  (payload as { applications: unknown[] }).applications.every((name) => typeof name === 'string');
+
 const parse = (body: Buffer): unknown => JSON.parse(body.toString('utf8'));
 
-export function hooks(app: FastifyInstance, secrets: HookSecrets, ingest: Ingest): void {
+export function hooks(
+  app: FastifyInstance,
+  secrets: HookSecrets,
+  ingest: Ingest,
+  syncApplications: SyncApplications,
+): void {
   void app.register(async (scope) => {
     scope.addContentTypeParser('application/json', { parseAs: 'buffer' }, (_request, body, done) =>
       done(null, body),
@@ -88,6 +101,12 @@ export function hooks(app: FastifyInstance, secrets: HookSecrets, ingest: Ingest
               : kind === 'pull_request'
                 ? pullRequestEvents(payload)
                 : [];
+        } else if (isApplicationList(payload)) {
+          try {
+            return reply.code(200).send(await syncApplications(payload.applications));
+          } catch (error) {
+            return reject(reply, 400, (error as Error).message, 'BAD_REQUEST');
+          }
         } else {
           const live = liveEvent(payload);
           if (!live) {

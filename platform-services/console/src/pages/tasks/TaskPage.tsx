@@ -29,7 +29,6 @@ import type { TaskPageRemoveLinkMutation } from './__generated__/TaskPageRemoveL
 import type { TaskPageUnassignMutation } from './__generated__/TaskPageUnassignMutation.graphql';
 import type { TaskPageUsersQuery } from './__generated__/TaskPageUsersQuery.graphql';
 import type { TaskPageUpdateMutation } from './__generated__/TaskPageUpdateMutation.graphql';
-import type { TaskPageAppsQuery } from './__generated__/TaskPageAppsQuery.graphql';
 import {
   AppBadge,
   AssigneeChip,
@@ -44,6 +43,7 @@ import {
   TaskLink,
   TypeIcon,
 } from './parts';
+import { AppPicker } from './AppPicker';
 import { TaskPicker } from './TaskPicker';
 import {
   dueState,
@@ -74,6 +74,7 @@ const detailFragment = graphql`
     labels
     applications {
       name
+      deleted
     }
     blocked
     dueDate
@@ -881,7 +882,7 @@ function Details({ task }: { task: Detail }) {
         </Row>
         <Row label="Applications">
           <Applications
-            applications={task.applications.map((app) => app.name)}
+            applications={task.applications}
             disabled={!update.allowed}
             onChange={(applications) => save({ applications }, 'applications saved')}
           />
@@ -1097,38 +1098,40 @@ function Applications({
   disabled,
   onChange,
 }: {
-  applications: string[];
+  applications: readonly { readonly name: string; readonly deleted: boolean }[];
   disabled: boolean;
   onChange: (applications: string[]) => void;
 }) {
-  const [draft, setDraft] = useState('');
-  const add = () => {
-    const next = draft
-      .split(',')
-      .map((name) => name.trim().toLowerCase())
-      .filter((name) => name && !applications.includes(name));
-    setDraft('');
-    if (next.length) {
-      onChange([...applications, ...next]);
-    }
-  };
+  const names = applications.map((app) => app.name);
 
   return (
     <div className="space-y-2">
       {applications.length ? (
         <div className="flex flex-wrap gap-1">
-          {applications.map((name) => (
-            <NavLink key={name} to={`/apps/${name}`} className="max-w-full hover:underline">
+          {applications.map((app) => {
+            const badge = (
               <AppBadge
-                name={name}
+                name={app.name}
+                deleted={app.deleted}
                 onRemove={
-                  disabled
-                    ? undefined
-                    : () => onChange(applications.filter((other) => other !== name))
+                  disabled ? undefined : () => onChange(names.filter((other) => other !== app.name))
                 }
               />
-            </NavLink>
-          ))}
+            );
+            return app.deleted ? (
+              <span key={app.name} className="max-w-full">
+                {badge}
+              </span>
+            ) : (
+              <NavLink
+                key={app.name}
+                to={`/apps/${app.name}`}
+                className="max-w-full hover:underline"
+              >
+                {badge}
+              </NavLink>
+            );
+          })}
         </div>
       ) : null}
       {disabled ? (
@@ -1136,53 +1139,15 @@ function Applications({
           <span className="text-muted">None</span>
         )
       ) : (
-        <>
-          <input
-            value={draft}
-            list="task-applications"
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ',') {
-                e.preventDefault();
-                add();
-              }
-            }}
-            onBlur={add}
-            placeholder={applications.length ? 'Add application' : 'None; type to add'}
-            className={cn(inputClass, 'h-7 w-full text-xs')}
+        <ErrorBoundary fallback={() => null}>
+          <AppPicker
+            exclude={names}
+            placeholder={applications.length ? 'Add application' : 'None; pick an app'}
+            onPick={(name) => onChange([...names, name])}
           />
-          <ErrorBoundary fallback={() => null}>
-            <Suspense fallback={null}>
-              <AppOptions exclude={applications} />
-            </Suspense>
-          </ErrorBoundary>
-        </>
+        </ErrorBoundary>
       )}
     </div>
-  );
-}
-
-function AppOptions({ exclude }: { exclude: string[] }) {
-  const data = useLazyLoadQuery<TaskPageAppsQuery>(
-    graphql`
-      query TaskPageAppsQuery {
-        fluxApps {
-          name
-        }
-      }
-    `,
-    {},
-    { fetchPolicy: 'store-or-network' },
-  );
-
-  return (
-    <datalist id="task-applications">
-      {(data.fluxApps ?? [])
-        .filter((app) => !exclude.includes(app.name))
-        .map((app) => (
-          <option key={app.name} value={app.name} />
-        ))}
-    </datalist>
   );
 }
 

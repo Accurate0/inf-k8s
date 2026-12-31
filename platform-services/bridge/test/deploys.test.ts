@@ -58,6 +58,7 @@ test('the notifier posts each live state once and retries failures', async () =>
     token: 'secret',
     buildRepository: 'anurag/k8s',
     apps: async () => states,
+    names: async () => [],
     changes: new EventEmitter(),
     fetcher: (async (_input: string | URL | Request, init?: RequestInit) => {
       posts.push({
@@ -79,6 +80,36 @@ test('the notifier posts each live state once and retries failures', async () =>
   states = [app({ revision: 'b'.repeat(40) }), app({ name: 'console' })];
   assert.equal(await notifier.check(), 2);
   assert.equal(posts.length, 4);
+});
+
+test('the notifier sends the app list when it changes, and again after a failure', async () => {
+  const bodies: unknown[] = [];
+  let status = 500;
+  let names = ['console', 'tasks'];
+
+  const notifier = new DeployNotifier({
+    url: 'http://api.tasks.svc/v1/hooks/bridge',
+    token: 'secret',
+    buildRepository: 'anurag/k8s',
+    apps: async () => [],
+    names: async () => names,
+    fetcher: (async (_input: string | URL | Request, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      return new Response(null, { status });
+    }) as typeof fetch,
+  });
+
+  await notifier.check();
+  status = 200;
+  await notifier.check();
+  await notifier.check();
+  names = ['tasks'];
+  await notifier.check();
+  assert.deepEqual(bodies, [
+    { applications: ['console', 'tasks'] },
+    { applications: ['console', 'tasks'] },
+    { applications: ['tasks'] },
+  ]);
 });
 
 test('apps whose fields fail are skipped, the rest still come back', async () => {

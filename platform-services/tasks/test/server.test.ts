@@ -325,6 +325,41 @@ test('flux apps resolve to the tasks that affect them', { skip }, async () => {
   ]);
 });
 
+test('applications list the catalog and mark deleted ones on tasks', { skip }, async () => {
+  const created = await graphql(CREATE, {
+    input: { board: 'k8s', title: 'app work', applications: ['graph', 'tasks'] },
+  });
+  assert.equal(created.body.errors, undefined, JSON.stringify(created.body.errors));
+  await env.store.syncApplications(['tasks', 'console', 'registry']);
+
+  const listed = await graphql(`
+    {
+      tasksApplications {
+        name
+      }
+      tasksTask(ref: "k8s-1") {
+        applications {
+          name
+          deleted
+          fluxApp {
+            name
+          }
+        }
+      }
+    }
+  `);
+  assert.equal(listed.body.errors, undefined, JSON.stringify(listed.body.errors));
+  assert.deepEqual(listed.body.data, {
+    tasksApplications: [{ name: 'console' }, { name: 'registry' }, { name: 'tasks' }],
+    tasksTask: {
+      applications: [
+        { name: 'graph', deleted: true, fluxApp: null },
+        { name: 'tasks', deleted: false, fluxApp: { name: 'tasks' } },
+      ],
+    },
+  });
+});
+
 test('board subscriptions push each committed change', { skip }, async () => {
   const principal = {
     kind: 'user',

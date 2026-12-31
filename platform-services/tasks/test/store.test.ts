@@ -66,6 +66,31 @@ test('tasks number per board and log their creation', { skip }, async () => {
   );
 });
 
+test('deleted applications stay on their tasks but cannot be added again', { skip }, async () => {
+  const task = await add('one', { applications: ['registry', 'graph'] });
+  assert.deepEqual(await env.store.syncApplications(['tasks', 'console', 'graph']), {
+    live: 3,
+    deleted: 1,
+  });
+
+  assert.deepEqual([...(await env.store.deletedApplications(task.applications))], ['registry']);
+  const kept = await env.store.updateTask('k8s-1', { applications: ['registry', 'tasks'] }, me);
+  assert.deepEqual(kept.applications, ['registry', 'tasks']);
+  await assert.rejects(add('two', { applications: ['registry'] }), /"registry" was deleted/);
+  assert.deepEqual(
+    (await env.store.applications()).map((row) => row.name),
+    ['console', 'graph', 'tasks'],
+  );
+  assert.equal((await env.store.applications(true)).length, 4);
+
+  await env.store.syncApplications(['registry']);
+  assert.deepEqual(
+    (await env.store.applications()).map((row) => row.name),
+    ['registry'],
+  );
+  await assert.rejects(env.store.syncApplications([]), /at least one application/);
+});
+
 test('applications normalise, replace on edit and list their open tasks', { skip }, async () => {
   const first = await add('one', { applications: ['Registry', 'registry', ' graph '] });
   const second = await add('two', { applications: ['registry'] });
@@ -73,6 +98,7 @@ test('applications normalise, replace on edit and list their open tasks', { skip
 
   assert.deepEqual(first.applications, ['registry', 'graph']);
   await assert.rejects(add('bad', { applications: ['not an app'] }), /invalid application/);
+  await assert.rejects(add('bad', { applications: ['nope'] }), /unknown application "nope"/);
 
   const edited = await env.store.updateTask('k8s-1', { applications: ['console'] }, me);
   assert.deepEqual(edited.applications, ['console']);
