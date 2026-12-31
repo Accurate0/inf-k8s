@@ -23,7 +23,7 @@ interface GraphQLBody {
 const errors = (message: string, code: string) => ({ errors: [{ message, extensions: { code } }] });
 
 function send(reply: FastifyReply, status: number, payload: unknown): FastifyReply {
-  if (status >= 400) {
+  if (status >= 500) {
     failed(`${status}`);
   }
   return reply.code(status).type('application/json').send(payload);

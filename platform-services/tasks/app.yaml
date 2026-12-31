@@ -39,7 +39,7 @@ resources:
     type: slo
     objectives:
       - name: tasks-availability
-        target: 99
+        target: 99.5
         window: 7d
         summary: tasks server spans succeed
         indicator: {source: traces, service: tasks, kind: availability}
