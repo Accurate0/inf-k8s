@@ -38,6 +38,9 @@ spec:
       - name: garage
         managedSecrets:
           - secretName: garage-secrets
+      - name: ui
+        managedSecrets:
+          - secretName: garage-ui-s3
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
