@@ -78,7 +78,8 @@ export type Action =
   | { type: 'add_applications'; applications: string[] }
   | { type: 'link_commit' }
   | { type: 'link_pr' }
-  | { type: 'require'; message: string };
+  | { type: 'require'; message: string }
+  | { type: 'assign_mover' };
 
 export const ACTION_TYPES = [
   'create_task',
@@ -90,7 +91,10 @@ export const ACTION_TYPES = [
   'link_commit',
   'link_pr',
   'require',
+  'assign_mover',
 ] as const;
+
+const TRANSITION_ACTIONS: readonly string[] = ['require', 'assign_mover'];
 
 export interface Definition {
   trigger: Trigger;
@@ -220,11 +224,11 @@ export function checkActions(value: unknown, trigger: Trigger): Action[] {
     }
 
     const type = oneOf(action.type, ACTION_TYPES, `${where}.type`);
-    if ((type === 'require') !== (trigger === TRANSITION)) {
+    if (TRANSITION_ACTIONS.includes(type) !== (trigger === TRANSITION)) {
       throw invalid(
         trigger === TRANSITION
-          ? `${where}: task.transition rules only take require actions`
-          : `${where}: require only works on the task.transition trigger`,
+          ? `${where}: task.transition rules only take require and assign_mover actions`
+          : `${where}: ${type} only works on the task.transition trigger`,
       );
     }
 
@@ -271,6 +275,8 @@ export function checkActions(value: unknown, trigger: Trigger): Action[] {
         return { type: 'link_pr' };
       case 'require':
         return { type, message: text(action.message, `${where}.message`)! };
+      case 'assign_mover':
+        return { type };
       default:
         if (trigger !== 'commit.pushed') {
           throw invalid(`${where}: link_commit only works on the commit.pushed trigger`);

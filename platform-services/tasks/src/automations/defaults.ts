@@ -131,7 +131,7 @@ export const DEFAULT_RULES: DefaultRule[] = [
     ],
   },
   {
-    name: 'Assignee before IN_PROGRESS',
+    name: 'Assign whoever starts a task',
     trigger: 'task.transition',
     key: null,
     conditions: {
@@ -141,7 +141,7 @@ export const DEFAULT_RULES: DefaultRule[] = [
         { field: 'task.assigneeCount', op: 'eq', value: '0' },
       ],
     },
-    actions: [{ type: 'require', message: 'Assign someone before starting' }],
+    actions: [{ type: 'assign_mover' }],
   },
   {
     name: 'Evidence before REVIEW',

@@ -259,9 +259,14 @@ export interface Violation {
   message: string;
 }
 
+export interface Verdict {
+  violations: Violation[];
+  assignMover: boolean;
+}
+
 export interface Guard {
-  move(view: TaskView, to: Status, actor: string): Promise<Violation[]>;
-  create(input: NewTask & { status: Status }, actor: string): Promise<Violation[]>;
+  move(view: TaskView, to: Status, actor: string): Promise<Verdict>;
+  create(input: NewTask & { status: Status }, actor: string): Promise<Verdict>;
 }
 
 export interface UserChanges {
@@ -1331,11 +1336,13 @@ export class Store {
     const dueDate = checkDueDate(input.dueDate ?? null);
     const estimate = checkEstimate(input.estimate ?? null);
     const status = input.status ?? 'todo';
+    let assignMover = false;
     if (this.#guard && status !== 'todo' && !caller.automation) {
-      const violations = await this.#guard.create({ ...input, status }, actor);
-      if (violations.length) {
-        throw blocked(violations);
+      const verdict = await this.#guard.create({ ...input, status }, actor);
+      if (verdict.violations.length) {
+        throw blocked(verdict.violations);
       }
+      assignMover = verdict.assignMover;
     }
 
     const { id, board } = await this.#db.transaction(async (tx) => {
@@ -1391,6 +1398,9 @@ export class Store {
       }
       for (const assignee of input.assignees) {
         await this.#assign(tx, task!.id, assignee, actor);
+      }
+      if (assignMover) {
+        await this.#assign(tx, task!.id, this.#self(caller), actor);
       }
       const created = { ...task!, ref: `${numbered.key}-${numbered.number}` };
       for (const ref of input.blockedBy) {
@@ -1502,14 +1512,16 @@ export class Store {
     }
 
     let overridden: string[] = [];
+    let assignMover = false;
     if (moving && this.#guard) {
       const current = await this.task(ref);
       if (current && current.status !== status) {
-        const violations = await this.#guard.move(current, status, actorOf(caller));
+        const { violations, ...verdict } = await this.#guard.move(current, status, actorOf(caller));
         if (violations.length && !reason) {
           throw blocked(violations);
         }
         overridden = violations.map((violation) => violation.rule);
+        assignMover = verdict.assignMover && !caller.automation;
       }
     }
 
@@ -1526,6 +1538,10 @@ export class Store {
         .where(eq(tasks.id, task.id));
       if (!statusChanged) {
         return true;
+      }
+
+      if (assignMover) {
+        await this.#assign(tx, task.id, this.#self(caller), actor);
       }
 
       if (!overridden.length) {

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { after, before, beforeEach, test } from 'node:test';
 import { graphql, GraphQLError } from 'graphql';
 import { sql } from 'drizzle-orm';
@@ -86,18 +87,39 @@ const workflowError = (pattern: RegExp) => (error: unknown) => {
 const live = (heads: { repository: string; sha: string }[], app = 'tasks') =>
   engine.ingest([liveEvent({ app, heads })!]);
 
-test('starting a task needs an assignee', { skip }, async () => {
-  const task = await add('start me');
-  const ref = `k8s-${task.number}`;
+const assigned = async (ref: string) =>
+  (await env.store.task(ref))!.assignees.map((assignee) => [assignee.kind, assignee.name]);
 
-  await assert.rejects(
-    env.store.moveTask(ref, 'in_progress', {}, me),
-    workflowError(/^Assignee before IN_PROGRESS: Assign someone before starting$/),
+test('starting an unassigned task assigns whoever moves it', { skip }, async () => {
+  const mine = `k8s-${(await add('start me')).number}`;
+  await env.store.moveTask(mine, 'in_progress', {}, me);
+  assert.deepEqual(await assigned(mine), [['user', 'anurag']]);
+
+  const agents = `k8s-${(await add('agent starts me')).number}`;
+  await env.store.moveTask(agents, 'in_progress', {}, { name: 'anurag', agent: 'claude-code' });
+  assert.deepEqual(await assigned(agents), [['agent', 'claude-code']]);
+});
+
+test('starting a task keeps the assignee it has', { skip }, async () => {
+  const ref = `k8s-${(await add('taken')).number}`;
+  await env.store.assign(ref, { kind: 'agent', name: 'claude-code' }, me);
+  await env.store.moveTask(ref, 'in_progress', {}, me);
+  assert.deepEqual(await assigned(ref), [['agent', 'claude-code']]);
+});
+
+test('other moves, and moves by automations, assign nobody', { skip }, async () => {
+  const ref = `k8s-${(await add('later')).number}`;
+  await env.store.moveTask(ref, 'backlog', {}, me);
+  assert.deepEqual(await assigned(ref), []);
+
+  await env.store.moveTask(
+    ref,
+    'in_progress',
+    {},
+    { name: 'automation', agent: 'some-rule', automation: true },
   );
-  assert.equal((await env.store.task(ref))!.status, 'todo');
-
-  await env.store.assign(ref, { kind: 'user', name: 'anurag' }, me);
-  assert.equal((await env.store.moveTask(ref, 'in_progress', {}, me)).status, 'in_progress');
+  assert.equal((await env.store.task(ref))!.status, 'in_progress');
+  assert.deepEqual(await assigned(ref), []);
 });
 
 test('review needs a work link or a comment, and cause links do not count', { skip }, async () => {
@@ -120,14 +142,16 @@ test('review needs a work link or a comment, and cause links do not count', { sk
 });
 
 test('creating a task straight into a guarded status is checked too', { skip }, async () => {
-  await assert.rejects(add('started', { status: 'in_progress' }), workflowError(/Assign someone/));
   await assert.rejects(add('reviewed', { status: 'review' }), workflowError(/Add a link/));
 
-  const started = await add('started', {
+  const started = await add('started', { status: 'in_progress' });
+  assert.deepEqual(await assigned(`k8s-${started.number}`), [['user', 'anurag']]);
+
+  const taken = await add('taken', {
     status: 'in_progress',
     assignees: [{ kind: 'agent', name: 'claude-code' }],
   });
-  assert.equal(started.status, 'in_progress');
+  assert.deepEqual(await assigned(`k8s-${taken.number}`), [['agent', 'claude-code']]);
   assert.equal((await add('backlog', { status: 'backlog' })).status, 'backlog');
 });
 
@@ -188,19 +212,19 @@ test('an override moves anyway, and is logged and commented', { skip }, async ()
 
   const moved = await env.store.moveTask(
     ref,
-    'in_progress',
+    'review',
     {},
     { name: 'anurag', agent: 'claude-code' },
     '  pairing on it now  ',
   );
-  assert.equal(moved.status, 'in_progress');
+  assert.equal(moved.status, 'review');
 
   const [status] = (await env.store.events(task.id, 10)).filter((event) => event.kind === 'status');
   assert.deepEqual(status!.detail, {
     from: 'todo',
-    to: 'in_progress',
+    to: 'review',
     override: 'pairing on it now',
-    rules: ['Assignee before IN_PROGRESS'],
+    rules: ['Evidence before REVIEW'],
   });
   assert.equal(status!.actor, 'anurag/claude-code');
 
@@ -211,23 +235,23 @@ test('an override moves anyway, and is logged and commented', { skip }, async ()
   );
 
   await env.store.addComment(ref, 'done thinking', me);
+  await env.store.moveTask(ref, 'todo', {}, me);
   await env.store.moveTask(ref, 'review', {}, me, 'not needed');
   const latest = (await env.store.events(task.id, 10)).find((event) => event.kind === 'status');
-  assert.deepEqual(latest!.detail, { from: 'in_progress', to: 'review' });
+  assert.deepEqual(latest!.detail, { from: 'todo', to: 'review' });
   assert.equal((await env.store.comments(task.id)).length, 2);
 });
 
 test('a disabled rule does not apply', { skip }, async () => {
   const rule = (await automations.list('k8s')).find(
-    (row) => row.name === 'Assignee before IN_PROGRESS',
+    (row) => row.name === 'Assign whoever starts a task',
   )!;
   await automations.update(rule.id, { enabled: false });
 
   const task = await add('free');
-  assert.equal(
-    (await env.store.moveTask(`k8s-${task.number}`, 'in_progress', {}, me)).status,
-    'in_progress',
-  );
+  const ref = `k8s-${task.number}`;
+  assert.equal((await env.store.moveTask(ref, 'in_progress', {}, me)).status, 'in_progress');
+  assert.deepEqual(await assigned(ref), []);
 });
 
 test('every matching rule is listed', { skip }, async () => {
@@ -289,7 +313,7 @@ test('require belongs to task.transition rules and nowhere else', { skip }, asyn
       },
       me,
     ),
-    /task.transition rules only take require actions/,
+    /task.transition rules only take require and assign_mover actions/,
   );
   await assert.rejects(
     automations.create(
@@ -373,11 +397,11 @@ test('a transition rule dry-runs against a task and a status', { skip }, async (
   const task = await add('dry');
   const ref = `k8s-${task.number}`;
   const rule = (await automations.list('k8s')).find(
-    (row) => row.name === 'Assignee before IN_PROGRESS',
+    (row) => row.name === 'Evidence before REVIEW',
   )!;
   const id = `tasks:automation:${rule.id}`;
 
-  const blocked = await run({ id, ref, to: 'IN_PROGRESS' });
+  const blocked = await run({ id, ref, to: 'REVIEW' });
   assert.equal(blocked.errors, undefined);
   assert.deepEqual(JSON.parse(JSON.stringify(blocked.data!.tasksTestAutomation)), {
     matched: true,
@@ -387,19 +411,31 @@ test('a transition rule dry-runs against a task and a status', { skip }, async (
         type: 'require',
         task: ref,
         outcome: 'planned',
-        detail: { message: 'Assign someone before starting' },
+        detail: { message: 'Add a link or a comment saying what to review' },
       },
     ],
     error: null,
   });
 
-  const passes = await run({ id, ref, to: 'REVIEW' });
+  const passes = await run({ id, ref, to: 'IN_PROGRESS' });
   assert.deepEqual(JSON.parse(JSON.stringify(passes.data!.tasksTestAutomation)), {
     matched: false,
     status: 'SKIPPED',
     actions: [],
     error: null,
   });
+
+  const starter = (await automations.list('k8s')).find(
+    (row) => row.name === 'Assign whoever starts a task',
+  )!;
+  const assigns = await run({ id: `tasks:automation:${starter.id}`, ref, to: 'IN_PROGRESS' });
+  assert.deepEqual(JSON.parse(JSON.stringify(assigns.data!.tasksTestAutomation)), {
+    matched: true,
+    status: 'APPLIED',
+    actions: [{ type: 'assign_mover', task: ref, outcome: 'planned' }],
+    error: null,
+  });
+  assert.deepEqual(await assigned(ref), []);
 
   const missing = await run({ id, ref });
   assert.match(String(missing.errors?.[0]?.message), /tested with a task ref and a status/);
@@ -415,7 +451,7 @@ test('moves over graphql take an override', { skip }, async () => {
   const move = (override?: string) =>
     graphql({
       schema,
-      source: `mutation ($ref: String!, $override: String) { tasksMoveTask(ref: $ref, status: IN_PROGRESS, override: $override) { status } }`,
+      source: `mutation ($ref: String!, $override: String) { tasksMoveTask(ref: $ref, status: REVIEW, override: $override) { status } }`,
       variableValues: { ref, override },
       contextValue: {
         principal: {
@@ -432,6 +468,30 @@ test('moves over graphql take an override', { skip }, async () => {
   assert.equal(refused.errors?.[0]?.extensions.code, 'WORKFLOW_RULE');
   const moved = await move('hotfix');
   assert.deepEqual(JSON.parse(JSON.stringify(moved.data)), {
-    tasksMoveTask: { status: 'IN_PROGRESS' },
+    tasksMoveTask: { status: 'REVIEW' },
   });
+});
+
+test('the old blocking default becomes the assigning one, once', { skip }, async () => {
+  const migration = await readFile(
+    new URL('../migrations/0018_assign_starter.sql', import.meta.url),
+    'utf8',
+  );
+  await env.db.execute(sql`update tasks_automations
+    set name = 'Assignee before IN_PROGRESS', slug = 'assignee-before-in-progress',
+      actions = '[{"type":"require","message":"Assign someone before starting"}]'
+    where slug = 'assign-whoever-starts-a-task'`);
+  await env.db.execute(sql`update tasks_automation_state
+    set key = replace(key, 'assign-whoever-starts-a-task', 'assignee-before-in-progress')`);
+  const before = await automations.list('k8s');
+
+  await env.db.execute(sql.raw(migration));
+  await new Engine(env.db, env.pool, env.store, ancestry).tick();
+
+  const after = await automations.list('k8s');
+  assert.equal(after.length, before.length);
+  assert.ok(!after.some((rule) => rule.slug === 'assignee-before-in-progress'));
+  assert.deepEqual(after.find((rule) => rule.slug === 'assign-whoever-starts-a-task')!.actions, [
+    { type: 'assign_mover' },
+  ]);
 });

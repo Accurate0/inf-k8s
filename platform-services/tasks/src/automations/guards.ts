@@ -1,6 +1,6 @@
 import { and, asc, eq } from 'drizzle-orm';
 import type { Db } from '../db.ts';
-import type { Guard, NewTask, Store, TaskView, Violation } from '../store.ts';
+import type { Guard, NewTask, Store, TaskView, Verdict } from '../store.ts';
 import { automations, type Status } from '../tables.ts';
 import type { RunResult } from './engine.ts';
 import type { Ancestry } from './forgejo.ts';
@@ -22,6 +22,8 @@ const TTL_MS = 5000;
 const LIVE_FIELD = 'task.live';
 const UNREACHABLE =
   ' (Forgejo could not be reached to check what is deployed; give an override reason if you are sure)';
+
+const PASS: Verdict = { violations: [], assignMover: false };
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -48,25 +50,25 @@ export class Guards implements Guard {
     this.#cache.clear();
   }
 
-  async move(view: TaskView, to: Status, actor: string): Promise<Violation[]> {
+  async move(view: TaskView, to: Status, actor: string): Promise<Verdict> {
     const rules = await this.#rules(view.boardId);
     if (!rules.length) {
-      return [];
+      return PASS;
     }
 
     const { payload, unreachable } = await this.#payload(view, to, actor, usesLive(rules));
-    return this.#violations(rules, payload, unreachable);
+    return this.#judge(rules, payload, unreachable);
   }
 
-  async create(input: NewTask & { status: Status }, actor: string): Promise<Violation[]> {
+  async create(input: NewTask & { status: Status }, actor: string): Promise<Verdict> {
     const board = await this.#store.board(input.board.toLowerCase());
     if (!board) {
-      return [];
+      return PASS;
     }
 
     const rules = await this.#rules(board.id);
     if (!rules.length) {
-      return [];
+      return PASS;
     }
 
     const payload = {
@@ -90,7 +92,7 @@ export class Guards implements Guard {
       actor,
       change: { from: '', to: input.status.toUpperCase() },
     };
-    return this.#violations(rules, payload, false);
+    return this.#judge(rules, payload, false);
   }
 
   async dryRun(definition: Definition, view: TaskView, to: Status): Promise<RunResult> {
@@ -108,18 +110,14 @@ export class Guards implements Guard {
       matched: true,
       status: 'applied',
       taskIds: [view.id],
-      actions: definition.actions.flatMap((action) =>
-        action.type === 'require'
-          ? [
-              {
-                type: action.type,
-                task: refOf(view),
-                outcome: 'planned' as const,
-                detail: { message: this.#message(action.message, payload, unreachable) },
-              },
-            ]
-          : [],
-      ),
+      actions: definition.actions.map((action) => ({
+        type: action.type,
+        task: refOf(view),
+        outcome: 'planned' as const,
+        ...(action.type === 'require'
+          ? { detail: { message: this.#message(action.message, payload, unreachable) } }
+          : {}),
+      })),
     };
   }
 
@@ -162,18 +160,25 @@ export class Guards implements Guard {
     };
   }
 
-  #violations(rules: Rule[], payload: Record<string, unknown>, unreachable: boolean): Violation[] {
-    return rules.flatMap((rule) => {
+  #judge(rules: Rule[], payload: Record<string, unknown>, unreachable: boolean): Verdict {
+    const verdict: Verdict = { violations: [], assignMover: false };
+    for (const rule of rules) {
       if (!matches(rule.definition.conditions, payload)) {
-        return [];
+        continue;
       }
 
-      return rule.definition.actions.flatMap((action) =>
-        action.type === 'require'
-          ? [{ rule: rule.name, message: this.#message(action.message, payload, unreachable) }]
-          : [],
-      );
-    });
+      for (const action of rule.definition.actions) {
+        if (action.type === 'require') {
+          verdict.violations.push({
+            rule: rule.name,
+            message: this.#message(action.message, payload, unreachable),
+          });
+        } else if (action.type === 'assign_mover') {
+          verdict.assignMover = true;
+        }
+      }
+    }
+    return verdict;
   }
 
   #message(template: string, payload: Record<string, unknown>, unreachable: boolean): string {

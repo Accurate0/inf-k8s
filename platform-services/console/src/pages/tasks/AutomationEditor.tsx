@@ -669,12 +669,18 @@ function ActionCard({
         {action.type === 'link_pr' ? (
           <p className="text-xs text-muted">Links the pull request to the task.</p>
         ) : null}
+        {action.type === 'assign_mover' ? (
+          <p className="text-xs text-muted">
+            When the conditions hold, the user or agent moving the task is added as an assignee.
+            Moves made by automations assign nobody.
+          </p>
+        ) : null}
         {action.type === 'require' ? (
           <>
             {text(
               'message',
               'Message shown to whoever moves it',
-              'Assign someone before starting',
+              'Add a link or a comment saying what to review',
               'w-[32rem] max-w-full',
             )}
             <p className="basis-full text-xs text-muted">

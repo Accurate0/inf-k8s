@@ -60,14 +60,17 @@ export const ACTION_LABEL: Record<string, string> = {
   link_commit: 'Link the commit',
   link_pr: 'Link the pull request',
   require: 'Block the move',
+  assign_mover: 'Assign whoever moves it',
 };
+
+const WORKFLOW_ACTIONS = new Set(['require', 'assign_mover']);
 
 export const PR_TRIGGERS = new Set(['PR_OPENED', 'PR_CLOSED']);
 
 export const actionFits = (type: string, trigger: string) =>
   isWorkflowRule(trigger)
-    ? type === 'require'
-    : type === 'require'
+    ? WORKFLOW_ACTIONS.has(type)
+    : WORKFLOW_ACTIONS.has(type)
       ? false
       : type === 'link_commit'
         ? trigger === 'COMMIT_PUSHED'
@@ -115,6 +118,8 @@ export function describeAction(action: Record<string, unknown>): string {
       return 'link the pull request';
     case 'require':
       return `block: ${String(action.message ?? '')}`;
+    case 'assign_mover':
+      return 'assign whoever moves it';
     default:
       return String(action.type);
   }

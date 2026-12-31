@@ -257,7 +257,7 @@ mutation McpTasksMove($ref: String!, $status: TasksStatus, $after: String, $befo
 @mcpTool(
   name: "tasks_move"
   title: "Move a task"
-  description: "Changes a task's status, and optionally reorders it on the board right after or before another task. Workflow rules can block a status change and say what is missing; fix that rather than overriding."
+  description: "Changes a task's status, and optionally reorders it on the board right after or before another task. Starting a task nobody is assigned to assigns you, or the agent named in agent. Workflow rules can block a status change and say what is missing; fix that rather than overriding."
   path: "tasksMoveTask"
   idempotent: true
   args: {

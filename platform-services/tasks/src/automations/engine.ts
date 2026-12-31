@@ -756,6 +756,7 @@ export class Engine {
       }
 
       case 'require':
+      case 'assign_mover':
         return done(false);
 
       case 'link_commit': {

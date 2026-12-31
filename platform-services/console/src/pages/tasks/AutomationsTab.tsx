@@ -112,9 +112,9 @@ export function AutomationsTab({ board }: { board: string }) {
           <div className="max-w-3xl">
             <h3 className="text-sm font-semibold">Workflow rules</h3>
             <p className="text-sm text-muted">
-              Checked before a task's status changes. When a rule's conditions hold, the move is
-              refused with its message, unless whoever moves it gives a reason to override, which is
-              posted as a comment.
+              Checked before a task's status changes. When a rule's conditions hold, it assigns
+              whoever moves the task, or refuses the move with its message unless they give a reason
+              to override, which is posted as a comment.
             </p>
           </div>
           <Button

@@ -184,7 +184,8 @@ type Mutation {
   """
   `conditions` is `{mode: all|any, rules: [{field, op, value}]}`; `actions` is a list like
   `[{type: comment, body: "..."}]`. Text fields take `{{path}}` templates from the trigger's fields.
-  TASK_TRANSITION rules take only `{type: require, message}` actions, and no other trigger takes them.
+  TASK_TRANSITION rules take only `{type: require, message}` and `{type: assign_mover}` actions, and no other trigger
+  takes them.
   """
   tasksCreateAutomation(input: TasksCreateAutomationInput!): TasksAutomation!
     @requiresScopes(scopes: [["tasks:automation:write"]])
@@ -784,7 +785,8 @@ enum TasksAutomationTrigger {
   TASK_LIVE
   """
   A task's status is about to change. Not an event: these workflow rules run before the change is written, and when
-  their conditions match, their `require` actions block it unless the mover gives an override reason.
+  their conditions match, `assign_mover` actions assign whoever moves the task, and `require` actions block the move unless the mover gives
+  an override reason.
   """
   TASK_TRANSITION
   ALERT_FIRING

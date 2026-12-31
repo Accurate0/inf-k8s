@@ -127,6 +127,13 @@
       "when": 1798745393784,
       "tag": "0017_release_revisions",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798747637317,
+      "tag": "0018_assign_starter",
+      "breakpoints": true
     }
   ]
 }

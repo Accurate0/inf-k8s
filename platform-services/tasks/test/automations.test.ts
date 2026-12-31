@@ -125,7 +125,7 @@ test('boards seeded before a default existed get only the new ones', { skip }, a
 
   const names = (await automations.list('old')).map((rule) => rule.name).sort();
   assert.deepEqual(names, [
-    'Assignee before IN_PROGRESS',
+    'Assign whoever starts a task',
     'Cancel duplicates',
     'Cancel when a Renovate PR closes',
     'DONE only when live',
@@ -658,7 +658,7 @@ test(
   async () => {
     const rules = await automations.list('k8s');
     assert.deepEqual(rules.map((rule) => rule.slug).sort(), [
-      'assignee-before-in-progress',
+      'assign-whoever-starts-a-task',
       'bug-from-a-firing-alert',
       'cancel-duplicates',
       'cancel-when-a-renovate-pr-closes',

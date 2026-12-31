@@ -278,7 +278,7 @@ export const TRIGGER_DESCRIPTIONS: Record<Trigger, string> = {
     'A task gains a relation to another: blocked by, duplicates, relates to, caused by or clones',
   'task.live': "Every commit linked to a task is deployed in all of the task's affected apps",
   'task.transition':
-    "A task's status is about to change; require actions block the move unless the mover gives an override reason",
+    "A task's status is about to change; rules can assign whoever moves it, or block the move unless the mover gives an override reason",
   'alert.firing': 'Alertmanager reports an alert firing',
   'alert.resolved': 'Alertmanager reports an alert resolved',
   'commit.pushed': 'A commit lands on the default branch of a repository with the webhook',
