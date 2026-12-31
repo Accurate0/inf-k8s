@@ -114,4 +114,20 @@ export const DEFAULT_RULES: DefaultRule[] = [
       { type: 'comment', body: 'Closed [{{pr.ref}}]({{pr.url}}) without merging.' },
     ],
   },
+  {
+    name: 'Cancel duplicates',
+    trigger: 'task.related',
+    key: null,
+    conditions: {
+      mode: 'all',
+      rules: [
+        { field: 'change.kind', op: 'eq', value: 'DUPLICATES' },
+        { field: 'task.status', op: 'not_in', value: ['DONE', 'CANCELLED'] },
+      ],
+    },
+    actions: [
+      { type: 'move', status: 'CANCELLED' },
+      { type: 'comment', body: 'Duplicate of {{change.other}}.' },
+    ],
+  },
 ];

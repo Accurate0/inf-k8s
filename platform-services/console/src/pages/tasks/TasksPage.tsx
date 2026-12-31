@@ -39,6 +39,7 @@ import {
 } from './task';
 import { PeopleTab } from './PeopleTab';
 import { SearchTab } from './SearchTab';
+import { SimilarTasks } from './SimilarTasks';
 import { TaskList } from './TaskList';
 
 const moveTask = graphql`
@@ -986,6 +987,7 @@ function NewTask({
           rows={5}
           className={cn(inputClass, 'h-auto py-1.5 font-mono text-xs')}
         />
+        <SimilarTasks board={board} title={title} body={body} />
         <div className="flex flex-wrap items-end gap-3">
           <Labeled label="Status">
             <select

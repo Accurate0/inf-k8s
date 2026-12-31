@@ -79,6 +79,13 @@ type Query {
   tasksAutomationTriggers: [TasksAutomationTriggerInfo!]!
     @requiresScopes(scopes: [["tasks:task:read"]])
     @listSize(assumedSize: 10)
+  """
+  Likely duplicates of a task with this title and body on the board, best first: open tasks, and tasks
+  done or cancelled in the last 30 days, whose titles or text are close.
+  """
+  tasksSimilar(board: String!, title: String!, body: String = "", first: Int = 5): [TasksSimilarTask!]!
+    @requiresScopes(scopes: [["tasks:task:read"]])
+    @listSize(slicingArguments: ["first"])
   tasksSpaces: [TasksSpace!]!
     @requiresScopes(scopes: [["tasks:task:read"]])
     @listSize(assumedSize: 10)
@@ -115,6 +122,12 @@ type Mutation {
   tasksUpdateTask(input: TasksUpdateTaskInput!): TasksTask!
     @requiresScopes(scopes: [["tasks:task:write"]])
   """
+  Copies a task's title, description, type, priority, labels, applications and parent into a new TODO task,
+  on `board` or the original's board, which `CLONES` the original.
+  """
+  tasksCloneTask(ref: String!, board: String, agent: String): TasksTask!
+    @requiresScopes(scopes: [["tasks:task:write"]])
+  """
   Changes the status, the rank, or both. `after`/`before` name the neighbours to rank between, as on the board after a drag;
   naming one is enough.
   """
@@ -146,11 +159,15 @@ type Mutation {
   tasksRemoveLink(id: ID!, agent: String): TasksTask!
     @requiresScopes(scopes: [["tasks:task:write"]])
   """
-  Marks `ref` as blocked until `blockedBy` is done or cancelled; refuses a cycle.
+  Relates two tasks, read as `ref` `kind` `other`: `k8s-1 BLOCKS k8s-2` makes k8s-2 wait on k8s-1,
+  `k8s-3 DUPLICATES k8s-1` marks k8s-3 as the duplicate. Refuses a blocking cycle, and a duplicate of a duplicate.
   """
-  tasksAddDependency(ref: String!, blockedBy: String!, agent: String): TasksTask!
+  tasksRelate(ref: String!, kind: TasksRelationKind!, other: String!, agent: String): TasksTask!
     @requiresScopes(scopes: [["tasks:task:write"]])
-  tasksRemoveDependency(ref: String!, blockedBy: String!, agent: String): TasksTask!
+  """
+  Removes the relation tasksRelate made with the same arguments.
+  """
+  tasksUnrelate(ref: String!, kind: TasksRelationKind!, other: String!, agent: String): TasksTask!
     @requiresScopes(scopes: [["tasks:task:write"]])
   """
   `conditions` is `{mode: all|any, rules: [{field, op, value}]}`; `actions` is a list like
@@ -327,6 +344,14 @@ type TasksTask implements Node @key(fields: "id") {
   blocked: Boolean!
   blockedBy: [TasksTask!]! @listSize(assumedSize: 5)
   blocking: [TasksTask!]! @listSize(assumedSize: 5)
+  """
+  Every relation to other tasks, both ways, by kind.
+  """
+  relations: [TasksRelation!]! @listSize(assumedSize: 8)
+  """
+  Tasks on the board that look like this one and are not related to it yet, best first.
+  """
+  similar(first: Int = 5): [TasksSimilarTask!]! @listSize(slicingArguments: ["first"])
   links: [TasksLink!]! @listSize(assumedSize: 5)
   """
   The commits its commit links name.
@@ -351,6 +376,59 @@ type TasksTask implements Node @key(fields: "id") {
   createdBy: String!
   createdAt: DateTime!
   updatedAt: DateTime!
+}
+
+enum TasksRelationKind {
+  """
+  Waits on: the blocked task is blocked by the other until it is done or cancelled.
+  """
+  BLOCKS
+  """
+  The same work as the other, the original.
+  """
+  DUPLICATES
+  """
+  Related work, both ways.
+  """
+  RELATES
+  """
+  A bug or regression the other task's work caused.
+  """
+  CAUSED_BY
+  """
+  A copy of the other, made by tasksCloneTask.
+  """
+  CLONES
+}
+
+enum TasksRelationDirection {
+  """
+  This task is the subject: blocked by, duplicates, caused by, clones. Both sides of RELATES are outward.
+  """
+  OUTWARD
+  """
+  The other task is the subject: blocks, duplicated by, causes, cloned by.
+  """
+  INWARD
+}
+
+type TasksRelation {
+  kind: TasksRelationKind!
+  direction: TasksRelationDirection!
+  """
+  How it reads from this task: `blocked by`, `blocks`, `duplicates`, `duplicated by`, `relates to`,
+  `caused by`, `causes`, `clones` or `cloned by`.
+  """
+  label: String!
+  task: TasksTask!
+}
+
+type TasksSimilarTask {
+  task: TasksTask!
+  """
+  How close it is; higher is closer.
+  """
+  score: Float!
 }
 
 """
@@ -518,6 +596,17 @@ type TasksAssignee {
   assignedAt: DateTime!
 }
 
+enum TasksLinkRole {
+  """
+  Work done for the task; only work commits count toward it being live.
+  """
+  WORK
+  """
+  What caused the task, like the commit that introduced a bug.
+  """
+  CAUSE
+}
+
 enum TasksLinkKind {
   REPO
   BRANCH
@@ -530,6 +619,7 @@ enum TasksLinkKind {
 type TasksLink {
   id: ID!
   kind: TasksLinkKind!
+  role: TasksLinkRole!
   """
   What the link points at, like `anurag/k8s#12` or a commit sha.
   """
@@ -597,7 +687,7 @@ enum TasksEventKind {
   UNASSIGNED
   PARENT
   LINK
-  DEPENDENCY
+  RELATION
 }
 
 type TasksComment {
@@ -641,7 +731,7 @@ enum TasksBoardEventKind {
   UNASSIGNED
   PARENT
   LINK
-  DEPENDENCY
+  RELATION
   COMMENTED
   RANKED
 }
@@ -660,6 +750,10 @@ enum TasksAutomationTrigger {
   TASK_STATUS
   TASK_ASSIGNED
   TASK_LINKED
+  """
+  A relation to another task is added; fires on the subject side, like the duplicate for DUPLICATES.
+  """
+  TASK_RELATED
   """
   Linked commits are deployed: every commit linked to the task runs in all of its affected apps.
   """
@@ -1023,6 +1117,10 @@ input TasksCreateTaskInput {
   """
   blockedBy: [String!]! = []
   """
+  Relations to other tasks, each read as this task `kind` `other`.
+  """
+  relations: [TasksRelationInput!]! = []
+  """
   Reference of the task to sit under.
   """
   parent: String
@@ -1056,7 +1154,16 @@ input TasksUpdateTaskInput {
 
 input TasksLinkInput {
   kind: TasksLinkKind!
+  """
+  WORK when left out; re-adding a link with a role changes it.
+  """
+  role: TasksLinkRole
   ref: String!
   url: String
   title: String
+}
+
+input TasksRelationInput {
+  kind: TasksRelationKind!
+  other: String!
 }

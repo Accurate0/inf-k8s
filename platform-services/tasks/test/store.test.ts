@@ -126,8 +126,8 @@ test('dependencies block until the blocker closes, and cycles are refused', { sk
   const top = await add('top', { blockedBy: ['k8s-1'] });
   assert.equal(top.blocked, true);
 
-  await assert.rejects(env.store.addDependency('k8s-1', 'k8s-2', me), /already waits/);
-  await assert.rejects(env.store.addDependency('k8s-1', 'k8s-1', me), /cannot block itself/);
+  await assert.rejects(env.store.relate('k8s-2', 'blocks', 'k8s-1', me), /already waits/);
+  await assert.rejects(env.store.relate('k8s-1', 'blocks', 'k8s-1', me), /cannot block itself/);
 
   const blocked = await env.store.list({ board: 'k8s', blocked: true }, me, 50);
   assert.deepEqual(
@@ -142,8 +142,8 @@ test('dependencies block until the blocker closes, and cycles are refused', { sk
     [2],
   );
 
-  const removed = await env.store.removeDependency('k8s-2', 'k8s-1', me);
-  assert.equal((await env.store.blockedBy(removed.id)).length, 0);
+  await env.store.unrelate('k8s-1', 'blocks', 'k8s-2', me);
+  assert.equal((await env.store.blockedBy(top.id)).length, 0);
 });
 
 test('users and agents are assignees, and mine finds either', { skip }, async () => {

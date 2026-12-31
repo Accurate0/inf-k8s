@@ -1,7 +1,7 @@
-import { Bot, ChevronRight, Link2, Lock, Pencil, Trash2, User, X, Zap } from 'lucide-react';
+import { Bot, ChevronRight, Copy, Link2, Lock, Pencil, Trash2, User, X, Zap } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { graphql, useFragment, useLazyLoadQuery } from 'react-relay';
-import { Navigate, NavLink } from 'react-router';
+import { Navigate, NavLink, useNavigate } from 'react-router';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { Prose } from '@/components/Prose';
 import { Button, Card, Empty, External, Pill, Tag } from '@/components/ui';
@@ -17,15 +17,19 @@ import type {
   TaskPage_detail$key,
 } from './__generated__/TaskPage_detail.graphql';
 import type { TaskPageAddCommentMutation } from './__generated__/TaskPageAddCommentMutation.graphql';
-import type { TaskPageAddDependencyMutation } from './__generated__/TaskPageAddDependencyMutation.graphql';
 import type { TaskPageAddLinkMutation } from './__generated__/TaskPageAddLinkMutation.graphql';
 import type { TaskPageAssignMutation } from './__generated__/TaskPageAssignMutation.graphql';
+import type { TaskPageCloneMutation } from './__generated__/TaskPageCloneMutation.graphql';
 import type { TaskPageDeleteCommentMutation } from './__generated__/TaskPageDeleteCommentMutation.graphql';
 import type { TaskPageEditCommentMutation } from './__generated__/TaskPageEditCommentMutation.graphql';
 import type { TaskPageMoveMutation } from './__generated__/TaskPageMoveMutation.graphql';
 import type { TaskPageQuery } from './__generated__/TaskPageQuery.graphql';
-import type { TaskPageRemoveDependencyMutation } from './__generated__/TaskPageRemoveDependencyMutation.graphql';
+import type {
+  TaskPageRelateMutation,
+  TasksRelationKind,
+} from './__generated__/TaskPageRelateMutation.graphql';
 import type { TaskPageRemoveLinkMutation } from './__generated__/TaskPageRemoveLinkMutation.graphql';
+import type { TaskPageUnrelateMutation } from './__generated__/TaskPageUnrelateMutation.graphql';
 import type { TaskPageUnassignMutation } from './__generated__/TaskPageUnassignMutation.graphql';
 import type { TaskPageUsersQuery } from './__generated__/TaskPageUsersQuery.graphql';
 import type { TaskPageUpdateMutation } from './__generated__/TaskPageUpdateMutation.graphql';
@@ -119,21 +123,21 @@ const detailFragment = graphql`
       assignedBy
       assignedAt
     }
-    blockedBy {
-      id
-      ref
-      title
-      status
-    }
-    blocking {
-      id
-      ref
-      title
-      status
+    relations {
+      kind
+      direction
+      label
+      task {
+        id
+        ref
+        title
+        status
+      }
     }
     links {
       id
       kind
+      role
       ref
       url
       title
@@ -253,19 +257,28 @@ const removeLink = graphql`
   }
 `;
 
-const addDependency = graphql`
-  mutation TaskPageAddDependencyMutation($ref: String!, $blockedBy: String!) {
-    tasksAddDependency(ref: $ref, blockedBy: $blockedBy) {
+const relate = graphql`
+  mutation TaskPageRelateMutation($ref: String!, $kind: TasksRelationKind!, $other: String!) {
+    tasksRelate(ref: $ref, kind: $kind, other: $other) {
       ...TaskPage_detail
       ...task_card
     }
   }
 `;
 
-const removeDependency = graphql`
-  mutation TaskPageRemoveDependencyMutation($ref: String!, $blockedBy: String!) {
-    tasksRemoveDependency(ref: $ref, blockedBy: $blockedBy) {
+const unrelate = graphql`
+  mutation TaskPageUnrelateMutation($ref: String!, $kind: TasksRelationKind!, $other: String!) {
+    tasksUnrelate(ref: $ref, kind: $kind, other: $other) {
       ...TaskPage_detail
+      ...task_card
+    }
+  }
+`;
+
+const cloneTask = graphql`
+  mutation TaskPageCloneMutation($ref: String!) {
+    tasksCloneTask(ref: $ref) {
+      ref
       ...task_card
     }
   }
@@ -425,11 +438,11 @@ function DetailView({
         <aside className="space-y-4">
           <StatusPicker task={task} />
           <Details task={task} />
-          <Dependencies
+          <Relations
             taskRef={task.ref}
             board={task.board.key}
-            blockedBy={task.blockedBy}
-            blocking={task.blocking}
+            relations={task.relations}
+            onChange={refresh}
           />
           <Links taskRef={task.ref} links={task.links} />
           <LinkedPages
@@ -447,6 +460,9 @@ function DetailView({
 
 function StatusPicker({ task }: { task: Detail }) {
   const move = useAction<TaskPageMoveMutation>(moveTask, WRITE);
+  const clone = useAction<TaskPageCloneMutation>(cloneTask, WRITE);
+  const navigate = useNavigate();
+
   return (
     <div className="flex items-center gap-3">
       <label className="flex items-center gap-2 text-sm">
@@ -475,6 +491,21 @@ function StatusPicker({ task }: { task: Detail }) {
           blocked
         </span>
       ) : null}
+      <Button
+        variant="ghost"
+        className="ml-auto"
+        disabled={!clone.allowed}
+        busy={clone.busy}
+        title={clone.allowed ? 'copy into a new task that clones this one' : clone.denied}
+        onClick={() =>
+          clone.run({ ref: task.ref }, 'issue cloned', (response) =>
+            navigate(`/tasks/${response.tasksCloneTask.ref}`),
+          )
+        }
+      >
+        <Copy className="size-3.5" />
+        Clone
+      </Button>
     </div>
   );
 }
@@ -643,13 +674,17 @@ function describe(event: Event): React.ReactNode {
           )}
         </>
       );
-    case 'DEPENDENCY':
+    case 'RELATION': {
+      const label =
+        RELATION_LABEL[String(detail.kind)]?.[detail.direction === 'inward' ? 1 : 0] ??
+        String(detail.kind);
       return (
         <>
-          {detail.action === 'remove' ? 'no longer waits on' : 'now waits on'}{' '}
-          {ref(detail.blockedBy)}
+          {detail.action === 'remove' ? 'removed' : 'added'}{' '}
+          <span className="text-fg">{label}</span> {ref(detail.other)}
         </>
       );
+    }
     case 'EDITED':
       return `changed the ${((detail.fields as string[] | undefined) ?? []).join(', ')}`;
     default:
@@ -1266,89 +1301,136 @@ function AssigneePicker({
   );
 }
 
-type Related = Detail['blockedBy'][number];
+type Relation = Detail['relations'][number];
 
-function Dependencies({
+const RELATION_LABEL: Record<string, readonly [string, string]> = {
+  blocks: ['blocked by', 'blocks'],
+  duplicates: ['duplicates', 'duplicated by'],
+  relates: ['relates to', 'relates to'],
+  caused_by: ['caused by', 'causes'],
+  clones: ['clones', 'cloned by'],
+};
+
+const RELATION_CHOICES: readonly { label: string; kind: TasksRelationKind; outward: boolean }[] = [
+  { label: 'blocked by', kind: 'BLOCKS', outward: true },
+  { label: 'blocks', kind: 'BLOCKS', outward: false },
+  { label: 'duplicates', kind: 'DUPLICATES', outward: true },
+  { label: 'duplicated by', kind: 'DUPLICATES', outward: false },
+  { label: 'relates to', kind: 'RELATES', outward: true },
+  { label: 'caused by', kind: 'CAUSED_BY', outward: true },
+  { label: 'causes', kind: 'CAUSED_BY', outward: false },
+];
+
+function relationArgs(kind: TasksRelationKind, outward: boolean, self: string, other: string) {
+  const subject = kind === 'BLOCKS' ? !outward : outward;
+  return subject ? { ref: self, kind, other } : { ref: other, kind, other: self };
+}
+
+function Relations({
   taskRef,
   board,
-  blockedBy,
-  blocking,
+  relations,
+  onChange,
 }: {
   taskRef: string;
   board: string;
-  blockedBy: readonly Related[];
-  blocking: readonly Related[];
+  relations: readonly Relation[];
+  onChange: () => void;
 }) {
-  const add = useAction<TaskPageAddDependencyMutation>(addDependency, WRITE);
-  const remove = useAction<TaskPageRemoveDependencyMutation>(removeDependency, WRITE);
+  const add = useAction<TaskPageRelateMutation>(relate, WRITE);
+  const remove = useAction<TaskPageUnrelateMutation>(unrelate, WRITE);
+  const [choice, setChoice] = useState(0);
+  const picked = RELATION_CHOICES[choice]!;
 
-  const row = (other: Related, onRemove?: () => void) => (
-    <li key={other.id} className="flex items-center gap-2 text-sm">
-      <StatusDot status={other.status} />
-      <TaskLink
-        to={`/tasks/${other.ref}`}
-        className="font-mono text-xs text-accent hover:underline"
-      >
-        {other.ref}
-      </TaskLink>
-      <span
-        className={cn(
-          'min-w-0 flex-1 truncate',
-          isClosed(other.status) && 'text-muted line-through',
-        )}
-      >
-        {other.title}
-      </span>
-      {onRemove ? (
-        <button
-          type="button"
-          onClick={onRemove}
-          className="text-muted hover:text-bad"
-          aria-label="remove"
-        >
-          <X className="size-3.5" />
-        </button>
-      ) : null}
-    </li>
-  );
+  const groups = new Map<string, Relation[]>();
+  for (const relation of relations) {
+    groups.set(relation.label, [...(groups.get(relation.label) ?? []), relation]);
+  }
 
   return (
-    <Card title="Dependencies">
+    <Card title="Relations">
       <div className="space-y-3 p-4">
-        <div>
-          <h4 className="mb-1.5 text-xs text-muted">Is blocked by</h4>
-          {blockedBy.length ? (
-            <ul className="space-y-1.5">
-              {blockedBy.map((other) =>
-                row(
-                  other,
-                  remove.allowed
-                    ? () =>
-                        remove.run(
-                          { ref: taskRef, blockedBy: other.ref },
-                          `no longer waits on ${other.ref}`,
-                        )
-                    : undefined,
-                ),
-              )}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted">Nothing.</p>
-          )}
-        </div>
-        {blocking.length ? (
-          <div>
-            <h4 className="mb-1.5 text-xs text-muted">Blocks</h4>
-            <ul className="space-y-1.5">{blocking.map((other) => row(other))}</ul>
-          </div>
-        ) : null}
+        {groups.size ? (
+          [...groups].map(([label, rows]) => (
+            <div key={label}>
+              <h4 className="mb-1.5 text-xs text-muted first-letter:uppercase">{label}</h4>
+              <ul className="space-y-1.5">
+                {rows.map((relation) => (
+                  <li
+                    key={`${relation.kind}:${relation.direction}:${relation.task.id}`}
+                    className="flex items-center gap-2 text-sm"
+                  >
+                    <StatusDot status={relation.task.status} />
+                    <TaskLink
+                      to={`/tasks/${relation.task.ref}`}
+                      className="font-mono text-xs text-accent hover:underline"
+                    >
+                      {relation.task.ref}
+                    </TaskLink>
+                    <span
+                      className={cn(
+                        'min-w-0 flex-1 truncate',
+                        isClosed(relation.task.status) && 'text-muted line-through',
+                      )}
+                    >
+                      {relation.task.title}
+                    </span>
+                    {remove.allowed ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          remove.run(
+                            relationArgs(
+                              relation.kind,
+                              relation.direction === 'OUTWARD',
+                              taskRef,
+                              relation.task.ref,
+                            ),
+                            `no longer ${relation.label} ${relation.task.ref}`,
+                            onChange,
+                          )
+                        }
+                        className="text-muted hover:text-bad"
+                        aria-label="remove relation"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        ) : (
+          <p className="text-sm text-muted">No related issues.</p>
+        )}
         {add.allowed ? (
-          <TaskPicker
-            board={board}
-            exclude={[taskRef, ...blockedBy.map((other) => other.ref)]}
-            placeholder="search for a blocking task"
-            onPick={(ref) => add.run({ ref: taskRef, blockedBy: ref }, `now waits on ${ref}`)}
-          />
+          <div className="flex gap-2">
+            <select
+              value={choice}
+              onChange={(e) => setChoice(Number(e.target.value))}
+              className={cn(inputClass, 'w-32 px-1')}
+              aria-label="relation"
+            >
+              {RELATION_CHOICES.map((option, index) => (
+                <option key={option.label} value={index}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <TaskPicker
+              board={board}
+              exclude={[taskRef]}
+              placeholder="search for a task"
+              onPick={(ref) =>
+                add.run(
+                  relationArgs(picked.kind, picked.outward, taskRef, ref),
+                  `${picked.label} ${ref}`,
+                  onChange,
+                )
+              }
+            />
+          </div>
         ) : null}
       </div>
     </Card>
@@ -1390,6 +1472,7 @@ function Links({ taskRef, links }: { taskRef: string; links: Detail['links'] }) 
   const add = useAction<TaskPageAddLinkMutation>(addLink, WRITE);
   const remove = useAction<TaskPageRemoveLinkMutation>(removeLink, WRITE);
   const [kind, setKind] = useState<(typeof LINK_KINDS)[number]>('PR');
+  const [role, setRole] = useState<'WORK' | 'CAUSE'>('WORK');
   const [target, setTarget] = useState('');
 
   return (
@@ -1402,6 +1485,7 @@ function Links({ taskRef, links }: { taskRef: string; links: Detail['links'] }) 
               return (
                 <li key={link.id} className="flex items-center gap-2 text-sm">
                   <Tag className="shrink-0">{link.kind.toLowerCase()}</Tag>
+                  {link.role === 'CAUSE' ? <Tag className="shrink-0 text-bad">cause</Tag> : null}
                   <span className="min-w-0 flex-1 truncate" title={link.ref}>
                     {link.url ? (
                       <External href={link.url} className="font-mono text-xs">
@@ -1435,7 +1519,7 @@ function Links({ taskRef, links }: { taskRef: string; links: Detail['links'] }) 
               event.preventDefault();
               const value = target.trim();
               const url = /^https?:\/\//.test(value) ? value : null;
-              add.run({ ref: taskRef, link: { kind, ref: value, url } }, 'link added', () =>
+              add.run({ ref: taskRef, link: { kind, role, ref: value, url } }, 'link added', () =>
                 setTarget(''),
               );
             }}
@@ -1450,6 +1534,16 @@ function Links({ taskRef, links }: { taskRef: string; links: Detail['links'] }) 
                   {k.toLowerCase()}
                 </option>
               ))}
+            </select>
+            <select
+              value={role}
+              onChange={(e) => setRole(e.target.value as 'WORK' | 'CAUSE')}
+              className={cn(inputClass, 'w-20 px-1')}
+              aria-label="role"
+              title="work done for the task, or what caused it"
+            >
+              <option value="WORK">work</option>
+              <option value="CAUSE">cause</option>
             </select>
             <input
               value={target}

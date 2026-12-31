@@ -100,11 +100,12 @@ test('every board gets the default rules once', { skip }, async () => {
     'pr.closed',
     'pr.opened',
     'task.live',
+    'task.related',
   ]);
 
   await automations.delete(rules[0]!.id);
   await engine.tick();
-  assert.equal((await automations.list('k8s')).length, 6);
+  assert.equal((await automations.list('k8s')).length, 7);
 });
 
 test('boards seeded before a default existed get only the new ones', { skip }, async () => {
@@ -116,6 +117,7 @@ test('boards seeded before a default existed get only the new ones', { skip }, a
 
   const names = (await automations.list('old')).map((rule) => rule.name).sort();
   assert.deepEqual(names, [
+    'Cancel duplicates',
     'Cancel when a Renovate PR closes',
     'Done when a Renovate PR merges',
     'Task from a Renovate PR',
@@ -571,7 +573,7 @@ test('rules are managed over graphql with the automation scope', { skip }, async
     tasks: [{ ref: `k8s-${bug.number}` }],
     event: { trigger: 'TASK_CREATED', summary: `k8s-${bug.number} created by anurag` },
   });
-  assert.equal((listed.data!.tasksAutomationTriggers as unknown[]).length, 11);
+  assert.equal((listed.data!.tasksAutomationTriggers as unknown[]).length, 12);
 
   const [event] = await automations.events('task.created', 1);
   const tested = await run(
@@ -639,6 +641,7 @@ test(
     const rules = await automations.list('k8s');
     assert.deepEqual(rules.map((rule) => rule.slug).sort(), [
       'bug-from-a-firing-alert',
+      'cancel-duplicates',
       'cancel-when-a-renovate-pr-closes',
       'done-when-a-renovate-pr-merges',
       'done-when-live',

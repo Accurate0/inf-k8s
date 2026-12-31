@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<9884c0e4c2eededf03c65786b830a0d7>>
+ * @generated SignedSource<<ab9a8e352eb311901b1942a627080a90>>
  * @lightSyntaxTransform
  */
 
@@ -9,7 +9,7 @@
 
 import { ConcreteRequest } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
-export type TasksBoardEventKind = "ASSIGNED" | "COMMENTED" | "CREATED" | "DEPENDENCY" | "EDITED" | "LINK" | "PARENT" | "RANKED" | "STATUS" | "UNASSIGNED" | "%future added value";
+export type TasksBoardEventKind = "ASSIGNED" | "COMMENTED" | "CREATED" | "EDITED" | "LINK" | "PARENT" | "RANKED" | "RELATION" | "STATUS" | "UNASSIGNED" | "%future added value";
 export type TasksLinkKind = "BRANCH" | "COMMIT" | "PR" | "REPO" | "RUN" | "URL" | "%future added value";
 export type taskBoardEventsSubscription$variables = {
   board: string;

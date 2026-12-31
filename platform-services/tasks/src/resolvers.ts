@@ -17,7 +17,10 @@ import {
   notFound,
   invalid,
   type NewLink,
+  RELATION_LABELS,
+  type RelationView,
   type SearchHit,
+  type SimilarHit,
   type Store,
   type TaskView,
 } from './store.ts';
@@ -31,8 +34,10 @@ import type {
   Event,
   Link,
   PageStatus,
+  LinkRole,
   PageVersion,
   Priority,
+  RelationKind,
   Space,
   Status,
   TaskType,
@@ -77,6 +82,16 @@ const fluxApp = (name: string) => ({ __typename: 'FluxApp', name });
 const task = (view: TaskView) => ({ __typename: 'TasksTask', ...view });
 const page = (view: PageView) => ({ __typename: 'TasksPage', ...view });
 const space = (row: Space) => ({ __typename: 'TasksSpace', ...row });
+
+const similarOf = (hits: SimilarHit[]) =>
+  hits.map((hit) => ({ task: task(hit.view), score: hit.score }));
+
+const relationOf = (relation: RelationView) => ({
+  kind: upper(relation.kind),
+  direction: upper(relation.direction),
+  label: RELATION_LABELS[relation.kind][relation.direction],
+  task: task(relation.task),
+});
 
 const matchesOf = (matches: { field: string; comment?: Comment }[]) =>
   matches.map((match) => ({ ...match, field: upper(match.field), comment: match.comment ?? null }));
@@ -388,6 +403,10 @@ export function resolvers(
           totalCount: found.total + documents.total,
         };
       },
+      tasksSimilar: async (
+        _,
+        args: { board: string; title: string; body?: string | null; first: number },
+      ) => similarOf(await store.similar(args.board, args.title, args.body ?? '', [], args.first)),
       tasksSpaces: async () => (await pages.spaces()).map(space),
       tasksSpace: async (_, args: { key: string }) => {
         const row = await pages.space(args.key);
@@ -630,6 +649,7 @@ export function resolvers(
             applications: string[];
             assignees: AssigneeInput[];
             blockedBy: string[];
+            relations: { kind: string; other: string }[];
             parent?: string | null;
             dueDate?: string | null;
             estimate?: number | null;
@@ -646,10 +666,19 @@ export function resolvers(
               status: lower<Status>(args.input.status),
               priority: lower<Priority>(args.input.priority),
               assignees: args.input.assignees.map((input) => assigneeRef(input)!),
+              relations: args.input.relations.map((relation) => ({
+                kind: lower<RelationKind>(relation.kind),
+                other: relation.other,
+              })),
             },
             caller(context, args.input.agent),
           ),
         ),
+      tasksCloneTask: async (
+        _,
+        args: { ref: string; board?: string | null; agent?: string | null },
+        context,
+      ) => task(await store.cloneTask(args.ref, args.board, caller(context, args.agent))),
       tasksUpdateTask: async (
         _,
         args: {
@@ -721,29 +750,52 @@ export function resolvers(
         task(await store.deleteComment(decodeId(args.id, 'comment'), caller(context, args.agent))),
       tasksAddLink: async (
         _,
-        args: { ref: string; link: NewLink & { kind: string }; agent?: string },
+        args: {
+          ref: string;
+          link: Omit<NewLink, 'kind' | 'role'> & { kind: string; role?: string | null };
+          agent?: string;
+        },
         context,
       ) =>
         task(
           await store.addLink(
             args.ref,
-            { ...args.link, kind: lower(args.link.kind) },
+            {
+              ...args.link,
+              kind: lower(args.link.kind),
+              role: args.link.role ? lower<LinkRole>(args.link.role) : null,
+            },
             caller(context, args.agent),
           ),
         ),
       tasksRemoveLink: async (_, args: { id: string; agent?: string }, context) =>
         task(await store.removeLink(decodeId(args.id, 'link'), caller(context, args.agent))),
-      tasksAddDependency: async (
+      tasksRelate: async (
         _,
-        args: { ref: string; blockedBy: string; agent?: string },
-        context,
-      ) => task(await store.addDependency(args.ref, args.blockedBy, caller(context, args.agent))),
-      tasksRemoveDependency: async (
-        _,
-        args: { ref: string; blockedBy: string; agent?: string },
+        args: { ref: string; kind: string; other: string; agent?: string },
         context,
       ) =>
-        task(await store.removeDependency(args.ref, args.blockedBy, caller(context, args.agent))),
+        task(
+          await store.relate(
+            args.ref,
+            lower<RelationKind>(args.kind),
+            args.other,
+            caller(context, args.agent),
+          ),
+        ),
+      tasksUnrelate: async (
+        _,
+        args: { ref: string; kind: string; other: string; agent?: string },
+        context,
+      ) =>
+        task(
+          await store.unrelate(
+            args.ref,
+            lower<RelationKind>(args.kind),
+            args.other,
+            caller(context, args.agent),
+          ),
+        ),
       tasksCreateAutomation: async (
         _,
         args: { input: AutomationArgs & { board: string } },
@@ -958,6 +1010,17 @@ export function resolvers(
       comments: (view: TaskView) => store.comments(view.id),
       blockedBy: async (view: TaskView) => (await store.blockedBy(view.id)).map(task),
       blocking: async (view: TaskView) => (await store.blocking(view.id)).map(task),
+      relations: async (view: TaskView) => (await store.relations(view.id)).map(relationOf),
+      similar: async (view: TaskView, args: { first: number }) =>
+        similarOf(
+          await store.similar(
+            view.boardKey,
+            view.title,
+            view.body,
+            [view.id, ...(await store.relatedIds(view.id))],
+            args.first,
+          ),
+        ),
       links: (view: TaskView) => store.links(view.id),
       commits: async (view: TaskView) => targets(await store.links(view.id), 'commit'),
       pullRequests: async (view: TaskView) => targets(await store.links(view.id), 'pr'),
@@ -1001,6 +1064,7 @@ export function resolvers(
     TasksLink: {
       id: (row: Link) => id('link', row.id),
       kind: (row: Link) => upper(row.kind),
+      role: (row: Link) => upper(row.role),
       repository: (row: Link) => {
         const target = forgejoTarget(row);
         return target ? repository(target.repo) : null;

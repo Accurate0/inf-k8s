@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<79366c5471b404049d390fa56143d8f9>>
+ * @generated SignedSource<<91630f21afd61abb2815db1e2ccbbad9>>
  * @lightSyntaxTransform
  */
 
@@ -154,13 +154,7 @@ v17 = {
   "name": "kind",
   "storageKey": null
 },
-v18 = [
-  (v6/*:: as any*/),
-  (v8/*:: as any*/),
-  (v9/*:: as any*/),
-  (v10/*:: as any*/)
-],
-v19 = {
+v18 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
@@ -416,21 +410,42 @@ return {
           {
             "alias": null,
             "args": null,
-            "concreteType": "TasksTask",
+            "concreteType": "TasksRelation",
             "kind": "LinkedField",
-            "name": "blockedBy",
+            "name": "relations",
             "plural": true,
-            "selections": (v18/*:: as any*/),
-            "storageKey": null
-          },
-          {
-            "alias": null,
-            "args": null,
-            "concreteType": "TasksTask",
-            "kind": "LinkedField",
-            "name": "blocking",
-            "plural": true,
-            "selections": (v18/*:: as any*/),
+            "selections": [
+              (v17/*:: as any*/),
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "direction",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "label",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "concreteType": "TasksTask",
+                "kind": "LinkedField",
+                "name": "task",
+                "plural": false,
+                "selections": [
+                  (v6/*:: as any*/),
+                  (v8/*:: as any*/),
+                  (v9/*:: as any*/),
+                  (v10/*:: as any*/)
+                ],
+                "storageKey": null
+              }
+            ],
             "storageKey": null
           },
           {
@@ -443,8 +458,15 @@ return {
             "selections": [
               (v6/*:: as any*/),
               (v17/*:: as any*/),
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "role",
+                "storageKey": null
+              },
               (v8/*:: as any*/),
-              (v19/*:: as any*/),
+              (v18/*:: as any*/),
               (v9/*:: as any*/)
             ],
             "storageKey": null
@@ -488,7 +510,7 @@ return {
                 "name": "startedAt",
                 "storageKey": null
               },
-              (v19/*:: as any*/)
+              (v18/*:: as any*/)
             ],
             "storageKey": null
           },
@@ -581,12 +603,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "f6f67c530b64304dbf941c06298f451a",
+    "cacheID": "d8d2719f899c57913fb65ee67362d7e2",
     "id": null,
     "metadata": {},
     "name": "TaskPageQuery",
     "operationKind": "query",
-    "text": "query TaskPageQuery(\n  $ref: String!\n) {\n  tasksBoards {\n    key\n    id\n  }\n  tasksTask(ref: $ref) {\n    board {\n      key\n      id\n    }\n    ...TaskPage_detail\n    id\n  }\n  legacyPage: tasksPage(page: $ref) {\n    path\n    id\n  }\n}\n\nfragment TaskPage_detail on TasksTask {\n  id\n  ref\n  pages {\n    id\n    path\n    title\n    status\n  }\n  type\n  title\n  body\n  status\n  priority\n  labels\n  applications {\n    name\n    deleted\n  }\n  blocked\n  dueDate\n  estimate\n  createdBy\n  createdAt\n  updatedAt\n  board {\n    key\n    name\n    id\n  }\n  parent {\n    ref\n    title\n    type\n    status\n    id\n  }\n  children {\n    id\n    ref\n    type\n    title\n    status\n    priority\n    estimate\n    assignees {\n      kind\n      name\n    }\n  }\n  assignees {\n    kind\n    name\n    assignedBy\n    assignedAt\n  }\n  blockedBy {\n    id\n    ref\n    title\n    status\n  }\n  blocking {\n    id\n    ref\n    title\n    status\n  }\n  links {\n    id\n    kind\n    ref\n    url\n    title\n  }\n  workflowRuns {\n    id\n    number\n    workflow\n    title\n    sha\n    status\n    startedAt\n    url\n  }\n  comments {\n    id\n    author\n    agent\n    body\n    editable\n    createdAt\n    updatedAt\n  }\n  events(first: 100) {\n    id\n    kind\n    actor\n    detail\n    createdAt\n  }\n}\n"
+    "text": "query TaskPageQuery(\n  $ref: String!\n) {\n  tasksBoards {\n    key\n    id\n  }\n  tasksTask(ref: $ref) {\n    board {\n      key\n      id\n    }\n    ...TaskPage_detail\n    id\n  }\n  legacyPage: tasksPage(page: $ref) {\n    path\n    id\n  }\n}\n\nfragment TaskPage_detail on TasksTask {\n  id\n  ref\n  pages {\n    id\n    path\n    title\n    status\n  }\n  type\n  title\n  body\n  status\n  priority\n  labels\n  applications {\n    name\n    deleted\n  }\n  blocked\n  dueDate\n  estimate\n  createdBy\n  createdAt\n  updatedAt\n  board {\n    key\n    name\n    id\n  }\n  parent {\n    ref\n    title\n    type\n    status\n    id\n  }\n  children {\n    id\n    ref\n    type\n    title\n    status\n    priority\n    estimate\n    assignees {\n      kind\n      name\n    }\n  }\n  assignees {\n    kind\n    name\n    assignedBy\n    assignedAt\n  }\n  relations {\n    kind\n    direction\n    label\n    task {\n      id\n      ref\n      title\n      status\n    }\n  }\n  links {\n    id\n    kind\n    role\n    ref\n    url\n    title\n  }\n  workflowRuns {\n    id\n    number\n    workflow\n    title\n    sha\n    status\n    startedAt\n    url\n  }\n  comments {\n    id\n    author\n    agent\n    body\n    editable\n    createdAt\n    updatedAt\n  }\n  events(first: 100) {\n    id\n    kind\n    actor\n    detail\n    createdAt\n  }\n}\n"
   }
 };
 })();

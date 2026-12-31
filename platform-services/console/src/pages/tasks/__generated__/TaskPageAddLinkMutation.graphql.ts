@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<f5753bc87df55af8e7ce7d761a9dbe9c>>
+ * @generated SignedSource<<9547313a0ac5a0a54266584330ef4be2>>
  * @lightSyntaxTransform
  */
 
@@ -10,9 +10,11 @@
 import { ConcreteRequest } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
 export type TasksLinkKind = "BRANCH" | "COMMIT" | "PR" | "REPO" | "RUN" | "URL" | "%future added value";
+export type TasksLinkRole = "CAUSE" | "WORK" | "%future added value";
 export type TasksLinkInput = {
   kind: TasksLinkKind;
   ref: string;
+  role?: TasksLinkRole | null | undefined;
   title?: string | null | undefined;
   url?: string | null | undefined;
 };
@@ -137,13 +139,7 @@ v14 = {
   "name": "kind",
   "storageKey": null
 },
-v15 = [
-  (v3/*:: as any*/),
-  (v4/*:: as any*/),
-  (v5/*:: as any*/),
-  (v6/*:: as any*/)
-],
-v16 = {
+v15 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
@@ -372,21 +368,42 @@ return {
           {
             "alias": null,
             "args": null,
-            "concreteType": "TasksTask",
+            "concreteType": "TasksRelation",
             "kind": "LinkedField",
-            "name": "blockedBy",
+            "name": "relations",
             "plural": true,
-            "selections": (v15/*:: as any*/),
-            "storageKey": null
-          },
-          {
-            "alias": null,
-            "args": null,
-            "concreteType": "TasksTask",
-            "kind": "LinkedField",
-            "name": "blocking",
-            "plural": true,
-            "selections": (v15/*:: as any*/),
+            "selections": [
+              (v14/*:: as any*/),
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "direction",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "label",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "concreteType": "TasksTask",
+                "kind": "LinkedField",
+                "name": "task",
+                "plural": false,
+                "selections": [
+                  (v3/*:: as any*/),
+                  (v4/*:: as any*/),
+                  (v5/*:: as any*/),
+                  (v6/*:: as any*/)
+                ],
+                "storageKey": null
+              }
+            ],
             "storageKey": null
           },
           {
@@ -399,8 +416,15 @@ return {
             "selections": [
               (v3/*:: as any*/),
               (v14/*:: as any*/),
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "role",
+                "storageKey": null
+              },
               (v4/*:: as any*/),
-              (v16/*:: as any*/),
+              (v15/*:: as any*/),
               (v5/*:: as any*/)
             ],
             "storageKey": null
@@ -444,7 +468,7 @@ return {
                 "name": "startedAt",
                 "storageKey": null
               },
-              (v16/*:: as any*/)
+              (v15/*:: as any*/)
             ],
             "storageKey": null
           },
@@ -524,12 +548,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "fdb3b79372ae2fa0b74fd3be67bee098",
+    "cacheID": "f368534e153f9de2788799299aead71a",
     "id": null,
     "metadata": {},
     "name": "TaskPageAddLinkMutation",
     "operationKind": "mutation",
-    "text": "mutation TaskPageAddLinkMutation(\n  $ref: String!\n  $link: TasksLinkInput!\n) {\n  tasksAddLink(ref: $ref, link: $link) {\n    ...TaskPage_detail\n    id\n  }\n}\n\nfragment TaskPage_detail on TasksTask {\n  id\n  ref\n  pages {\n    id\n    path\n    title\n    status\n  }\n  type\n  title\n  body\n  status\n  priority\n  labels\n  applications {\n    name\n    deleted\n  }\n  blocked\n  dueDate\n  estimate\n  createdBy\n  createdAt\n  updatedAt\n  board {\n    key\n    name\n    id\n  }\n  parent {\n    ref\n    title\n    type\n    status\n    id\n  }\n  children {\n    id\n    ref\n    type\n    title\n    status\n    priority\n    estimate\n    assignees {\n      kind\n      name\n    }\n  }\n  assignees {\n    kind\n    name\n    assignedBy\n    assignedAt\n  }\n  blockedBy {\n    id\n    ref\n    title\n    status\n  }\n  blocking {\n    id\n    ref\n    title\n    status\n  }\n  links {\n    id\n    kind\n    ref\n    url\n    title\n  }\n  workflowRuns {\n    id\n    number\n    workflow\n    title\n    sha\n    status\n    startedAt\n    url\n  }\n  comments {\n    id\n    author\n    agent\n    body\n    editable\n    createdAt\n    updatedAt\n  }\n  events(first: 100) {\n    id\n    kind\n    actor\n    detail\n    createdAt\n  }\n}\n"
+    "text": "mutation TaskPageAddLinkMutation(\n  $ref: String!\n  $link: TasksLinkInput!\n) {\n  tasksAddLink(ref: $ref, link: $link) {\n    ...TaskPage_detail\n    id\n  }\n}\n\nfragment TaskPage_detail on TasksTask {\n  id\n  ref\n  pages {\n    id\n    path\n    title\n    status\n  }\n  type\n  title\n  body\n  status\n  priority\n  labels\n  applications {\n    name\n    deleted\n  }\n  blocked\n  dueDate\n  estimate\n  createdBy\n  createdAt\n  updatedAt\n  board {\n    key\n    name\n    id\n  }\n  parent {\n    ref\n    title\n    type\n    status\n    id\n  }\n  children {\n    id\n    ref\n    type\n    title\n    status\n    priority\n    estimate\n    assignees {\n      kind\n      name\n    }\n  }\n  assignees {\n    kind\n    name\n    assignedBy\n    assignedAt\n  }\n  relations {\n    kind\n    direction\n    label\n    task {\n      id\n      ref\n      title\n      status\n    }\n  }\n  links {\n    id\n    kind\n    role\n    ref\n    url\n    title\n  }\n  workflowRuns {\n    id\n    number\n    workflow\n    title\n    sha\n    status\n    startedAt\n    url\n  }\n  comments {\n    id\n    author\n    agent\n    body\n    editable\n    createdAt\n    updatedAt\n  }\n  events(first: 100) {\n    id\n    kind\n    actor\n    detail\n    createdAt\n  }\n}\n"
   }
 };
 })();

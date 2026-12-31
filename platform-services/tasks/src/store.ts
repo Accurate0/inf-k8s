@@ -34,14 +34,16 @@ import {
   type Comment,
   commentVector,
   comments,
-  dependencies,
   type Event,
   type EventKind,
   events,
   type Link,
   type LinkKind,
+  type LinkRole,
   type Priority,
   links,
+  type RelationKind,
+  relations,
   type Status,
   taskVector,
   tasks,
@@ -175,6 +177,32 @@ export function parseQuery(query: string): ParsedQuery {
 
 export const likePattern = (term: string) => `%${term.replace(/[\\%_]/g, '\\$&')}%`;
 
+export type Direction = 'outward' | 'inward';
+
+export interface RelationView {
+  kind: RelationKind;
+  direction: Direction;
+  task: TaskView;
+}
+
+export interface NewRelation {
+  kind: RelationKind;
+  other: string;
+}
+
+export interface SimilarHit {
+  view: TaskView;
+  score: number;
+}
+
+export const RELATION_LABELS: Record<RelationKind, Record<Direction, string>> = {
+  blocks: { outward: 'blocked by', inward: 'blocks' },
+  duplicates: { outward: 'duplicates', inward: 'duplicated by' },
+  relates: { outward: 'relates to', inward: 'relates to' },
+  caused_by: { outward: 'caused by', inward: 'causes' },
+  clones: { outward: 'clones', inward: 'cloned by' },
+};
+
 export interface NewTask {
   board: string;
   title: string;
@@ -185,6 +213,7 @@ export interface NewTask {
   applications: string[];
   assignees: AssigneeRef[];
   blockedBy: string[];
+  relations?: NewRelation[];
   type: TaskType;
   parent?: string | null;
   dueDate?: string | null;
@@ -215,6 +244,7 @@ export interface NewLink {
   ref: string;
   url?: string | null;
   title?: string | null;
+  role?: LinkRole | null;
 }
 
 export interface TaskPage {
@@ -237,6 +267,9 @@ const MAX_PAGE = 200;
 const MAX_REFS = 50;
 export const MAX_SEARCH_PAGE = 50;
 export const SIMILARITY = 0.4;
+export const SIMILAR_SCORE = 0.45;
+const SIMILAR_RECENT_DAYS = 30;
+const MAX_SIMILAR = 20;
 const SNIPPET_CONTEXT = 80;
 const START = '\u27e6';
 const STOP = '\u27e7';
@@ -356,6 +389,45 @@ function applicationNames(applications: string[]): string[] {
 }
 
 const blocker = alias(tasks, 'blocker');
+
+type Located = Task & { ref: string };
+
+function orient(kind: RelationKind, from: Located, to: Located): [Located, Located] {
+  if (kind === 'blocks') {
+    return [to, from];
+  }
+  if (kind === 'relates' && to.id < from.id) {
+    return [to, from];
+  }
+  return [from, to];
+}
+
+export function relevance(tsquery: SQL, words: string[][]) {
+  const vector = taskVector(tasks.title, tasks.body);
+  const similar = words.length
+    ? or(
+        ...words.map((group) =>
+          and(
+            ...group.map((word) => sql`word_similarity(${word}, ${tasks.title}) > ${SIMILARITY}`),
+          )!,
+        ),
+      )!
+    : sql`false`;
+  const similarity = words.length
+    ? sql`greatest(${sql.join(
+        words.map((group) => sql`word_similarity(${group.join(' ')}, ${tasks.title})`),
+        sql`, `,
+      )})`
+    : sql`0`;
+
+  return {
+    vector,
+    matched: sql`${vector} @@ ${tsquery}`,
+    rank: sql`ts_rank_cd(${vector}, ${tsquery})`,
+    similar,
+    similarity,
+  };
+}
 
 export const encodeCursor = (offset: number) =>
   Buffer.from(`offset:${offset}`).toString('base64url');
@@ -880,7 +952,6 @@ export class Store {
     }
 
     const tsquery = sql`websearch_to_tsquery('english', ${needle})`;
-    const vector = taskVector(tasks.title, tasks.body);
     const { alternatives, excluded } = parseQuery(needle);
     const commentRank = sql`coalesce((select max(ts_rank_cd(${commentVector(comments.body)}, ${tsquery})) from ${comments} where ${comments.taskId} = ${tasks.id} and ${commentVector(comments.body)} @@ ${tsquery}), 0)`;
     const exact = this.#refMatch(needle);
@@ -892,31 +963,11 @@ export class Store {
       : sql`false`;
 
     const words = alternatives.map((terms) => terms.flatMap((term) => term.split(/\s+/)));
-    const similar =
-      exact || !words.length
-        ? sql`false`
-        : or(
-            ...words.map((group) =>
-              and(
-                ...group.map(
-                  (word) => sql`word_similarity(${word}, ${tasks.title}) > ${SIMILARITY}`,
-                ),
-              )!,
-            ),
-          )!;
-    const similarity = words.length
-      ? sql`greatest(${sql.join(
-          words.map((group) => sql`word_similarity(${group.join(' ')}, ${tasks.title})`),
-          sql`, `,
-        )})`
-      : sql`0`;
+    const relevant = relevance(tsquery, words);
+    const { vector, similarity } = relevant;
+    const similar = exact ? sql`false` : relevant.similar;
 
-    const matches: SQL[] = [
-      sql`${vector} @@ ${tsquery}`,
-      sql`${commentRank} > 0`,
-      substring,
-      similar,
-    ];
+    const matches: SQL[] = [relevant.matched, sql`${commentRank} > 0`, substring, similar];
     if (exact) {
       matches.push(exact);
     }
@@ -925,7 +976,7 @@ export class Store {
       conditions.push(sql`not (${vector} @@ phraseto_tsquery('english', ${term}))`);
     }
 
-    const score = sql<number>`((ts_rank_cd(${vector}, ${tsquery}) + 0.5 * ${commentRank} + case when ${similar} then 0.2 * ${similarity} else 0 end + case when ${substring} then 0.1 else 0 end) * case when ${tasks.status} = 'cancelled' then 0.8 else 1 end)::float8`;
+    const score = sql<number>`((${relevant.rank} + 0.5 * ${commentRank} + case when ${similar} then 0.2 * ${similarity} else 0 end + case when ${substring} then 0.1 else 0 end) * case when ${tasks.status} = 'cancelled' then 0.8 else 1 end)::float8`;
     const where = and(...conditions);
     const [rows, [total]] = await Promise.all([
       this.#db
@@ -979,6 +1030,54 @@ export class Store {
       total: total?.count ?? 0,
       more: rows.length > limit,
     };
+  }
+
+  async similar(
+    boardKey: string,
+    title: string,
+    body = '',
+    exclude: string[] = [],
+    first = 5,
+  ): Promise<SimilarHit[]> {
+    const limit = Math.min(Math.max(first, 1), MAX_SIMILAR);
+    const needle = title.trim().slice(0, 300);
+    if (!needle) {
+      return [];
+    }
+
+    const board = await this.board(boardKey);
+    if (!board) {
+      return [];
+    }
+
+    const text = `${needle} ${body.slice(0, 1000)}`;
+    const tsquery = sql`to_tsquery('english', replace(plainto_tsquery('english', ${text})::text, ' & ', ' | '))`;
+    const words = [needle.split(/\s+/).filter(Boolean)];
+    const { matched, rank, similarity } = relevance(tsquery, words);
+    const score = sql<number>`((0.5 * ${rank} / (${rank} + 1) + ${similarity} + similarity(${needle}, ${tasks.title})) / 2.5)::float8`;
+    const recent = new Date(Date.now() - SIMILAR_RECENT_DAYS * 24 * 60 * 60_000);
+
+    const ranked = this.#db
+      .select({ ...getTableColumns(tasks), score: score.as('score') })
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.boardId, board.id),
+          or(notInArray(tasks.status, CLOSED), sql`${tasks.updatedAt} > ${recent}`),
+          exclude.length ? notInArray(tasks.id, exclude) : undefined,
+          or(matched, sql`${needle} % ${tasks.title}`, sql`${needle} <% ${tasks.title}`),
+        ),
+      )
+      .as('ranked');
+    const rows = await this.#db
+      .select()
+      .from(ranked)
+      .where(sql`${ranked.score} >= ${SIMILAR_SCORE}`)
+      .orderBy(desc(ranked.score))
+      .limit(limit);
+
+    const views = await this.#hydrate(rows.map(({ score: _, ...row }) => row));
+    return views.map((view, index) => ({ view, score: Number(rows[index]!.score) }));
   }
 
   async #snippets(
@@ -1059,12 +1158,43 @@ export class Store {
       .orderBy(asc(links.createdAt));
   }
 
+  async relations(taskId: string): Promise<RelationView[]> {
+    const [outward, inward] = await Promise.all([
+      this.#db
+        .select({ kind: relations.kind, task: tasks })
+        .from(relations)
+        .innerJoin(tasks, eq(tasks.id, relations.otherId))
+        .where(eq(relations.taskId, taskId))
+        .orderBy(asc(relations.kind), asc(tasks.number)),
+      this.#db
+        .select({ kind: relations.kind, task: tasks })
+        .from(relations)
+        .innerJoin(tasks, eq(tasks.id, relations.taskId))
+        .where(eq(relations.otherId, taskId))
+        .orderBy(asc(relations.kind), asc(tasks.number)),
+    ]);
+
+    const rows = [
+      ...outward.map((row) => ({ ...row, direction: 'outward' as const })),
+      ...inward.map((row) => ({
+        ...row,
+        direction: row.kind === 'relates' ? ('outward' as const) : ('inward' as const),
+      })),
+    ];
+    const views = await this.#hydrate(rows.map((row) => row.task));
+    return rows.map((row, index) => ({
+      kind: row.kind,
+      direction: row.direction,
+      task: views[index]!,
+    }));
+  }
+
   async blockedBy(taskId: string): Promise<TaskView[]> {
     const rows = await this.#db
       .select({ task: tasks })
-      .from(dependencies)
-      .innerJoin(tasks, eq(tasks.id, dependencies.blockedById))
-      .where(eq(dependencies.taskId, taskId))
+      .from(relations)
+      .innerJoin(tasks, eq(tasks.id, relations.otherId))
+      .where(and(eq(relations.taskId, taskId), eq(relations.kind, 'blocks')))
       .orderBy(asc(tasks.number));
     return this.#hydrate(rows.map((row) => row.task));
   }
@@ -1072,11 +1202,19 @@ export class Store {
   async blocking(taskId: string): Promise<TaskView[]> {
     const rows = await this.#db
       .select({ task: tasks })
-      .from(dependencies)
-      .innerJoin(tasks, eq(tasks.id, dependencies.taskId))
-      .where(eq(dependencies.blockedById, taskId))
+      .from(relations)
+      .innerJoin(tasks, eq(tasks.id, relations.taskId))
+      .where(and(eq(relations.otherId, taskId), eq(relations.kind, 'blocks')))
       .orderBy(asc(tasks.number));
     return this.#hydrate(rows.map((row) => row.task));
+  }
+
+  async relatedIds(taskId: string): Promise<string[]> {
+    const rows = await this.#db
+      .select({ taskId: relations.taskId, otherId: relations.otherId })
+      .from(relations)
+      .where(or(eq(relations.taskId, taskId), eq(relations.otherId, taskId)));
+    return [...new Set(rows.map((row) => (row.taskId === taskId ? row.otherId : row.taskId)))];
   }
 
   async children(taskId: string): Promise<TaskView[]> {
@@ -1131,7 +1269,9 @@ export class Store {
             this.#db
               .select({ one: sql`1` })
               .from(links)
-              .where(and(eq(links.taskId, tasks.id), eq(links.kind, 'commit'))),
+              .where(
+                and(eq(links.taskId, tasks.id), eq(links.kind, 'commit'), eq(links.role, 'work')),
+              ),
           ),
         ),
       );
@@ -1218,8 +1358,13 @@ export class Store {
       for (const assignee of input.assignees) {
         await this.#assign(tx, task!.id, assignee, actor);
       }
+      const created = { ...task!, ref: `${numbered.key}-${numbered.number}` };
       for (const ref of input.blockedBy) {
-        await this.#depend(tx, task!.id, ref, actor);
+        await this.#relate(tx, created, 'blocks', await this.#find(tx, ref), actor);
+      }
+      for (const relation of input.relations ?? []) {
+        const [from, to] = orient(relation.kind, created, await this.#find(tx, relation.other));
+        await this.#relate(tx, from, relation.kind, to, actor);
       }
 
       return { id: task!.id, board: numbered.key };
@@ -1227,6 +1372,36 @@ export class Store {
 
     await this.#publish({ board, taskId: id, kind: 'created', actor });
     return (await this.taskById(id))!;
+  }
+
+  async cloneTask(
+    ref: string,
+    board: string | null | undefined,
+    caller: Caller,
+  ): Promise<TaskView> {
+    const original = await this.task(ref);
+    if (!original) {
+      throw notFound(`task ${ref}`);
+    }
+
+    const parent = original.parentId ? await this.#refOf(original.parentId) : null;
+    return this.createTask(
+      {
+        board: board?.trim() || original.boardKey,
+        title: original.title,
+        body: original.body,
+        type: original.type,
+        status: 'todo',
+        priority: original.priority,
+        labels: original.labels,
+        applications: await this.liveApplications(original.applications),
+        assignees: [],
+        blockedBy: [],
+        relations: [{ kind: 'clones', other: `${original.boardKey}-${original.number}` }],
+        parent,
+      },
+      caller,
+    );
   }
 
   updateTask(ref: string, changes: TaskChanges, caller: Caller): Promise<TaskView> {
@@ -1382,16 +1557,27 @@ export class Store {
       const resolved = resolveLink(link.kind, target, link.url, board?.repo ?? null, this.#forgejo);
       const [row] = await tx
         .insert(links)
-        .values({ taskId: task.id, kind: link.kind, ...resolved, title: link.title })
+        .values({
+          taskId: task.id,
+          kind: link.kind,
+          role: link.role ?? 'work',
+          ...resolved,
+          title: link.title,
+        })
         .onConflictDoUpdate({
           target: [links.taskId, links.kind, links.ref],
-          set: { url: resolved.url, title: link.title ?? null },
+          set: {
+            url: resolved.url,
+            title: link.title ?? null,
+            ...(link.role ? { role: link.role } : {}),
+          },
         })
         .returning();
       await this.#log(tx, task.id, 'link', actor, {
         action: 'add',
         id: row!.id,
         kind: link.kind,
+        role: row!.role,
         ref: resolved.ref,
         url: resolved.url,
       });
@@ -1422,24 +1608,64 @@ export class Store {
     );
   }
 
-  addDependency(ref: string, blockedBy: string, caller: Caller): Promise<TaskView> {
-    return this.#change(ref, caller, 'dependency', (tx, task, actor) =>
-      this.#depend(tx, task.id, blockedBy, actor),
-    );
+  async relate(ref: string, kind: RelationKind, other: string, caller: Caller): Promise<TaskView> {
+    let touched: Located | undefined;
+    const view = await this.#change(ref, caller, 'relation', async (tx, task, actor) => {
+      const target = await this.#find(tx, other);
+      const [from, to] = orient(kind, task, target);
+      const changed = await this.#relate(tx, from, kind, to, actor);
+      if (changed) {
+        touched = target;
+      }
+      return changed;
+    });
+    await this.#touch(touched, caller);
+    return view;
   }
 
-  removeDependency(ref: string, blockedBy: string, caller: Caller): Promise<TaskView> {
-    return this.#change(ref, caller, 'dependency', async (tx, task, actor) => {
-      const other = await this.#find(tx, blockedBy);
+  async unrelate(
+    ref: string,
+    kind: RelationKind,
+    other: string,
+    caller: Caller,
+  ): Promise<TaskView> {
+    let touched: Located | undefined;
+    const view = await this.#change(ref, caller, 'relation', async (tx, task, actor) => {
+      const target = await this.#find(tx, other);
+      const [from, to] = orient(kind, task, target);
       const removed = await tx
-        .delete(dependencies)
-        .where(and(eq(dependencies.taskId, task.id), eq(dependencies.blockedById, other.id)))
+        .delete(relations)
+        .where(
+          and(
+            eq(relations.taskId, from.id),
+            eq(relations.kind, kind),
+            eq(relations.otherId, to.id),
+          ),
+        )
         .returning();
       if (!removed.length) {
         return false;
       }
-      await this.#log(tx, task.id, 'dependency', actor, { action: 'remove', blockedBy: other.ref });
+
+      await this.#logRelation(tx, 'remove', from, kind, to, actor);
+      touched = target;
       return true;
+    });
+    await this.#touch(touched, caller);
+    return view;
+  }
+
+  async #touch(task: Located | undefined, caller: Caller): Promise<void> {
+    if (!task) {
+      return;
+    }
+
+    await this.#db.update(tasks).set({ updatedAt: new Date() }).where(eq(tasks.id, task.id));
+    await this.#publish({
+      board: parseRef(task.ref).board,
+      taskId: task.id,
+      kind: 'relation',
+      actor: actorOf(caller),
     });
   }
 
@@ -1555,9 +1781,15 @@ export class Store {
   #openBlockers() {
     return this.#db
       .select({ one: sql`1` })
-      .from(dependencies)
-      .innerJoin(blocker, eq(blocker.id, dependencies.blockedById))
-      .where(and(eq(dependencies.taskId, tasks.id), notInArray(blocker.status, CLOSED)));
+      .from(relations)
+      .innerJoin(blocker, eq(blocker.id, relations.otherId))
+      .where(
+        and(
+          eq(relations.taskId, tasks.id),
+          eq(relations.kind, 'blocks'),
+          notInArray(blocker.status, CLOSED),
+        ),
+      );
   }
 
   #refMatch(needle: string): SQL | undefined {
@@ -1624,7 +1856,7 @@ export class Store {
     );
   }
 
-  async #find(tx: Tx, ref: string): Promise<Task & { ref: string }> {
+  async #find(tx: Tx, ref: string): Promise<Located> {
     const { board, number } = parseRef(ref);
     const [row] = await tx
       .select({ task: tasks })
@@ -1740,34 +1972,79 @@ export class Store {
     return true;
   }
 
-  async #depend(tx: Tx, taskId: string, blockedByRef: string, actor: string): Promise<boolean> {
-    const other = await this.#find(tx, blockedByRef);
-    if (other.id === taskId) {
-      throw invalid('a task cannot block itself');
+  async #relate(
+    tx: Tx,
+    task: Located,
+    kind: RelationKind,
+    other: Located,
+    actor: string,
+  ): Promise<boolean> {
+    if (other.id === task.id) {
+      throw invalid(
+        kind === 'blocks' ? 'a task cannot block itself' : 'a task cannot relate to itself',
+      );
     }
 
-    const cycle = await tx.execute<{ found: boolean }>(sql`
-      with recursive upstream(id) as (
-        select ${dependencies.blockedById} from ${dependencies} where ${dependencies.taskId} = ${other.id}
-        union
-        select d.blocked_by_id from ${dependencies} d join upstream u on d.task_id = u.id
-      )
-      select exists (select 1 from upstream where id = ${taskId}) as found
-    `);
-    if (cycle.rows[0]?.found) {
-      throw invalid(`${other.ref} already waits on this task, so it cannot block it`);
+    if (kind === 'blocks') {
+      const cycle = await tx.execute<{ found: boolean }>(sql`
+        with recursive upstream(id) as (
+          select ${relations.otherId} from ${relations} where ${relations.taskId} = ${other.id} and ${relations.kind} = 'blocks'
+          union
+          select r.other_id from ${relations} r join upstream u on r.task_id = u.id where r.kind = 'blocks'
+        )
+        select exists (select 1 from upstream where id = ${task.id}) as found
+      `);
+      if (cycle.rows[0]?.found) {
+        throw invalid(`${other.ref} already waits on ${task.ref}, so it cannot block it`);
+      }
+    }
+
+    if (kind === 'duplicates') {
+      const [original] = await tx
+        .select({ id: relations.otherId })
+        .from(relations)
+        .where(and(eq(relations.taskId, other.id), eq(relations.kind, 'duplicates')))
+        .limit(1);
+      if (original) {
+        throw invalid(
+          `${other.ref} is itself a duplicate of ${await this.#refOf(original.id)}; point at the original instead`,
+        );
+      }
     }
 
     const added = await tx
-      .insert(dependencies)
-      .values({ taskId, blockedById: other.id })
+      .insert(relations)
+      .values({ taskId: task.id, kind, otherId: other.id, createdBy: actor })
       .onConflictDoNothing()
       .returning();
     if (!added.length) {
       return false;
     }
-    await this.#log(tx, taskId, 'dependency', actor, { action: 'add', blockedBy: other.ref });
+
+    await this.#logRelation(tx, 'add', task, kind, other, actor);
     return true;
+  }
+
+  async #logRelation(
+    tx: Tx,
+    action: 'add' | 'remove',
+    task: Located,
+    kind: RelationKind,
+    other: Located,
+    actor: string,
+  ): Promise<void> {
+    await this.#log(tx, task.id, 'relation', actor, {
+      action,
+      kind,
+      other: other.ref,
+      direction: 'outward',
+    });
+    await this.#log(tx, other.id, 'relation', actor, {
+      action,
+      kind,
+      other: task.ref,
+      direction: kind === 'relates' ? 'outward' : 'inward',
+    });
   }
 
   async #log(
@@ -1807,10 +2084,16 @@ export class Store {
         .where(inArray(assignees.taskId, ids))
         .orderBy(asc(assignees.assignedAt)),
       this.#db
-        .selectDistinct({ taskId: dependencies.taskId })
-        .from(dependencies)
-        .innerJoin(blocker, eq(blocker.id, dependencies.blockedById))
-        .where(and(inArray(dependencies.taskId, ids), notInArray(blocker.status, CLOSED))),
+        .selectDistinct({ taskId: relations.taskId })
+        .from(relations)
+        .innerJoin(blocker, eq(blocker.id, relations.otherId))
+        .where(
+          and(
+            inArray(relations.taskId, ids),
+            eq(relations.kind, 'blocks'),
+            notInArray(blocker.status, CLOSED),
+          ),
+        ),
     ]);
 
     const keys = new Map(boardRows.map((row) => [row.id, row.key]));

@@ -204,7 +204,7 @@ export function useBoardEvents(board: string | undefined, onStructure: () => voi
         const kind = event?.tasksBoardEvents.kind;
         if (
           kind === 'CREATED' ||
-          kind === 'DEPENDENCY' ||
+          kind === 'RELATION' ||
           kind === 'PARENT' ||
           kind === 'COMMENTED'
         ) {

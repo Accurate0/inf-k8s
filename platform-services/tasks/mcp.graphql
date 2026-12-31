@@ -1,6 +1,7 @@
 fragment McpTaskLink on TasksLink {
   id
   kind
+  role
   ref
   url
   title
@@ -155,7 +156,7 @@ query McpTasksGet($refs: [String!]!)
 @mcpTool(
   name: "tasks_get"
   title: "Get tasks"
-  description: "Tasks in full, up to 50 in one call, in the order asked: description, children, dependencies, links, linked pages, the CI runs of their linked commits and pull requests, comments and recent history. A ref with no task gives null; a ref that was a reference page now names a page, read with pages_get."
+  description: "Tasks in full, up to 50 in one call, in the order asked: description, children, relations (blocked by, duplicates, caused by and the rest), links, linked pages, the CI runs of their linked commits and pull requests, comments and recent history. A ref with no task gives null; a ref that was a reference page now names a page, read with pages_get."
   path: "tasks"
   args: {refs: {description: "Task references, like [\"k8s-42\", \"k8s-43\"]."}}
 ) {
@@ -179,6 +180,14 @@ query McpTasksGet($refs: [String!]!)
       ref
       title
       status
+    }
+    relations {
+      label
+      task {
+        ref
+        title
+        status
+      }
     }
     links {
       ...McpTaskLink
@@ -215,11 +224,19 @@ mutation McpTasksCreate($input: TasksCreateTaskInput!)
 @mcpTool(
   name: "tasks_create"
   title: "Create a task"
-  description: "Creates a task, bug, story, epic or upgrade on a board, optionally naming the Flux apps it affects in input.applications, from tasks_applications. Manuals, runbooks and decision records are pages, not tasks: use pages_create. Set input.agent to your agent name so the board shows you acted for the user."
+  description: "Creates a task, bug, story, epic or upgrade on a board, optionally naming the Flux apps it affects in input.applications, from tasks_applications, and its relations to other tasks in input.blockedBy and input.relations. Manuals, runbooks and decision records are pages, not tasks: use pages_create. Set input.agent to your agent name so the board shows you acted for the user. The result lists likely duplicates in similar: if one is the same work, relate the new task to it with tasks_relate kind DUPLICATES (which cancels it), or cancel the new task; relate merely close work as RELATES."
   path: "tasksCreateTask"
 ) {
   tasksCreateTask(input: $input) {
     ...McpTaskSummary
+    similar {
+      score
+      task {
+        ref
+        title
+        status
+      }
+    }
   }
 }
 
@@ -301,7 +318,7 @@ mutation McpTasksLink($ref: String!, $link: TasksLinkInput!, $agent: String)
 @mcpTool(
   name: "tasks_link"
   title: "Link a task"
-  description: "Links a commit, pull request, branch, run, repository or url to a task. Bare commit shas, #12 pull requests and run numbers resolve against the board's repository; for another repository, qualify the ref (owner/name@sha, owner/name#12, owner/name@run, owner/name:branch) or give its forgejo url."
+  description: "Links a commit, pull request, branch, run, repository or url to a task. link.role is WORK (the default) for work done for the task, or CAUSE for what caused it, like the commit that introduced a bug; only WORK commits count toward the task being live. Bare commit shas, #12 pull requests and run numbers resolve against the board's repository; for another repository, qualify the ref (owner/name@sha, owner/name#12, owner/name@run, owner/name:branch) or give its forgejo url."
   path: "tasksAddLink"
   idempotent: true
   args: {agent: {description: "Your agent name, recorded as acting for the user."}}
@@ -331,31 +348,47 @@ mutation McpTasksUnlink($id: ID!, $agent: String)
   }
 }
 
-mutation McpTasksBlock($ref: String!, $blockedBy: String!, $agent: String)
+mutation McpTasksRelate($ref: String!, $kind: TasksRelationKind!, $other: String!, $agent: String)
 @mcpTool(
-  name: "tasks_block"
-  title: "Add a dependency"
-  description: "Marks ref as blocked until blockedBy is done or cancelled. Refuses a cycle."
-  path: "tasksAddDependency"
+  name: "tasks_relate"
+  title: "Relate two tasks"
+  description: "Relates two tasks, read as ref kind other. BLOCKS: other waits on ref until ref is done or cancelled (refuses a cycle). DUPLICATES: ref is the same work as other, the original; the board's rule cancels ref (refused when other is itself a duplicate: point at its original). RELATES: related work, both ways. CAUSED_BY: ref, usually a bug, was caused by other's work. CLONES: ref is a copy of other."
+  path: "tasksRelate"
   idempotent: true
   args: {agent: {description: "Your agent name, recorded as acting for the user."}}
 ) {
-  tasksAddDependency(ref: $ref, blockedBy: $blockedBy, agent: $agent) {
+  tasksRelate(ref: $ref, kind: $kind, other: $other, agent: $agent) {
     ...McpTaskSummary
+    relations {
+      label
+      task {
+        ref
+        title
+        status
+      }
+    }
   }
 }
 
-mutation McpTasksUnblock($ref: String!, $blockedBy: String!, $agent: String)
+mutation McpTasksUnrelate($ref: String!, $kind: TasksRelationKind!, $other: String!, $agent: String)
 @mcpTool(
-  name: "tasks_unblock"
-  title: "Remove a dependency"
-  description: "Drops the dependency of ref on blockedBy."
-  path: "tasksRemoveDependency"
+  name: "tasks_unrelate"
+  title: "Unrelate two tasks"
+  description: "Removes a relation tasks_relate made, given the same ref, kind and other."
+  path: "tasksUnrelate"
   idempotent: true
   args: {agent: {description: "Your agent name, recorded as acting for the user."}}
 ) {
-  tasksRemoveDependency(ref: $ref, blockedBy: $blockedBy, agent: $agent) {
+  tasksUnrelate(ref: $ref, kind: $kind, other: $other, agent: $agent) {
     ...McpTaskSummary
+    relations {
+      label
+      task {
+        ref
+        title
+        status
+      }
+    }
   }
 }
 

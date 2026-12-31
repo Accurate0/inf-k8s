@@ -32,8 +32,10 @@ export const EVENT_KINDS = [
   'unassigned',
   'parent',
   'link',
-  'dependency',
+  'relation',
 ] as const;
+export const RELATION_KINDS = ['blocks', 'duplicates', 'relates', 'caused_by', 'clones'] as const;
+export const LINK_ROLES = ['work', 'cause'] as const;
 
 export type Status = (typeof STATUSES)[number];
 export type PageStatus = (typeof PAGE_STATUSES)[number];
@@ -42,6 +44,8 @@ export type TaskType = (typeof TYPES)[number];
 export type AssigneeKind = (typeof ASSIGNEE_KINDS)[number];
 export type LinkKind = (typeof LINK_KINDS)[number];
 export type EventKind = (typeof EVENT_KINDS)[number];
+export type RelationKind = (typeof RELATION_KINDS)[number];
+export type LinkRole = (typeof LINK_ROLES)[number];
 
 export const statusEnum = pgEnum('tasks_status', STATUSES);
 export const pageStatusEnum = pgEnum('tasks_page_status', PAGE_STATUSES);
@@ -50,6 +54,8 @@ export const typeEnum = pgEnum('tasks_type', TYPES);
 export const assigneeKindEnum = pgEnum('tasks_assignee_kind', ASSIGNEE_KINDS);
 export const linkKindEnum = pgEnum('tasks_link_kind', LINK_KINDS);
 export const eventKindEnum = pgEnum('tasks_event_kind', EVENT_KINDS);
+export const relationKindEnum = pgEnum('tasks_relation_kind', RELATION_KINDS);
+export const linkRoleEnum = pgEnum('tasks_link_role', LINK_ROLES);
 
 export const taskVector = (title: unknown, body: unknown) =>
   sql`(setweight(to_tsvector('english', ${title}), 'A') || setweight(to_tsvector('english', ${body}), 'B'))`;
@@ -164,21 +170,27 @@ export const assignees = pgTable(
   ],
 );
 
-export const dependencies = pgTable(
-  'tasks_dependencies',
+export const relations = pgTable(
+  'tasks_relations',
   {
     taskId: uuid('task_id')
       .notNull()
       .references(() => tasks.id, { onDelete: 'cascade' }),
-    blockedById: uuid('blocked_by_id')
+    kind: relationKindEnum('kind').notNull(),
+    otherId: uuid('other_id')
       .notNull()
       .references(() => tasks.id, { onDelete: 'cascade' }),
+    createdBy: text('created_by').notNull(),
     createdAt: createdAt(),
   },
   (table) => [
-    primaryKey({ columns: [table.taskId, table.blockedById] }),
-    index('tasks_dependencies_blocked_by').on(table.blockedById),
-    check('tasks_dependencies_self', sql`${table.taskId} <> ${table.blockedById}`),
+    primaryKey({ columns: [table.taskId, table.kind, table.otherId] }),
+    index('tasks_relations_other').on(table.otherId),
+    check('tasks_relations_self', sql`${table.taskId} <> ${table.otherId}`),
+    check(
+      'tasks_relations_ordered',
+      sql`${table.kind} <> 'relates' or ${table.taskId} < ${table.otherId}`,
+    ),
   ],
 );
 
@@ -190,6 +202,7 @@ export const links = pgTable(
       .notNull()
       .references(() => tasks.id, { onDelete: 'cascade' }),
     kind: linkKindEnum('kind').notNull(),
+    role: linkRoleEnum('role').notNull().default('work'),
     ref: text('ref').notNull(),
     url: text('url'),
     title: text('title'),
@@ -446,6 +459,7 @@ export type User = typeof users.$inferSelect;
 export type Application = typeof applications.$inferSelect;
 export type Assignee = typeof assignees.$inferSelect;
 export type Link = typeof links.$inferSelect;
+export type Relation = typeof relations.$inferSelect;
 export type Event = typeof events.$inferSelect;
 export type Comment = typeof comments.$inferSelect;
 export type Automation = typeof automations.$inferSelect;

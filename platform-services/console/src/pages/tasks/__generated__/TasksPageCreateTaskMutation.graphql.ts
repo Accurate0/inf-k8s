@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<676948d4884bc19ba2ca3c2b7cfe3708>>
+ * @generated SignedSource<<9e225bed49afa138a835518cf3db1d49>>
  * @lightSyntaxTransform
  */
 
@@ -10,6 +10,7 @@
 import { ConcreteRequest } from 'relay-runtime';
 export type TasksAssigneeKind = "AGENT" | "AUTOMATION" | "USER" | "%future added value";
 export type TasksPriority = "CRITICAL" | "HIGH" | "LOW" | "MEDIUM" | "%future added value";
+export type TasksRelationKind = "BLOCKS" | "CAUSED_BY" | "CLONES" | "DUPLICATES" | "RELATES" | "%future added value";
 export type TasksStatus = "BACKLOG" | "CANCELLED" | "DONE" | "IN_PROGRESS" | "REVIEW" | "TODO" | "%future added value";
 export type TasksType = "BUG" | "EPIC" | "STORY" | "TASK" | "UPGRADE" | "%future added value";
 export type TasksCreateTaskInput = {
@@ -24,6 +25,7 @@ export type TasksCreateTaskInput = {
   labels?: ReadonlyArray<string>;
   parent?: string | null | undefined;
   priority?: TasksPriority;
+  relations?: ReadonlyArray<TasksRelationInput>;
   status?: TasksStatus;
   title: string;
   type?: TasksType;
@@ -31,6 +33,10 @@ export type TasksCreateTaskInput = {
 export type TasksAssigneeInput = {
   kind: TasksAssigneeKind;
   name: string;
+};
+export type TasksRelationInput = {
+  kind: TasksRelationKind;
+  other: string;
 };
 export type TasksPageCreateTaskMutation$variables = {
   input: TasksCreateTaskInput;

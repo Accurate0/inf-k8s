@@ -6,6 +6,7 @@ export const TRIGGERS = [
   'task.status',
   'task.assigned',
   'task.linked',
+  'task.related',
   'task.live',
   'alert.firing',
   'alert.resolved',
@@ -22,6 +23,7 @@ export const TASK_TRIGGERS: readonly Trigger[] = [
   'task.status',
   'task.assigned',
   'task.linked',
+  'task.related',
   'task.live',
 ];
 

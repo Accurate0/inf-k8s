@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<c94f377e346dc940e6b4b0db72eb88c4>>
+ * @generated SignedSource<<094b12be3378851fcecacc76a857f1e0>>
  * @lightSyntaxTransform
  */
 
@@ -9,36 +9,48 @@
 
 import { ConcreteRequest } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
-export type TaskPageAddDependencyMutation$variables = {
-  blockedBy: string;
+export type TasksRelationKind = "BLOCKS" | "CAUSED_BY" | "CLONES" | "DUPLICATES" | "RELATES" | "%future added value";
+export type TaskPageRelateMutation$variables = {
+  kind: TasksRelationKind;
+  other: string;
   ref: string;
 };
-export type TaskPageAddDependencyMutation$data = {
-  readonly tasksAddDependency: {
+export type TaskPageRelateMutation$data = {
+  readonly tasksRelate: {
     readonly " $fragmentSpreads": FragmentRefs<"TaskPage_detail" | "task_card">;
   };
 };
-export type TaskPageAddDependencyMutation = {
-  response: TaskPageAddDependencyMutation$data;
-  variables: TaskPageAddDependencyMutation$variables;
+export type TaskPageRelateMutation = {
+  response: TaskPageRelateMutation$data;
+  variables: TaskPageRelateMutation$variables;
 };
 
 const node: ConcreteRequest = (function(){
 var v0 = {
   "defaultValue": null,
   "kind": "LocalArgument",
-  "name": "blockedBy"
+  "name": "kind"
 },
 v1 = {
   "defaultValue": null,
   "kind": "LocalArgument",
+  "name": "other"
+},
+v2 = {
+  "defaultValue": null,
+  "kind": "LocalArgument",
   "name": "ref"
 },
-v2 = [
+v3 = [
   {
     "kind": "Variable",
-    "name": "blockedBy",
-    "variableName": "blockedBy"
+    "name": "kind",
+    "variableName": "kind"
+  },
+  {
+    "kind": "Variable",
+    "name": "other",
+    "variableName": "other"
   },
   {
     "kind": "Variable",
@@ -46,96 +58,90 @@ v2 = [
     "variableName": "ref"
   }
 ],
-v3 = {
+v4 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "id",
   "storageKey": null
 },
-v4 = {
+v5 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "ref",
   "storageKey": null
 },
-v5 = {
+v6 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "title",
   "storageKey": null
 },
-v6 = {
+v7 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "status",
   "storageKey": null
 },
-v7 = {
+v8 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "type",
   "storageKey": null
 },
-v8 = {
+v9 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "body",
   "storageKey": null
 },
-v9 = {
+v10 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "priority",
   "storageKey": null
 },
-v10 = {
+v11 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "name",
   "storageKey": null
 },
-v11 = {
+v12 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "estimate",
   "storageKey": null
 },
-v12 = {
+v13 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "createdAt",
   "storageKey": null
 },
-v13 = {
+v14 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "updatedAt",
   "storageKey": null
 },
-v14 = {
+v15 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "kind",
   "storageKey": null
 },
-v15 = [
-  (v3/*:: as any*/),
-  (v4/*:: as any*/),
-  (v5/*:: as any*/),
-  (v6/*:: as any*/)
-],
 v16 = {
   "alias": null,
   "args": null,
@@ -147,18 +153,19 @@ return {
   "fragment": {
     "argumentDefinitions": [
       (v0/*:: as any*/),
-      (v1/*:: as any*/)
+      (v1/*:: as any*/),
+      (v2/*:: as any*/)
     ],
     "kind": "Fragment",
     "metadata": null,
-    "name": "TaskPageAddDependencyMutation",
+    "name": "TaskPageRelateMutation",
     "selections": [
       {
         "alias": null,
-        "args": (v2/*:: as any*/),
+        "args": (v3/*:: as any*/),
         "concreteType": "TasksTask",
         "kind": "LinkedField",
-        "name": "tasksAddDependency",
+        "name": "tasksRelate",
         "plural": false,
         "selections": [
           {
@@ -181,22 +188,23 @@ return {
   "kind": "Request",
   "operation": {
     "argumentDefinitions": [
-      (v1/*:: as any*/),
-      (v0/*:: as any*/)
+      (v2/*:: as any*/),
+      (v0/*:: as any*/),
+      (v1/*:: as any*/)
     ],
     "kind": "Operation",
-    "name": "TaskPageAddDependencyMutation",
+    "name": "TaskPageRelateMutation",
     "selections": [
       {
         "alias": null,
-        "args": (v2/*:: as any*/),
+        "args": (v3/*:: as any*/),
         "concreteType": "TasksTask",
         "kind": "LinkedField",
-        "name": "tasksAddDependency",
+        "name": "tasksRelate",
         "plural": false,
         "selections": [
-          (v3/*:: as any*/),
           (v4/*:: as any*/),
+          (v5/*:: as any*/),
           {
             "alias": null,
             "args": null,
@@ -205,7 +213,7 @@ return {
             "name": "pages",
             "plural": true,
             "selections": [
-              (v3/*:: as any*/),
+              (v4/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -213,16 +221,16 @@ return {
                 "name": "path",
                 "storageKey": null
               },
-              (v5/*:: as any*/),
-              (v6/*:: as any*/)
+              (v6/*:: as any*/),
+              (v7/*:: as any*/)
             ],
             "storageKey": null
           },
-          (v7/*:: as any*/),
-          (v5/*:: as any*/),
           (v8/*:: as any*/),
           (v6/*:: as any*/),
           (v9/*:: as any*/),
+          (v7/*:: as any*/),
+          (v10/*:: as any*/),
           {
             "alias": null,
             "args": null,
@@ -238,7 +246,7 @@ return {
             "name": "applications",
             "plural": true,
             "selections": [
-              (v10/*:: as any*/),
+              (v11/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -263,7 +271,7 @@ return {
             "name": "dueDate",
             "storageKey": null
           },
-          (v11/*:: as any*/),
+          (v12/*:: as any*/),
           {
             "alias": null,
             "args": null,
@@ -271,8 +279,8 @@ return {
             "name": "createdBy",
             "storageKey": null
           },
-          (v12/*:: as any*/),
           (v13/*:: as any*/),
+          (v14/*:: as any*/),
           {
             "alias": null,
             "args": null,
@@ -288,8 +296,8 @@ return {
                 "name": "key",
                 "storageKey": null
               },
-              (v10/*:: as any*/),
-              (v3/*:: as any*/)
+              (v11/*:: as any*/),
+              (v4/*:: as any*/)
             ],
             "storageKey": null
           },
@@ -301,11 +309,11 @@ return {
             "name": "parent",
             "plural": false,
             "selections": [
-              (v4/*:: as any*/),
               (v5/*:: as any*/),
-              (v7/*:: as any*/),
               (v6/*:: as any*/),
-              (v3/*:: as any*/)
+              (v8/*:: as any*/),
+              (v7/*:: as any*/),
+              (v4/*:: as any*/)
             ],
             "storageKey": null
           },
@@ -317,13 +325,13 @@ return {
             "name": "children",
             "plural": true,
             "selections": [
-              (v3/*:: as any*/),
               (v4/*:: as any*/),
-              (v7/*:: as any*/),
               (v5/*:: as any*/),
+              (v8/*:: as any*/),
               (v6/*:: as any*/),
-              (v9/*:: as any*/),
-              (v11/*:: as any*/),
+              (v7/*:: as any*/),
+              (v10/*:: as any*/),
+              (v12/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -332,8 +340,8 @@ return {
                 "name": "assignees",
                 "plural": true,
                 "selections": [
-                  (v14/*:: as any*/),
-                  (v10/*:: as any*/)
+                  (v15/*:: as any*/),
+                  (v11/*:: as any*/)
                 ],
                 "storageKey": null
               }
@@ -348,8 +356,8 @@ return {
             "name": "assignees",
             "plural": true,
             "selections": [
-              (v14/*:: as any*/),
-              (v10/*:: as any*/),
+              (v15/*:: as any*/),
+              (v11/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -370,21 +378,42 @@ return {
           {
             "alias": null,
             "args": null,
-            "concreteType": "TasksTask",
+            "concreteType": "TasksRelation",
             "kind": "LinkedField",
-            "name": "blockedBy",
+            "name": "relations",
             "plural": true,
-            "selections": (v15/*:: as any*/),
-            "storageKey": null
-          },
-          {
-            "alias": null,
-            "args": null,
-            "concreteType": "TasksTask",
-            "kind": "LinkedField",
-            "name": "blocking",
-            "plural": true,
-            "selections": (v15/*:: as any*/),
+            "selections": [
+              (v15/*:: as any*/),
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "direction",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "label",
+                "storageKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "concreteType": "TasksTask",
+                "kind": "LinkedField",
+                "name": "task",
+                "plural": false,
+                "selections": [
+                  (v4/*:: as any*/),
+                  (v5/*:: as any*/),
+                  (v6/*:: as any*/),
+                  (v7/*:: as any*/)
+                ],
+                "storageKey": null
+              }
+            ],
             "storageKey": null
           },
           {
@@ -395,11 +424,18 @@ return {
             "name": "links",
             "plural": true,
             "selections": [
-              (v3/*:: as any*/),
-              (v14/*:: as any*/),
               (v4/*:: as any*/),
+              (v15/*:: as any*/),
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "role",
+                "storageKey": null
+              },
+              (v5/*:: as any*/),
               (v16/*:: as any*/),
-              (v5/*:: as any*/)
+              (v6/*:: as any*/)
             ],
             "storageKey": null
           },
@@ -411,7 +447,7 @@ return {
             "name": "workflowRuns",
             "plural": true,
             "selections": [
-              (v3/*:: as any*/),
+              (v4/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -426,7 +462,7 @@ return {
                 "name": "workflow",
                 "storageKey": null
               },
-              (v5/*:: as any*/),
+              (v6/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -434,7 +470,7 @@ return {
                 "name": "sha",
                 "storageKey": null
               },
-              (v6/*:: as any*/),
+              (v7/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -454,7 +490,7 @@ return {
             "name": "comments",
             "plural": true,
             "selections": [
-              (v3/*:: as any*/),
+              (v4/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -469,7 +505,7 @@ return {
                 "name": "agent",
                 "storageKey": null
               },
-              (v8/*:: as any*/),
+              (v9/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -477,8 +513,8 @@ return {
                 "name": "editable",
                 "storageKey": null
               },
-              (v12/*:: as any*/),
-              (v13/*:: as any*/)
+              (v13/*:: as any*/),
+              (v14/*:: as any*/)
             ],
             "storageKey": null
           },
@@ -496,8 +532,8 @@ return {
             "name": "events",
             "plural": true,
             "selections": [
-              (v3/*:: as any*/),
-              (v14/*:: as any*/),
+              (v4/*:: as any*/),
+              (v15/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -512,7 +548,7 @@ return {
                 "name": "detail",
                 "storageKey": null
               },
-              (v12/*:: as any*/)
+              (v13/*:: as any*/)
             ],
             "storageKey": "events(first:100)"
           },
@@ -529,16 +565,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "579986ba22417217609054e5e24f6d55",
+    "cacheID": "4986ab243a4f6176510d51069c74ead4",
     "id": null,
     "metadata": {},
-    "name": "TaskPageAddDependencyMutation",
+    "name": "TaskPageRelateMutation",
     "operationKind": "mutation",
-    "text": "mutation TaskPageAddDependencyMutation(\n  $ref: String!\n  $blockedBy: String!\n) {\n  tasksAddDependency(ref: $ref, blockedBy: $blockedBy) {\n    ...TaskPage_detail\n    ...task_card\n    id\n  }\n}\n\nfragment TaskPage_detail on TasksTask {\n  id\n  ref\n  pages {\n    id\n    path\n    title\n    status\n  }\n  type\n  title\n  body\n  status\n  priority\n  labels\n  applications {\n    name\n    deleted\n  }\n  blocked\n  dueDate\n  estimate\n  createdBy\n  createdAt\n  updatedAt\n  board {\n    key\n    name\n    id\n  }\n  parent {\n    ref\n    title\n    type\n    status\n    id\n  }\n  children {\n    id\n    ref\n    type\n    title\n    status\n    priority\n    estimate\n    assignees {\n      kind\n      name\n    }\n  }\n  assignees {\n    kind\n    name\n    assignedBy\n    assignedAt\n  }\n  blockedBy {\n    id\n    ref\n    title\n    status\n  }\n  blocking {\n    id\n    ref\n    title\n    status\n  }\n  links {\n    id\n    kind\n    ref\n    url\n    title\n  }\n  workflowRuns {\n    id\n    number\n    workflow\n    title\n    sha\n    status\n    startedAt\n    url\n  }\n  comments {\n    id\n    author\n    agent\n    body\n    editable\n    createdAt\n    updatedAt\n  }\n  events(first: 100) {\n    id\n    kind\n    actor\n    detail\n    createdAt\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  applications {\n    name\n    deleted\n  }\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    type\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
+    "text": "mutation TaskPageRelateMutation(\n  $ref: String!\n  $kind: TasksRelationKind!\n  $other: String!\n) {\n  tasksRelate(ref: $ref, kind: $kind, other: $other) {\n    ...TaskPage_detail\n    ...task_card\n    id\n  }\n}\n\nfragment TaskPage_detail on TasksTask {\n  id\n  ref\n  pages {\n    id\n    path\n    title\n    status\n  }\n  type\n  title\n  body\n  status\n  priority\n  labels\n  applications {\n    name\n    deleted\n  }\n  blocked\n  dueDate\n  estimate\n  createdBy\n  createdAt\n  updatedAt\n  board {\n    key\n    name\n    id\n  }\n  parent {\n    ref\n    title\n    type\n    status\n    id\n  }\n  children {\n    id\n    ref\n    type\n    title\n    status\n    priority\n    estimate\n    assignees {\n      kind\n      name\n    }\n  }\n  assignees {\n    kind\n    name\n    assignedBy\n    assignedAt\n  }\n  relations {\n    kind\n    direction\n    label\n    task {\n      id\n      ref\n      title\n      status\n    }\n  }\n  links {\n    id\n    kind\n    role\n    ref\n    url\n    title\n  }\n  workflowRuns {\n    id\n    number\n    workflow\n    title\n    sha\n    status\n    startedAt\n    url\n  }\n  comments {\n    id\n    author\n    agent\n    body\n    editable\n    createdAt\n    updatedAt\n  }\n  events(first: 100) {\n    id\n    kind\n    actor\n    detail\n    createdAt\n  }\n}\n\nfragment task_card on TasksTask {\n  id\n  ref\n  type\n  title\n  status\n  priority\n  labels\n  applications {\n    name\n    deleted\n  }\n  blocked\n  rank\n  dueDate\n  estimate\n  updatedAt\n  parent {\n    ref\n    title\n    type\n    id\n  }\n  assignees {\n    kind\n    name\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "676a12fe68922249f948733c68abf9ac";
+(node as any).hash = "bd6f7793f27734a45a1f4ba551b595dd";
 
 export default node;

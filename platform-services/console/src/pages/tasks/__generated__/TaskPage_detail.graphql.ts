@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<19fe3e45c197deab0d092f41006f732d>>
+ * @generated SignedSource<<d58e3e95109d2c69340ba9990fe89226>>
  * @lightSyntaxTransform
  */
 
@@ -9,10 +9,13 @@
 
 import { ReaderFragment } from 'relay-runtime';
 export type TasksAssigneeKind = "AGENT" | "AUTOMATION" | "USER" | "%future added value";
-export type TasksEventKind = "ASSIGNED" | "CREATED" | "DEPENDENCY" | "EDITED" | "LINK" | "PARENT" | "STATUS" | "UNASSIGNED" | "%future added value";
+export type TasksEventKind = "ASSIGNED" | "CREATED" | "EDITED" | "LINK" | "PARENT" | "RELATION" | "STATUS" | "UNASSIGNED" | "%future added value";
 export type TasksLinkKind = "BRANCH" | "COMMIT" | "PR" | "REPO" | "RUN" | "URL" | "%future added value";
+export type TasksLinkRole = "CAUSE" | "WORK" | "%future added value";
 export type TasksPageStatus = "ACTIVE" | "OBSOLETE" | "OUTDATED" | "%future added value";
 export type TasksPriority = "CRITICAL" | "HIGH" | "LOW" | "MEDIUM" | "%future added value";
+export type TasksRelationDirection = "INWARD" | "OUTWARD" | "%future added value";
+export type TasksRelationKind = "BLOCKS" | "CAUSED_BY" | "CLONES" | "DUPLICATES" | "RELATES" | "%future added value";
 export type TasksStatus = "BACKLOG" | "CANCELLED" | "DONE" | "IN_PROGRESS" | "REVIEW" | "TODO" | "%future added value";
 export type TasksType = "BUG" | "EPIC" | "STORY" | "TASK" | "UPGRADE" | "%future added value";
 import { FragmentRefs } from "relay-runtime";
@@ -28,18 +31,6 @@ export type TaskPage_detail$data = {
     readonly name: string;
   }>;
   readonly blocked: boolean;
-  readonly blockedBy: ReadonlyArray<{
-    readonly id: string;
-    readonly ref: string;
-    readonly status: TasksStatus;
-    readonly title: string;
-  }>;
-  readonly blocking: ReadonlyArray<{
-    readonly id: string;
-    readonly ref: string;
-    readonly status: TasksStatus;
-    readonly title: string;
-  }>;
   readonly board: {
     readonly key: string;
     readonly name: string;
@@ -84,6 +75,7 @@ export type TaskPage_detail$data = {
     readonly id: string;
     readonly kind: TasksLinkKind;
     readonly ref: string;
+    readonly role: TasksLinkRole;
     readonly title: string | null | undefined;
     readonly url: string | null | undefined;
   }>;
@@ -101,6 +93,17 @@ export type TaskPage_detail$data = {
   } | null | undefined;
   readonly priority: TasksPriority;
   readonly ref: string;
+  readonly relations: ReadonlyArray<{
+    readonly direction: TasksRelationDirection;
+    readonly kind: TasksRelationKind;
+    readonly label: string;
+    readonly task: {
+      readonly id: string;
+      readonly ref: string;
+      readonly status: TasksStatus;
+      readonly title: string;
+    };
+  }>;
   readonly status: TasksStatus;
   readonly title: string;
   readonly type: TasksType;
@@ -207,13 +210,7 @@ v11 = {
   "name": "kind",
   "storageKey": null
 },
-v12 = [
-  (v0/*:: as any*/),
-  (v1/*:: as any*/),
-  (v2/*:: as any*/),
-  (v3/*:: as any*/)
-],
-v13 = {
+v12 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
@@ -399,21 +396,42 @@ return {
     {
       "alias": null,
       "args": null,
-      "concreteType": "TasksTask",
+      "concreteType": "TasksRelation",
       "kind": "LinkedField",
-      "name": "blockedBy",
+      "name": "relations",
       "plural": true,
-      "selections": (v12/*:: as any*/),
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "concreteType": "TasksTask",
-      "kind": "LinkedField",
-      "name": "blocking",
-      "plural": true,
-      "selections": (v12/*:: as any*/),
+      "selections": [
+        (v11/*:: as any*/),
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "direction",
+          "storageKey": null
+        },
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "label",
+          "storageKey": null
+        },
+        {
+          "alias": null,
+          "args": null,
+          "concreteType": "TasksTask",
+          "kind": "LinkedField",
+          "name": "task",
+          "plural": false,
+          "selections": [
+            (v0/*:: as any*/),
+            (v1/*:: as any*/),
+            (v2/*:: as any*/),
+            (v3/*:: as any*/)
+          ],
+          "storageKey": null
+        }
+      ],
       "storageKey": null
     },
     {
@@ -426,8 +444,15 @@ return {
       "selections": [
         (v0/*:: as any*/),
         (v11/*:: as any*/),
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "role",
+          "storageKey": null
+        },
         (v1/*:: as any*/),
-        (v13/*:: as any*/),
+        (v12/*:: as any*/),
         (v2/*:: as any*/)
       ],
       "storageKey": null
@@ -471,7 +496,7 @@ return {
           "name": "startedAt",
           "storageKey": null
         },
-        (v13/*:: as any*/)
+        (v12/*:: as any*/)
       ],
       "storageKey": null
     },
@@ -551,6 +576,6 @@ return {
 };
 })();
 
-(node as any).hash = "68c84a0b19098d356d3ac8dc63a08e22";
+(node as any).hash = "35a313b658214fc3aa44247a567cd258";
 
 export default node;

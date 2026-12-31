@@ -1,5 +1,7 @@
 import {
+  LINK_ROLES,
   PRIORITIES as PRIORITY_VALUES,
+  RELATION_KINDS,
   STATUSES as STATUS_VALUES,
   TYPES as TYPE_VALUES,
 } from '../tables.ts';
@@ -164,6 +166,28 @@ export const CATALOG: Record<Trigger, Field[]> = {
       values: ['REPO', 'BRANCH', 'COMMIT', 'PR', 'RUN', 'URL'],
     },
     { path: 'change.ref', description: 'What was linked', example: 'anurag/k8s@0132e744' },
+    {
+      path: 'change.role',
+      description: 'WORK, or CAUSE for what caused the task',
+      example: 'WORK',
+      values: LINK_ROLES.map((role) => role.toUpperCase()),
+    },
+  ],
+  'task.related': [
+    ...TASK,
+    {
+      path: 'change.kind',
+      description: 'The relation kind, read as task kind other',
+      example: 'DUPLICATES',
+      values: RELATION_KINDS.map((kind) => kind.toUpperCase()),
+    },
+    {
+      path: 'change.direction',
+      description: 'OUTWARD: the task is the subject, like the duplicate',
+      example: 'OUTWARD',
+      values: ['OUTWARD', 'INWARD'],
+    },
+    { path: 'change.other', description: 'The other task', example: 'k8s-12' },
   ],
   'task.live': [...TASK, ...LIVE],
   'alert.firing': ALERT,
@@ -179,6 +203,8 @@ export const TRIGGER_DESCRIPTIONS: Record<Trigger, string> = {
   'task.status': "A task's status changes",
   'task.assigned': 'Someone is assigned to a task',
   'task.linked': 'A link is added to a task',
+  'task.related':
+    'A task gains a relation to another: blocked by, duplicates, relates to, caused by or clones',
   'task.live': "Every commit linked to a task is deployed in all of the task's affected apps",
   'alert.firing': 'Alertmanager reports an alert firing',
   'alert.resolved': 'Alertmanager reports an alert resolved',

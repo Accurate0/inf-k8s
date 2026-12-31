@@ -74,6 +74,7 @@ const TASK_EVENT_TRIGGERS: Record<string, Trigger> = {
   status: 'task.status',
   assigned: 'task.assigned',
   link: 'task.linked',
+  relation: 'task.related',
 };
 
 const LIVENESS_KINDS = new Set(['status', 'link', 'edited', 'created']);
@@ -327,7 +328,11 @@ export class Engine {
 
       const trigger = TASK_EVENT_TRIGGERS[event.kind];
       const detail = event.detail;
-      if (!trigger || (event.kind === 'link' && detail.action !== 'add')) {
+      if (
+        !trigger ||
+        (event.kind === 'link' && detail.action !== 'add') ||
+        (event.kind === 'relation' && (detail.action !== 'add' || detail.direction !== 'outward'))
+      ) {
         continue;
       }
 
@@ -362,7 +367,17 @@ export class Engine {
       case 'assigned':
         return { kind: upper(String(detail.kind ?? '')), name: detail.name ?? '' };
       case 'link':
-        return { kind: upper(String(detail.kind ?? '')), ref: detail.ref ?? '' };
+        return {
+          kind: upper(String(detail.kind ?? '')),
+          ref: detail.ref ?? '',
+          role: upper(String(detail.role ?? 'work')),
+        };
+      case 'relation':
+        return {
+          kind: upper(String(detail.kind ?? '')),
+          direction: upper(String(detail.direction ?? '')),
+          other: detail.other ?? '',
+        };
       default:
         return {};
     }
@@ -822,6 +837,9 @@ export class Engine {
     }
 
     const commits = (await this.#store.links(view.id)).flatMap((link) => {
+      if (link.role !== 'work') {
+        return [];
+      }
       const target = forgejoTarget(link);
       return target?.kind === 'commit' ? [{ repository: target.repo, sha: target.value }] : [];
     });
