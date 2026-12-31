@@ -204,7 +204,7 @@ const records = (app: App, objective: SloObjective) => {
     })),
     {
       record: `slo:sli_error:ratio_rate${objective.window}`,
-      expr: `avg_over_time(${series(app, objective, '5m')}[${objective.window}])`,
+      expr: errorRatio(app, objective.indicator, objective.window),
       labels,
     },
     {

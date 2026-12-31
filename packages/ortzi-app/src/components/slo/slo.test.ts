@@ -44,7 +44,7 @@ test('renders route availability records, objective and burn alerts', () => {
   );
   assert.equal(
     record(values, 'slo:sli_error:ratio_rate7d'),
-    'avg_over_time(slo:sli_error:ratio_rate5m{app="foo",namespace="foo",slo="web-availability"}[7d])',
+    `(sum(rate(envoy_cluster_upstream_rq_xx{${selector},envoy_response_code_class="5"}[7d])) or vector(0)) / (sum(rate(envoy_cluster_upstream_rq_total{${selector}}[7d])) > 0)`,
   );
   assert.deepEqual(
     values.records.find((r: { record: string }) => r.record === 'slo:objective:ratio'),
