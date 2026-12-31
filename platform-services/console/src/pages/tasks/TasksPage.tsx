@@ -35,9 +35,11 @@ import {
   TYPES,
   type TaskType,
   useBoardEvents,
+  WORK_TYPES,
   WRITE,
 } from './task';
 import { PeopleTab } from './PeopleTab';
+import { SearchTab } from './SearchTab';
 import { TaskList } from './TaskList';
 
 const moveTask = graphql`
@@ -86,6 +88,7 @@ const KIND_GROUP = { USER: 'People', AGENT: 'Agents', AUTOMATION: 'Automation' }
 
 const TABS = [
   ['board', 'Board'],
+  ['search', 'Search'],
   ['people', 'People'],
   ['automations', 'Automations'],
 ] as const;
@@ -109,7 +112,7 @@ function filterOf(board: string, filters: Filters, tab: string) {
     board,
     search: filters.search.trim() || null,
     label: filters.label || null,
-    type: filters.type ? [filters.type] : TYPES.filter((t) => t !== 'EPIC'),
+    type: filters.type ? [filters.type] : WORK_TYPES.filter((t) => t !== 'EPIC'),
     assignee: filters.assignee
       ? { kind: kind as 'USER' | 'AGENT' | 'AUTOMATION', name: name.join(':') }
       : null,
@@ -532,6 +535,10 @@ function Board({
         <div className="mx-auto max-w-[1800px] p-6">
           <PeopleTab users={users} tasks={tasks} onChange={refresh} />
         </div>
+      ) : tab === 'search' ? (
+        <div className="p-6">
+          <SearchTab board={board.key} />
+        </div>
       ) : tab === 'automations' ? (
         <div className="mx-auto max-w-[1800px] p-6">
           <Suspense fallback={<Spinner label="automations" />}>
@@ -590,7 +597,7 @@ function Board({
               className={inputClass}
             >
               <option value="">All but epics</option>
-              {TYPES.map((t) => (
+              {WORK_TYPES.map((t) => (
                 <option key={t} value={t}>
                   {TYPE_META[t]!.label}
                 </option>
@@ -855,7 +862,7 @@ function NewTask({
                 title,
                 body,
                 type,
-                status,
+                status: type === 'REFERENCE' ? 'TODO' : status,
                 priority,
                 parent: parent || null,
                 dueDate: dueDate || null,
@@ -903,19 +910,21 @@ function NewTask({
           className={cn(inputClass, 'h-auto py-1.5 font-mono text-xs')}
         />
         <div className="flex flex-wrap items-end gap-3">
-          <Labeled label="Status">
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as Status)}
-              className={inputClass}
-            >
-              {STATUSES.filter((s) => s !== 'CANCELLED').map((s) => (
-                <option key={s} value={s}>
-                  {STATUS_LABEL[s]}
-                </option>
-              ))}
-            </select>
-          </Labeled>
+          {type !== 'REFERENCE' ? (
+            <Labeled label="Status">
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as Status)}
+                className={inputClass}
+              >
+                {STATUSES.filter((s) => s !== 'CANCELLED').map((s) => (
+                  <option key={s} value={s}>
+                    {STATUS_LABEL[s]}
+                  </option>
+                ))}
+              </select>
+            </Labeled>
+          ) : null}
           <Labeled label="Priority">
             <select
               value={priority}

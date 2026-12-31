@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<676948d4884bc19ba2ca3c2b7cfe3708>>
+ * @generated SignedSource<<11b7ca8d89930187345be2141730d9a3>>
  * @lightSyntaxTransform
  */
 
@@ -11,7 +11,7 @@ import { ConcreteRequest } from 'relay-runtime';
 export type TasksAssigneeKind = "AGENT" | "AUTOMATION" | "USER" | "%future added value";
 export type TasksPriority = "CRITICAL" | "HIGH" | "LOW" | "MEDIUM" | "%future added value";
 export type TasksStatus = "BACKLOG" | "CANCELLED" | "DONE" | "IN_PROGRESS" | "REVIEW" | "TODO" | "%future added value";
-export type TasksType = "BUG" | "EPIC" | "STORY" | "TASK" | "UPGRADE" | "%future added value";
+export type TasksType = "BUG" | "EPIC" | "REFERENCE" | "STORY" | "TASK" | "UPGRADE" | "%future added value";
 export type TasksCreateTaskInput = {
   agent?: string | null | undefined;
   applications?: ReadonlyArray<string>;

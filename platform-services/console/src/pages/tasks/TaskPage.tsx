@@ -53,8 +53,9 @@ import {
   type Priority,
   PRIORITY_META,
   STATUS_LABEL,
-  STATUSES,
   type Status,
+  statusesOf,
+  statusLabel,
   TYPE_META,
   TYPES,
   type TaskType,
@@ -437,14 +438,14 @@ function StatusPicker({ task }: { task: Detail }) {
           onChange={(e) =>
             move.run(
               { ref: task.ref, status: e.target.value as Status },
-              `moved to ${STATUS_LABEL[e.target.value]}`,
+              `moved to ${statusLabel(task.type, e.target.value)}`,
             )
           }
           className={cn(inputClass, 'font-medium')}
         >
-          {STATUSES.map((status) => (
+          {statusesOf(task.type).map((status) => (
             <option key={status} value={status}>
-              {STATUS_LABEL[status]}
+              {statusLabel(task.type, status)}
             </option>
           ))}
         </select>
@@ -577,7 +578,7 @@ function Children({ task }: { task: Detail }) {
                     <Avatar key={`${a.kind}:${a.name}`} {...a} className="size-5" />
                   ))}
                 </span>
-                <StatusLozenge status={child.status} />
+                <StatusLozenge status={child.status} type={child.type} />
               </li>
             ))}
           </ul>
