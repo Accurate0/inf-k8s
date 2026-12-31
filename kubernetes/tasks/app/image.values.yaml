@@ -1,4 +1,4 @@
 images:
   registry.anurag.sh/containers/tasks:
-    tag: v1.0.22-7707f8e # {"$imagepolicy": "flux-system:tasks-tasks:tag"}
-    digest: sha256:202666cf4f11537c035bf778e7023ebc4e668f03b6b28affda430e5163a0beca # {"$imagepolicy": "flux-system:tasks-tasks:digest"}
+    tag: v1.0.23-32368ec # {"$imagepolicy": "flux-system:tasks-tasks:tag"}
+    digest: sha256:a6cc5a8808f57dc70933d217341af3875816a4f643f9fe34a11a7b49199a9c98 # {"$imagepolicy": "flux-system:tasks-tasks:digest"}
