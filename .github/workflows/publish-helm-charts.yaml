@@ -44,6 +44,7 @@ jobs:
           helm package charts/k8s-observability
           helm package charts/k8s-storage
           helm package charts/k8s-alerts
+          helm package charts/k8s-slo
 
       - name: Push charts to GHCR
         run: |

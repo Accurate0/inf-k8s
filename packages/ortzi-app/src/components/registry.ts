@@ -20,6 +20,7 @@ import { oidc } from './oidc/oidc.ts';
 import { metrics } from './metrics/metrics.ts';
 import { dashboard } from './dashboard/dashboard.ts';
 import { alerts } from './alerts/alerts.ts';
+import { slo } from './slo/slo.ts';
 import { helm } from '../sources/helm.ts';
 import { git } from '../sources/git.ts';
 import { artifact } from '../sources/artifact.ts';
@@ -43,6 +44,7 @@ export const RESOURCES = [
   metrics,
   dashboard,
   alerts,
+  slo,
 ] as ResourceProvider[];
 
 export const SOURCES = [helm, git, artifact, manifests] as SourceProvider[];
