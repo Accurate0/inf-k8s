@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<371a3c639d1340d67cc1e32887b64be9>>
+ * @generated SignedSource<<28ad528250e383c4818c08ede7aab22a>>
  * @lightSyntaxTransform
  */
 
@@ -10,7 +10,7 @@
 import { ConcreteRequest } from 'relay-runtime';
 export type TasksAssigneeKind = "AGENT" | "AUTOMATION" | "USER" | "%future added value";
 export type TasksPriority = "CRITICAL" | "HIGH" | "LOW" | "MEDIUM" | "%future added value";
-export type TasksStatus = "BACKLOG" | "CANCELLED" | "DONE" | "IN_PROGRESS" | "REVIEW" | "TODO" | "%future added value";
+export type TasksStatus = "ACTIVE" | "BACKLOG" | "CANCELLED" | "DONE" | "IN_PROGRESS" | "OBSOLETE" | "OUTDATED" | "REVIEW" | "TODO" | "%future added value";
 export type TasksType = "BUG" | "EPIC" | "REFERENCE" | "STORY" | "TASK" | "UPGRADE" | "%future added value";
 export type TasksTabQuery$variables = {
   includeClosed: boolean;

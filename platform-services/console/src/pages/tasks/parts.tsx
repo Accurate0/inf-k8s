@@ -14,7 +14,6 @@ import {
   STATUS_DOT,
   STATUS_LABEL,
   STATUS_LOZENGE,
-  statusLabel,
   taskCardFragment,
   TYPE_META,
 } from './task';
@@ -35,14 +34,14 @@ export const StatusDot = ({ status, className }: { status: string; className?: s
   />
 );
 
-export const StatusLozenge = ({ status, type }: { status: string; type?: string }) => (
+export const StatusLozenge = ({ status }: { status: string }) => (
   <span
     className={cn(
       'inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-[11px] font-semibold tracking-wide uppercase',
       STATUS_LOZENGE[status],
     )}
   >
-    {type ? statusLabel(type, status) : (STATUS_LABEL[status] ?? status)}
+    {STATUS_LABEL[status] ?? status}
   </span>
 );
 

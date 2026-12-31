@@ -9,7 +9,7 @@ import type { SearchTabQuery, TasksStatus } from './__generated__/SearchTabQuery
 import { StatusLozenge, TaskLink, TypeIcon } from './parts';
 import { TYPE_META, TYPES, type TaskType } from './task';
 
-const OPEN: TasksStatus[] = ['BACKLOG', 'TODO', 'IN_PROGRESS', 'REVIEW'];
+const OPEN: TasksStatus[] = ['BACKLOG', 'TODO', 'IN_PROGRESS', 'REVIEW', 'ACTIVE', 'OUTDATED'];
 
 const FIELD_LABEL: Record<string, string> = {
   REF: 'ref',
@@ -186,7 +186,7 @@ function Results({
                 <span className="truncate font-medium">
                   <Highlighted match={matches.find((m) => m.field === 'TITLE')} text={node.title} />
                 </span>
-                <StatusLozenge status={node.status} type={node.type} />
+                <StatusLozenge status={node.status} />
                 <span className="ml-auto shrink-0 text-xs text-muted">{ago(node.updatedAt)}</span>
               </div>
               {matches

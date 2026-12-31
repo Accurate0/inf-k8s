@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<04dac4311dcee4dde6eb7dcf8e9bdd32>>
+ * @generated SignedSource<<df0c02d200de70fc677dcddc781810f2>>
  * @lightSyntaxTransform
  */
 
@@ -9,7 +9,7 @@
 
 import { ConcreteRequest } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
-export type TasksStatus = "BACKLOG" | "CANCELLED" | "DONE" | "IN_PROGRESS" | "REVIEW" | "TODO" | "%future added value";
+export type TasksStatus = "ACTIVE" | "BACKLOG" | "CANCELLED" | "DONE" | "IN_PROGRESS" | "OBSOLETE" | "OUTDATED" | "REVIEW" | "TODO" | "%future added value";
 export type TaskPageMoveMutation$variables = {
   ref: string;
   status: TasksStatus;

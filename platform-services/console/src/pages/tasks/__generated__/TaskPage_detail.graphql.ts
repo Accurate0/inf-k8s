@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<5501680a1beb3ace2e0e1f2b322d62c7>>
+ * @generated SignedSource<<8ddbaad5d6b09f2fd355e3aa2ee9d5d1>>
  * @lightSyntaxTransform
  */
 
@@ -12,7 +12,7 @@ export type TasksAssigneeKind = "AGENT" | "AUTOMATION" | "USER" | "%future added
 export type TasksEventKind = "ASSIGNED" | "CREATED" | "DEPENDENCY" | "EDITED" | "LINK" | "PARENT" | "STATUS" | "UNASSIGNED" | "%future added value";
 export type TasksLinkKind = "BRANCH" | "COMMIT" | "PR" | "REPO" | "RUN" | "URL" | "%future added value";
 export type TasksPriority = "CRITICAL" | "HIGH" | "LOW" | "MEDIUM" | "%future added value";
-export type TasksStatus = "BACKLOG" | "CANCELLED" | "DONE" | "IN_PROGRESS" | "REVIEW" | "TODO" | "%future added value";
+export type TasksStatus = "ACTIVE" | "BACKLOG" | "CANCELLED" | "DONE" | "IN_PROGRESS" | "OBSOLETE" | "OUTDATED" | "REVIEW" | "TODO" | "%future added value";
 export type TasksType = "BUG" | "EPIC" | "REFERENCE" | "STORY" | "TASK" | "UPGRADE" | "%future added value";
 import { FragmentRefs } from "relay-runtime";
 export type TaskPage_detail$data = {

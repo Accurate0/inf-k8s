@@ -96,7 +96,7 @@ function Tasks({ name }: { name: string }) {
                 </TaskLink>
               </Td>
               <Td>
-                <StatusLozenge status={task.status} type={task.type} />
+                <StatusLozenge status={task.status} />
               </Td>
               <Td>
                 <div className="flex flex-wrap gap-1.5">

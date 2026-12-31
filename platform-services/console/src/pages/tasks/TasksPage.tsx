@@ -862,7 +862,7 @@ function NewTask({
                 title,
                 body,
                 type,
-                status: type === 'REFERENCE' ? 'TODO' : status,
+                status: type === 'REFERENCE' ? 'ACTIVE' : status,
                 priority,
                 parent: parent || null,
                 dueDate: dueDate || null,
