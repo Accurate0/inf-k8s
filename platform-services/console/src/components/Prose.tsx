@@ -1,8 +1,11 @@
+import { useMemo } from 'react';
 import Markdown, { type Components } from 'react-markdown';
+import { graphql, useLazyLoadQuery } from 'react-relay';
 import remarkGfm from 'remark-gfm';
 import { Link } from 'react-router';
 import { cn } from '@/lib/cn';
 import { PROSE } from '@/lib/prose';
+import type { ProseBoardsQuery } from './__generated__/ProseBoardsQuery.graphql';
 
 interface MdNode {
   type: string;
@@ -11,18 +14,18 @@ interface MdNode {
   children?: MdNode[];
 }
 
-const REF = /(?<![a-z0-9/-])([a-z][a-z0-9]*-\d+)(?![a-z0-9-])/gi;
+const REF = /(?<![a-z0-9/-])(([a-z][a-z0-9]*)-\d+)(?![a-z0-9-])/gi;
 
 const SKIP = new Set(['link', 'linkReference', 'inlineCode', 'code', 'definition']);
 
-function linkRefs(node: MdNode) {
+function linkRefs(node: MdNode, boards: ReadonlySet<string>) {
   if (!node.children || SKIP.has(node.type)) {
     return;
   }
 
   node.children = node.children.flatMap((child) => {
     if (child.type !== 'text' || !child.value) {
-      linkRefs(child);
+      linkRefs(child, boards);
       return [child];
     }
 
@@ -30,6 +33,9 @@ function linkRefs(node: MdNode) {
     let at = 0;
     for (const match of child.value.matchAll(REF)) {
       const ref = match[1]!;
+      if (!boards.has(match[2]!.toLowerCase())) {
+        continue;
+      }
       if (match.index > at) {
         parts.push({ type: 'text', value: child.value.slice(at, match.index) });
       }
@@ -50,7 +56,8 @@ function linkRefs(node: MdNode) {
   });
 }
 
-const remarkTaskRefs = () => (tree: MdNode) => linkRefs(tree);
+const remarkTaskRefs = (boards: ReadonlySet<string>) => () => (tree: MdNode) =>
+  linkRefs(tree, boards);
 
 const components: Components = {
   a: ({ href, children }) =>
@@ -63,10 +70,28 @@ const components: Components = {
     ),
 };
 
-export const Prose = ({ text, className }: { text: string; className?: string }) => (
-  <div className={cn(PROSE, className)}>
-    <Markdown remarkPlugins={[remarkGfm, remarkTaskRefs]} components={components}>
-      {text}
-    </Markdown>
-  </div>
-);
+export function Prose({ text, className }: { text: string; className?: string }) {
+  const data = useLazyLoadQuery<ProseBoardsQuery>(
+    graphql`
+      query ProseBoardsQuery {
+        tasksBoards {
+          key
+        }
+      }
+    `,
+    {},
+    { fetchPolicy: 'store-or-network' },
+  );
+  const plugins = useMemo(
+    () => [remarkGfm, remarkTaskRefs(new Set((data.tasksBoards ?? []).map((b) => b.key)))],
+    [data.tasksBoards],
+  );
+
+  return (
+    <div className={cn(PROSE, className)}>
+      <Markdown remarkPlugins={plugins} components={components}>
+        {text}
+      </Markdown>
+    </div>
+  );
+}
