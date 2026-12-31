@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-12-31T06:21:42.411Z
+# generated at 2026-12-31T06:27:19.544Z
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/helm.toolkit.fluxcd.io/helmrelease_v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -627,7 +627,7 @@ spec:
         labels:
           slo: router-availability
       - record: slo:sli_error:ratio_rate7d
-        expr: avg_over_time(slo:sli_error:ratio_rate5m{app="graph",namespace="graph",slo="router-availability"}[7d])
+        expr: (sum(rate(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~"httproute/graph/(graph)/.*",envoy_response_code_class="5"}[7d])) or vector(0)) / (sum(rate(envoy_cluster_upstream_rq_total{envoy_cluster_name=~"httproute/graph/(graph)/.*"}[7d])) > 0)
         labels:
           slo: router-availability
       - record: slo:objective:ratio
@@ -664,7 +664,7 @@ spec:
         labels:
           slo: router-latency
       - record: slo:sli_error:ratio_rate7d
-        expr: avg_over_time(slo:sli_error:ratio_rate5m{app="graph",namespace="graph",slo="router-latency"}[7d])
+        expr: 1 - (sum(rate(envoy_cluster_upstream_rq_time_bucket{envoy_cluster_name=~"httproute/graph/(graph)/.*",le="2500"}[7d])) / (sum(rate(envoy_cluster_upstream_rq_time_count{envoy_cluster_name=~"httproute/graph/(graph)/.*"}[7d])) > 0))
         labels:
           slo: router-latency
       - record: slo:objective:ratio

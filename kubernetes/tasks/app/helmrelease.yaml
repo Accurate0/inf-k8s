@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-12-31T06:21:42.432Z
+# generated at 2026-12-31T06:27:19.566Z
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/helm.toolkit.fluxcd.io/helmrelease_v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -268,7 +268,7 @@ spec:
         labels:
           slo: tasks-availability
       - record: slo:sli_error:ratio_rate7d
-        expr: avg_over_time(slo:sli_error:ratio_rate5m{app="tasks",namespace="tasks",slo="tasks-availability"}[7d])
+        expr: (sum(rate(traces_spanmetrics_calls_total{service="tasks",span_kind="SPAN_KIND_SERVER",status_code="STATUS_CODE_ERROR"}[7d])) or vector(0)) / (sum(rate(traces_spanmetrics_calls_total{service="tasks",span_kind="SPAN_KIND_SERVER"}[7d])) > 0)
         labels:
           slo: tasks-availability
       - record: slo:objective:ratio
@@ -305,7 +305,7 @@ spec:
         labels:
           slo: tasks-latency
       - record: slo:sli_error:ratio_rate7d
-        expr: avg_over_time(slo:sli_error:ratio_rate5m{app="tasks",namespace="tasks",slo="tasks-latency"}[7d])
+        expr: 1 - (sum(rate(traces_spanmetrics_latency_bucket{service="tasks",span_kind="SPAN_KIND_SERVER",le="0.512"}[7d])) / (sum(rate(traces_spanmetrics_latency_count{service="tasks",span_kind="SPAN_KIND_SERVER"}[7d])) > 0))
         labels:
           slo: tasks-latency
       - record: slo:objective:ratio
