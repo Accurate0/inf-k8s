@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import type { BoardEvent } from '../src/bus.ts';
-import { parseRef } from '../src/store.ts';
+import { parseQuery, parseRef } from '../src/store.ts';
 import { fresh, skip } from './setup.ts';
 
 const me = { name: 'anurag' };
@@ -436,6 +436,40 @@ test('search falls back to substrings and similarity, and ranks refs first', { s
 
   const filtered = await env.store.search('garage', { status: ['done'] }, me, 10);
   assert.equal(filtered.total, 0);
+});
+
+test('search fallbacks honour exclusions and need every word', { skip }, async () => {
+  await add('alert on longhorn backups');
+  await add('back up kanidm', { body: 'longhorn pvc lacks the backup label' });
+  await add('kanidm package');
+  await add('handle sigterm in rust services');
+  await add('notes for anurag/k8s');
+
+  const excluded = await env.store.search('longhorn -kanidm', {}, me, 10);
+  assert.deepEqual(
+    excluded.hits.map((hit) => hit.view.title),
+    ['alert on longhorn backups'],
+  );
+
+  const stray = await env.store.search('garage stale handle', {}, me, 10);
+  assert.equal(stray.total, 0);
+
+  const ref = await env.store.search('k8s-1', {}, me, 10);
+  assert.deepEqual(
+    ref.hits.map((hit) => hit.view.title),
+    ['alert on longhorn backups'],
+  );
+});
+
+test('parseQuery splits alternatives, phrases and exclusions', () => {
+  assert.deepEqual(parseQuery('"stale handle" garage -nfs or flannel -"pve 1"'), {
+    alternatives: [['stale handle', 'garage'], ['flannel']],
+    excluded: ['nfs', 'pve 1'],
+  });
+  assert.deepEqual(parseQuery('garage-0 k8s-2'), {
+    alternatives: [['garage-0', 'k8s-2']],
+    excluded: [],
+  });
 });
 
 test(

@@ -147,6 +147,33 @@ export function substringSnippet(
   };
 }
 
+export interface ParsedQuery {
+  alternatives: string[][];
+  excluded: string[];
+}
+
+export function parseQuery(query: string): ParsedQuery {
+  const alternatives: string[][] = [[]];
+  const excluded: string[] = [];
+  for (const [, minus, quoted, bare] of query.matchAll(/(-?)(?:"([^"]*)"?|(\S+))/g)) {
+    const term = (quoted ?? bare ?? '').trim();
+    if (!term) {
+      continue;
+    }
+
+    if (!minus && quoted === undefined && term.toLowerCase() === 'or') {
+      alternatives.push([]);
+    } else if (minus) {
+      excluded.push(term);
+    } else {
+      alternatives[alternatives.length - 1]!.push(term);
+    }
+  }
+  return { alternatives: alternatives.filter((terms) => terms.length), excluded };
+}
+
+const likePattern = (term: string) => `%${term.replace(/[\\%_]/g, '\\$&')}%`;
+
 export interface NewTask {
   board: string;
   title: string;
@@ -797,24 +824,51 @@ export class Store {
 
     const tsquery = sql`websearch_to_tsquery('english', ${needle})`;
     const vector = taskVector(tasks.title, tasks.body);
-    const pattern = `%${needle.replace(/[\\%_]/g, '\\$&')}%`;
-    const substring = or(ilike(tasks.title, pattern), ilike(tasks.body, pattern))!;
-    const similarity = sql`word_similarity(${needle}, ${tasks.title})`;
+    const { alternatives, excluded } = parseQuery(needle);
     const commentRank = sql`coalesce((select max(ts_rank_cd(${commentVector(comments.body)}, ${tsquery})) from ${comments} where ${comments.taskId} = ${tasks.id} and ${commentVector(comments.body)} @@ ${tsquery}), 0)`;
     const exact = this.#refMatch(needle);
+
+    const contains = (term: string) =>
+      or(ilike(tasks.title, likePattern(term)), ilike(tasks.body, likePattern(term)))!;
+    const substring = alternatives.length
+      ? or(...alternatives.map((terms) => and(...terms.map(contains))!))!
+      : sql`false`;
+
+    const words = alternatives.map((terms) => terms.flatMap((term) => term.split(/\s+/)));
+    const similar =
+      exact || !words.length
+        ? sql`false`
+        : or(
+            ...words.map((group) =>
+              and(
+                ...group.map(
+                  (word) => sql`word_similarity(${word}, ${tasks.title}) > ${SIMILARITY}`,
+                ),
+              )!,
+            ),
+          )!;
+    const similarity = words.length
+      ? sql`greatest(${sql.join(
+          words.map((group) => sql`word_similarity(${group.join(' ')}, ${tasks.title})`),
+          sql`, `,
+        )})`
+      : sql`0`;
 
     const matches: SQL[] = [
       sql`${vector} @@ ${tsquery}`,
       sql`${commentRank} > 0`,
       substring,
-      sql`${similarity} > ${SIMILARITY}`,
+      similar,
     ];
     if (exact) {
       matches.push(exact);
     }
-    conditions.push(or(...matches));
+    conditions.push(or(...matches)!);
+    for (const term of excluded) {
+      conditions.push(sql`not (${vector} @@ phraseto_tsquery('english', ${term}))`);
+    }
 
-    const score = sql<number>`((ts_rank_cd(${vector}, ${tsquery}) + 0.5 * ${commentRank} + 0.2 * ${similarity} + case when ${substring} then 0.1 else 0 end) * case when ${tasks.type} = 'reference' then 1.5 else 1 end * case when ${tasks.status} = 'cancelled' then 0.8 else 1 end)::float8`;
+    const score = sql<number>`((ts_rank_cd(${vector}, ${tsquery}) + 0.5 * ${commentRank} + case when ${similar} then 0.2 * ${similarity} else 0 end + case when ${substring} then 0.1 else 0 end) * case when ${tasks.type} = 'reference' then 1.5 else 1 end * case when ${tasks.status} = 'cancelled' then 0.8 else 1 end)::float8`;
     const where = and(...conditions);
     const [rows, [total]] = await Promise.all([
       this.#db
@@ -834,6 +888,7 @@ export class Store {
 
     const page = rows.slice(0, limit);
     const ids = page.map((row) => row.task.id);
+    const highlight = alternatives[0]?.[0] ?? needle;
     const [views, snippets] = await Promise.all([
       this.#hydrate(page.map((row) => row.task)),
       this.#snippets(ids, needle, tsquery),
@@ -847,11 +902,11 @@ export class Store {
         if (row.exact) {
           matches.push({ field: 'ref', ...highlightAll(`${view.boardKey}-${view.number}`) });
         }
-        const title = found?.title ?? substringSnippet(view.title, needle, true);
+        const title = found?.title ?? substringSnippet(view.title, highlight, true);
         if (title) {
           matches.push({ field: 'title', ...title });
         }
-        const body = found?.body ?? substringSnippet(view.body, needle, false);
+        const body = found?.body ?? substringSnippet(view.body, highlight, false);
         if (body) {
           matches.push({ field: 'body', ...body });
         }
