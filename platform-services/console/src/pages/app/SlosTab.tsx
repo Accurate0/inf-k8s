@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { graphql, useLazyLoadQuery } from 'react-relay';
-import { Sparkline } from '@/components/Sparkline';
+import { BudgetChart } from '@/components/BudgetChart';
 import { Card, Empty, Stat, Tag } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import type { AppData } from '../AppPage';
@@ -68,10 +68,10 @@ function SloCard({ slo }: { slo: Slo }) {
           <p className="text-xs text-muted">No traffic over the window yet.</p>
         ) : null}
 
-        <Sparkline
+        <BudgetChart
           points={slo.history}
-          label="Budget left, last 24h"
-          format={(n) => percent(n, 1)}
+          label={`Budget left, last ${slo.window}`}
+          format={(n) => percent(n, 0)}
         />
       </div>
     </Card>
