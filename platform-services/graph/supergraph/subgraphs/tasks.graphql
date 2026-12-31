@@ -100,6 +100,16 @@ type Query {
   tasksPageSearch(query: String!, filter: TasksPageFilter! = {}, first: Int = 20, after: String): TasksPageSearchConnection!
     @requiresScopes(scopes: [["tasks:task:read"]])
     @listSize(slicingArguments: ["first"], sizedFields: ["edges"])
+  """
+  Releases, newest first: one for every deploy of a Flux app at new heads, of `app` only when named.
+  """
+  tasksReleases(app: String, first: Int = 20, after: String): TasksReleaseConnection!
+    @requiresScopes(scopes: [["tasks:task:read"]])
+    @listSize(slicingArguments: ["first"], sizedFields: ["edges"])
+  """
+  A release by id.
+  """
+  tasksRelease(id: ID!): TasksRelease @requiresScopes(scopes: [["tasks:task:read"]])
 }
 
 type Mutation {
@@ -377,6 +387,10 @@ type TasksTask implements Node @key(fields: "id") {
   The pages linked to the task.
   """
   pages: [TasksPage!]! @listSize(assumedSize: 5)
+  """
+  The releases its work commits shipped in, newest first: at most one for each affected app.
+  """
+  releases: [TasksRelease!]! @listSize(assumedSize: 3)
   createdBy: String!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -667,6 +681,12 @@ type FluxApp @key(fields: "name") {
   tasks(includeClosed: Boolean = false): [TasksTask!]!
     @requiresScopes(scopes: [["tasks:task:read"]])
     @listSize(assumedSize: 10)
+  """
+  The app's releases, newest first.
+  """
+  releases(first: Int = 20): [TasksRelease!]!
+    @requiresScopes(scopes: [["tasks:task:read"]])
+    @listSize(slicingArguments: ["first"])
 }
 
 type ForgejoRepository @key(fields: "fullName", resolvable: false) {
@@ -782,6 +802,10 @@ enum TasksAutomationTrigger {
   """
   PR_CLOSED
   APP_LIVE
+  """
+  A deploy of a Flux app at new heads is recorded as a release; `release.tasks` holds the refs that shipped.
+  """
+  RELEASE_CREATED
 }
 
 enum TasksAutomationRunStatus {
@@ -1180,4 +1204,78 @@ input TasksLinkInput {
 input TasksRelationInput {
   kind: TasksRelationKind!
   other: String!
+}
+
+"""
+A deploy of a Flux app at new heads: what it runs, the tasks that shipped and the commits since the deploy before.
+"""
+type TasksRelease implements Node @key(fields: "id") {
+  id: ID!
+  app: TasksApplication!
+  """
+  `<app> YYYY.MM.DD-n`, numbered within the app's UTC day, like `tasks 2027.01.01-1`.
+  """
+  name: String!
+  """
+  Each repository the app runs, at the commit deployed.
+  """
+  heads: [TasksReleaseHead!]! @listSize(assumedSize: 3)
+  """
+  The heads of the deploy before, null for the first deploy recorded.
+  """
+  previousHeads: [TasksReleaseHead!] @listSize(assumedSize: 3)
+  """
+  The commits between the previous heads and these, newest first.
+  """
+  commits: [TasksReleaseCommit!]! @listSize(assumedSize: 50)
+  commitCount: Int!
+  """
+  Some commits are missing: a range was longer than Forgejo lists or could not be compared.
+  """
+  truncated: Boolean!
+  """
+  Tasks naming the app whose work commits are in the range or at a head, by ref.
+  """
+  tasks: [TasksTask!]! @listSize(assumedSize: 10)
+  taskCount: Int!
+  """
+  The release notes, a page under `k8s/releases-<app>`, written once.
+  """
+  page: TasksPage
+  """
+  The release's console page.
+  """
+  url: String!
+  createdAt: DateTime!
+}
+
+type TasksReleaseHead {
+  repository: String!
+  sha: String!
+  url: String
+  commit: ForgejoCommit!
+}
+
+type TasksReleaseCommit {
+  repository: String!
+  sha: String!
+  """
+  The first line of the message.
+  """
+  title: String!
+  author: String!
+  committedAt: DateTime
+  url: String
+  commit: ForgejoCommit!
+}
+
+type TasksReleaseConnection {
+  edges: [TasksReleaseEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type TasksReleaseEdge {
+  cursor: String!
+  node: TasksRelease!
 }

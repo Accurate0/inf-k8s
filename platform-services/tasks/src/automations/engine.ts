@@ -20,6 +20,7 @@ import {
   TYPES,
   type TaskType,
 } from '../tables.ts';
+import type { Releases } from '../releases.ts';
 import { DEFAULT_RULES } from './defaults.ts';
 import type { Ancestry } from './forgejo.ts';
 import { liveness } from './liveness.ts';
@@ -59,6 +60,7 @@ export interface EngineOptions {
   pruneAfterDays?: number;
   maxAttempts?: number;
   commitURL?: (repository: string, sha: string) => string;
+  releases?: Releases;
 }
 
 const LOCK = 7_348_212;
@@ -100,6 +102,7 @@ export class Engine {
   readonly #pruneAfterDays: number;
   readonly #maxAttempts: number;
   readonly #commitURL: EngineOptions['commitURL'];
+  readonly #releases: Releases | undefined;
   readonly #seeded = new Set<string>();
   #prunedAt = 0;
   #running = false;
@@ -121,6 +124,7 @@ export class Engine {
     this.#pruneAfterDays = options.pruneAfterDays ?? 30;
     this.#maxAttempts = options.maxAttempts ?? 5;
     this.#commitURL = options.commitURL;
+    this.#releases = options.releases;
   }
 
   start(): void {
@@ -567,8 +571,12 @@ export class Engine {
       return view ? [view] : [];
     }
 
-    if (trigger === 'commit.pushed') {
-      const refs = Array.isArray(payload.refs) ? (payload.refs as string[]) : [];
+    if (trigger === 'commit.pushed' || trigger === 'release.created') {
+      const listed =
+        trigger === 'commit.pushed'
+          ? payload.refs
+          : (payload.release as { tasks?: unknown } | undefined)?.tasks;
+      const refs = Array.isArray(listed) ? (listed as string[]) : [];
       const views = await Promise.all(
         refs
           .filter((ref) => parseRef(ref).board === rule.boardKey)
@@ -812,7 +820,11 @@ export class Engine {
       return;
     }
 
+    const release = await this.#releases?.record(app, revisions);
     await this.#setState(`app:${app}`, revisions);
+    if (release) {
+      await this.ingest([release]);
+    }
     for (const view of await this.#store.openForApplication(app)) {
       await this.#checkLive(view.id);
     }

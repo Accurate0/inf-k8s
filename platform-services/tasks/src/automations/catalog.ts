@@ -228,6 +228,30 @@ export const CATALOG: Record<Trigger, Field[]> = {
   'pr.opened': PR,
   'pr.closed': PR,
   'app.live': LIVE,
+  'release.created': [
+    { path: 'release.app', description: 'The Flux app deployed', example: 'tasks' },
+    { path: 'release.name', description: 'The release name', example: 'tasks 2027.01.01-1' },
+    {
+      path: 'release.page',
+      description: 'The release notes page, space/slug',
+      example: 'k8s/tasks-2027-01-01-1',
+    },
+    {
+      path: 'release.tasks',
+      description: 'Tasks that shipped, a list of refs',
+      example: 'k8s-317',
+    },
+    {
+      path: 'release.url',
+      description: "The release's console page",
+      example: 'https://ortzi.cloud/releases/0b1c2d3e-0000-4000-8000-000000000000',
+    },
+    {
+      path: 'release.heads',
+      description: 'What it runs: each repository at its commit',
+      example: 'anurag/k8s@0132e744',
+    },
+  ],
 };
 
 export const TRIGGER_DESCRIPTIONS: Record<Trigger, string> = {
@@ -246,4 +270,6 @@ export const TRIGGER_DESCRIPTIONS: Record<Trigger, string> = {
   'pr.opened': "A pull request is opened or reopened in the board's repository",
   'pr.closed': "A pull request in the board's repository is merged or closed",
   'app.live': 'A Flux app runs everything built for it and is ready',
+  'release.created':
+    'A Flux app is deployed at new heads; the release lists the tasks and commits it shipped',
 };

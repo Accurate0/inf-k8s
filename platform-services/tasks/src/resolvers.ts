@@ -6,6 +6,7 @@ import { checkDefinition, TRANSITION, TRIGGERS, type Trigger } from './automatio
 import type { BoardEvent, Bus, SpaceEvent } from './bus.ts';
 import { taskLists } from './loaders.ts';
 import type { PageFilter, PageHit, PageStore, PageView } from './pages/store.ts';
+import type { Releases } from './releases.ts';
 import type { Context, Resolvers } from './schema.ts';
 import { forgejoTarget } from './links.ts';
 import {
@@ -38,6 +39,9 @@ import type {
   LinkRole,
   PageVersion,
   Priority,
+  Release,
+  ReleaseCommit,
+  ReleaseHead,
   RelationKind,
   Space,
   Status,
@@ -83,6 +87,7 @@ const fluxApp = (name: string) => ({ __typename: 'FluxApp', name });
 const task = (view: TaskView) => ({ __typename: 'TasksTask', ...view });
 const page = (view: PageView) => ({ __typename: 'TasksPage', ...view });
 const space = (row: Space) => ({ __typename: 'TasksSpace', ...row });
+const release = (row: Release) => ({ __typename: 'TasksRelease', ...row });
 
 const similarOf = (hits: SimilarHit[]) =>
   hits.map((hit) => ({ task: task(hit.view), score: hit.score }));
@@ -147,6 +152,7 @@ export interface AutomationServices {
   automations: Automations;
   engine: Engine;
   guards: Guards;
+  releases?: Releases;
 }
 
 const triggerName = (trigger: string) => trigger.replace('.', '_').toUpperCase();
@@ -252,6 +258,20 @@ export function resolvers(
     return services;
   };
 
+  const releasesOf = () => {
+    if (!services?.releases) {
+      throw invalid('releases are not recorded on this server');
+    }
+    return services.releases;
+  };
+
+  const headOf = (head: ReleaseHead) => ({
+    repository: head.repository,
+    sha: head.sha,
+    url: services?.releases?.commitURL(head.repository, head.sha) ?? null,
+    commit: commitOf(head.repository, head.sha),
+  });
+
   const required = async <T>(value: Promise<T | undefined>, what: string): Promise<T> => {
     const found = await value;
     if (!found) {
@@ -289,6 +309,13 @@ export function resolvers(
       }
       case 'FluxApp':
         return representation.name ? fluxApp(representation.name) : null;
+      case 'TasksRelease': {
+        const row =
+          value.startsWith('tasks:release:') && services?.releases
+            ? await services.releases.byId(value)
+            : undefined;
+        return row ? release(row) : null;
+      }
       default:
         return null;
     }
@@ -453,6 +480,31 @@ export function resolvers(
           },
           totalCount: result.total,
         };
+      },
+      tasksReleases: async (
+        _,
+        args: { app?: string | null; first: number; after?: string | null },
+      ) => {
+        const result = await releasesOf().list(args.app, args.first, args.after);
+        return {
+          edges: result.releases.map((row, index) => ({
+            cursor: encodeCursor(result.offset + index + 1),
+            node: release(row),
+          })),
+          pageInfo: {
+            hasPreviousPage: result.offset > 0,
+            hasNextPage: result.more,
+            startCursor: result.releases.length ? encodeCursor(result.offset + 1) : null,
+            endCursor: result.releases.length
+              ? encodeCursor(result.offset + result.releases.length)
+              : null,
+          },
+          totalCount: result.total,
+        };
+      },
+      tasksRelease: async (_, args: { id: string }) => {
+        const row = await releasesOf().byId(args.id);
+        return row ? release(row) : null;
       },
       tasksUsers: (_, args: { kind?: string | null; includeDisabled?: boolean | null }) =>
         store.users(args.kind ? lower(args.kind) : null, args.includeDisabled ?? false),
@@ -1060,6 +1112,8 @@ export function resolvers(
       pullRequests: async (view: TaskView) => targets(await store.links(view.id), 'pr'),
       events: (view: TaskView, args: { first: number }) => store.events(view.id, args.first),
       pages: async (view: TaskView) => (await pages.pagesOf(view.id)).map(page),
+      releases: async (view: TaskView) =>
+        services?.releases ? (await services.releases.forTask(view.id)).map(release) : [],
       createdAt: (view: TaskView) => view.createdAt.toISOString(),
       updatedAt: (view: TaskView) => view.updatedAt.toISOString(),
     },
@@ -1072,6 +1126,39 @@ export function resolvers(
     FluxApp: {
       tasks: async (row: { name: string }, args: { includeClosed?: boolean | null }) =>
         (await store.forApplication(row.name, args.includeClosed ?? false)).map(task),
+      releases: async (row: { name: string }, args: { first: number }) =>
+        services?.releases
+          ? (await services.releases.list(row.name, args.first)).releases.map(release)
+          : [],
+    },
+
+    TasksRelease: {
+      id: (row: Release) => id('release', row.id),
+      app: async (row: Release) => ({
+        name: row.app,
+        deleted: (await store.deletedApplications([row.app])).has(row.app),
+      }),
+      heads: (row: Release) => row.heads.map(headOf),
+      previousHeads: (row: Release) => row.previousHeads?.map(headOf) ?? null,
+      commits: async (row: Release) =>
+        (await releasesOf().commitsOf(row.id)).map((commit: ReleaseCommit) => ({
+          repository: commit.repository,
+          sha: commit.sha,
+          title: commit.title,
+          author: commit.author,
+          committedAt: commit.committedAt?.toISOString() ?? null,
+          url: releasesOf().commitURL(commit.repository, commit.sha),
+          commit: commitOf(commit.repository, commit.sha),
+        })),
+      commitCount: (row: Release) => releasesOf().commitCount(row.id),
+      tasks: async (row: Release) => (await releasesOf().tasksOf(row.id)).map(task),
+      taskCount: (row: Release) => releasesOf().taskCount(row.id),
+      page: async (row: Release) => {
+        const view = row.pageId ? await pages.pageById(row.pageId) : undefined;
+        return view ? page(view) : null;
+      },
+      url: (row: Release) => releasesOf().url(row),
+      createdAt: (row: Release) => row.createdAt.toISOString(),
     },
 
     TasksUser: {

@@ -8,6 +8,7 @@ import { connect, migrate } from './db.ts';
 import { hooks } from './hooks.ts';
 import { S3Storage } from './pages/storage.ts';
 import { PageStore } from './pages/store.ts';
+import { Releases } from './releases.ts';
 import { resolvers } from './resolvers.ts';
 import { executableSchema } from './schema.ts';
 import { server } from './server.ts';
@@ -40,14 +41,16 @@ const pages = new PageStore(db, bus, storage, store);
 
 const forgejo = env('FORGEJO_URL').replace(/\/+$/, '');
 const ancestry = new ForgejoAncestry(forgejo, process.env.FORGEJO_TOKEN);
-const engine = new Engine(db, pool, store, ancestry, {
-  commitURL: (repository, sha) => `${forgejo}/${repository}/commit/${sha}`,
-});
+const commitURL = (repository: string, sha: string) => `${forgejo}/${repository}/commit/${sha}`;
+const releases = new Releases(db, store, pages, ancestry, { commitURL });
+const engine = new Engine(db, pool, store, ancestry, { commitURL, releases });
 const guards = new Guards(db, store, ancestry);
 store.setGuard(guards);
 const automations = new Automations(db, () => guards.invalidate());
 
-const schema = executableSchema(resolvers(store, bus, pages, { automations, engine, guards }));
+const schema = executableSchema(
+  resolvers(store, bus, pages, { automations, engine, guards, releases }),
+);
 const auth = new Authenticator(parseConfig(process.env.SUBGRAPH_AUTH));
 const port = Number(env('PORT', '4000'));
 

@@ -450,6 +450,65 @@ export const pageRelations = pgTable(
   ],
 );
 
+export interface ReleaseHead {
+  repository: string;
+  sha: string;
+}
+
+export const releases = pgTable(
+  'tasks_releases',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    app: text('app').notNull(),
+    name: text('name').notNull(),
+    number: integer('number').notNull(),
+    heads: jsonb('heads').$type<ReleaseHead[]>().notNull(),
+    previousHeads: jsonb('previous_heads').$type<ReleaseHead[]>(),
+    headsKey: text('heads_key').notNull(),
+    truncated: boolean('truncated').notNull().default(false),
+    pageId: uuid('page_id').references(() => pages.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    unique('tasks_releases_app_heads').on(table.app, table.headsKey),
+    unique('tasks_releases_app_name').on(table.app, table.name),
+    index('tasks_releases_app_created').on(table.app, table.createdAt.desc()),
+    index('tasks_releases_created').on(table.createdAt.desc()),
+  ],
+);
+
+export const releaseTasks = pgTable(
+  'tasks_release_tasks',
+  {
+    releaseId: uuid('release_id')
+      .notNull()
+      .references(() => releases.id, { onDelete: 'cascade' }),
+    taskId: uuid('task_id')
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.releaseId, table.taskId] }),
+    index('tasks_release_tasks_task').on(table.taskId),
+  ],
+);
+
+export const releaseCommits = pgTable(
+  'tasks_release_commits',
+  {
+    releaseId: uuid('release_id')
+      .notNull()
+      .references(() => releases.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    repository: text('repository').notNull(),
+    sha: text('sha').notNull(),
+    title: text('title').notNull(),
+    author: text('author').notNull(),
+    committedAt: timestamp('committed_at', { withTimezone: true }),
+  },
+  (table) => [primaryKey({ columns: [table.releaseId, table.repository, table.sha] })],
+);
+
 export type Space = typeof spaces.$inferSelect;
 export type Page = typeof pages.$inferSelect;
 export type PageVersion = typeof pageVersions.$inferSelect;
@@ -465,3 +524,5 @@ export type Comment = typeof comments.$inferSelect;
 export type Automation = typeof automations.$inferSelect;
 export type AutomationEvent = typeof automationEvents.$inferSelect;
 export type AutomationRun = typeof automationRuns.$inferSelect;
+export type Release = typeof releases.$inferSelect;
+export type ReleaseCommit = typeof releaseCommits.$inferSelect;

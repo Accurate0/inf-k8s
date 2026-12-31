@@ -32,6 +32,7 @@ const ancestors = new Set<string>();
 
 const ancestry: Ancestry = {
   contains: async (repository, head, sha) => ancestors.has(`${repository}:${head}:${sha}`),
+  commits: async () => ({ commits: [], truncated: false }),
 };
 
 before(async () => {
@@ -590,7 +591,7 @@ test('rules are managed over graphql with the automation scope', { skip }, async
     tasks: [{ ref: `k8s-${bug.number}` }],
     event: { trigger: 'TASK_CREATED', summary: `k8s-${bug.number} created by anurag` },
   });
-  assert.equal((listed.data!.tasksAutomationTriggers as unknown[]).length, 13);
+  assert.equal((listed.data!.tasksAutomationTriggers as unknown[]).length, 14);
 
   const [event] = await automations.events('task.created', 1);
   const tested = await run(

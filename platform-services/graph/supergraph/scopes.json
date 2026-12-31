@@ -878,6 +878,7 @@
         "graph"
       ],
       "fields": [
+        "FluxApp.releases",
         "FluxApp.tasks",
         "Mutation.tasksTestAutomation",
         "Query.tasks",
@@ -890,6 +891,8 @@
         "Query.tasksBoards",
         "Query.tasksPage",
         "Query.tasksPageSearch",
+        "Query.tasksRelease",
+        "Query.tasksReleases",
         "Query.tasksSearch",
         "Query.tasksSimilar",
         "Query.tasksSpace",

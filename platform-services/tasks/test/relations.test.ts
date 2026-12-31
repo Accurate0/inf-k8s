@@ -27,6 +27,7 @@ const ancestors = new Set<string>();
 
 const ancestry: Ancestry = {
   contains: async (repository, head, sha) => ancestors.has(`${repository}:${head}:${sha}`),
+  commits: async () => ({ commits: [], truncated: false }),
 };
 
 before(async () => {

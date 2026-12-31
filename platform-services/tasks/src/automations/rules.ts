@@ -15,6 +15,7 @@ export const TRIGGERS = [
   'pr.opened',
   'pr.closed',
   'app.live',
+  'release.created',
 ] as const;
 
 export type Trigger = (typeof TRIGGERS)[number];
