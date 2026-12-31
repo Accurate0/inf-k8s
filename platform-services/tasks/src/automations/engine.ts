@@ -611,7 +611,7 @@ export class Engine {
       title,
       body: render(action.body ?? '', payload),
       type: inList<TaskType>(render(action.taskType ?? 'TASK', payload), TYPES) ?? 'task',
-      status: inList<Status>(render(action.status ?? 'TODO', payload), STATUSES) ?? 'todo',
+      status: action.status ? inList<Status>(render(action.status, payload), STATUSES) : null,
       priority:
         inList<Priority>(render(action.priority ?? 'MEDIUM', payload), PRIORITIES) ?? 'medium',
       labels: (action.labels ?? []).map((label) => render(label, payload).trim()).filter(Boolean),

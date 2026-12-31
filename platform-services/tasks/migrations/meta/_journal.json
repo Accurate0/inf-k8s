@@ -78,6 +78,13 @@
       "when": 1798709991791,
       "tag": "0010_search_fts",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798735822327,
+      "tag": "0011_type_statuses",
+      "breakpoints": true
     }
   ]
 }

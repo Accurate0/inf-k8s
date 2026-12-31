@@ -381,7 +381,7 @@ export function resolvers(store: Store, bus: Bus, services?: AutomationServices)
             title: string;
             body: string;
             type: string;
-            status: string;
+            status?: string | null;
             priority: string;
             labels: string[];
             applications: string[];
@@ -400,7 +400,7 @@ export function resolvers(store: Store, bus: Bus, services?: AutomationServices)
             {
               ...args.input,
               type: lower<TaskType>(args.input.type),
-              status: lower<Status>(args.input.status),
+              status: args.input.status ? lower<Status>(args.input.status) : null,
               priority: lower<Priority>(args.input.priority),
               assignees: args.input.assignees.map((input) => assigneeRef(input)!),
             },

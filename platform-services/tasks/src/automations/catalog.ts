@@ -1,3 +1,8 @@
+import {
+  PRIORITIES as PRIORITY_VALUES,
+  STATUSES as STATUS_VALUES,
+  TYPES as TYPE_VALUES,
+} from '../tables.ts';
 import type { Trigger } from './rules.ts';
 
 export interface Field {
@@ -7,9 +12,9 @@ export interface Field {
   values?: string[];
 }
 
-const STATUSES = ['BACKLOG', 'TODO', 'IN_PROGRESS', 'REVIEW', 'DONE', 'CANCELLED'];
-const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
-const TYPES = ['TASK', 'BUG', 'STORY', 'EPIC', 'UPGRADE', 'REFERENCE'];
+const STATUSES = STATUS_VALUES.map((value) => value.toUpperCase());
+const PRIORITIES = PRIORITY_VALUES.map((value) => value.toUpperCase());
+const TYPES = TYPE_VALUES.map((value) => value.toUpperCase());
 
 const TASK: Field[] = [
   { path: 'task.ref', description: 'The task reference', example: 'k8s-42' },

@@ -18,10 +18,19 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-export const STATUSES = ['backlog', 'todo', 'in_progress', 'review', 'done', 'cancelled'] as const;
+export const STATUSES = [
+  'backlog',
+  'todo',
+  'in_progress',
+  'review',
+  'done',
+  'cancelled',
+  'active',
+  'outdated',
+  'obsolete',
+] as const;
 export const PRIORITIES = ['low', 'medium', 'high', 'critical'] as const;
 export const TYPES = ['task', 'bug', 'story', 'epic', 'upgrade', 'reference'] as const;
-export const REFERENCE_STATUSES = ['todo', 'cancelled'] as const;
 export const ASSIGNEE_KINDS = ['user', 'agent', 'automation'] as const;
 export const LINK_KINDS = ['repo', 'branch', 'commit', 'pr', 'run', 'url'] as const;
 export const EVENT_KINDS = [
@@ -41,6 +50,44 @@ export type TaskType = (typeof TYPES)[number];
 export type AssigneeKind = (typeof ASSIGNEE_KINDS)[number];
 export type LinkKind = (typeof LINK_KINDS)[number];
 export type EventKind = (typeof EVENT_KINDS)[number];
+
+const WORK_STATUSES: readonly Status[] = [
+  'backlog',
+  'todo',
+  'in_progress',
+  'review',
+  'done',
+  'cancelled',
+];
+
+export const STATUSES_BY_TYPE: Record<TaskType, readonly Status[]> = {
+  task: WORK_STATUSES,
+  bug: WORK_STATUSES,
+  story: WORK_STATUSES,
+  epic: WORK_STATUSES,
+  upgrade: WORK_STATUSES,
+  reference: ['active', 'outdated', 'obsolete'],
+};
+
+export const DEFAULT_STATUS_BY_TYPE: Record<TaskType, Status> = {
+  task: 'todo',
+  bug: 'todo',
+  story: 'todo',
+  epic: 'todo',
+  upgrade: 'todo',
+  reference: 'active',
+};
+
+const typeStatusCheck = (type: unknown, status: unknown) =>
+  sql`case ${sql.join(
+    TYPES.map(
+      (each) =>
+        sql`when ${type}::text = ${sql.raw(`'${each}'`)} then ${status}::text in (${sql.raw(
+          STATUSES_BY_TYPE[each].map((value) => `'${value}'`).join(', '),
+        )})`,
+    ),
+    sql` `,
+  )} else false end`;
 
 export const statusEnum = pgEnum('tasks_status', STATUSES);
 export const priorityEnum = pgEnum('tasks_priority', PRIORITIES);
@@ -119,10 +166,7 @@ export const tasks = pgTable(
       .where(sql`${table.automationKey} is not null`),
     check('tasks_tasks_estimate', sql`${table.estimate} >= 0`),
     check('tasks_tasks_title', sql`length(${table.title}) between 1 and 300`),
-    check(
-      'tasks_tasks_reference_status',
-      sql`${table.type}::text <> 'reference' or ${table.status}::text in ('todo', 'cancelled')`,
-    ),
+    check('tasks_tasks_type_status', typeStatusCheck(table.type, table.status)),
   ],
 );
 

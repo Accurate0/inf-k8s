@@ -40,7 +40,8 @@ import {
   type LinkKind,
   type Priority,
   links,
-  REFERENCE_STATUSES,
+  DEFAULT_STATUS_BY_TYPE,
+  STATUSES_BY_TYPE,
   type Status,
   taskVector,
   tasks,
@@ -178,7 +179,7 @@ export interface NewTask {
   board: string;
   title: string;
   body: string;
-  status: Status;
+  status?: Status | null;
   priority: Priority;
   labels: string[];
   applications: string[];
@@ -222,7 +223,7 @@ export interface UserChanges {
   disabled?: boolean | null;
 }
 
-const CLOSED: Status[] = ['done', 'cancelled'];
+const CLOSED: Status[] = ['done', 'cancelled', 'obsolete'];
 const SEEN_TTL_MS = 5 * 60_000;
 const AGENT_NAME = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 const MAX_PAGE = 200;
@@ -264,12 +265,12 @@ function checkName(name: string, what: string): string {
   return trimmed;
 }
 
-const isReferenceStatus = (status: Status) =>
-  (REFERENCE_STATUSES as readonly Status[]).includes(status);
+const allowsStatus = (type: TaskType, status: Status) => STATUSES_BY_TYPE[type].includes(status);
 
-function checkReferenceStatus(type: TaskType, status: Status): void {
-  if (type === 'reference' && !isReferenceStatus(status)) {
-    throw invalid('references are current (TODO) or retired (CANCELLED)');
+function checkStatus(type: TaskType, status: Status): void {
+  if (!allowsStatus(type, status)) {
+    const allowed = STATUSES_BY_TYPE[type].map((each) => each.toUpperCase()).join(', ');
+    throw invalid(`a ${type} is one of ${allowed}, not ${status.toUpperCase()}`);
   }
 }
 
@@ -868,7 +869,7 @@ export class Store {
       conditions.push(sql`not (${vector} @@ phraseto_tsquery('english', ${term}))`);
     }
 
-    const score = sql<number>`((ts_rank_cd(${vector}, ${tsquery}) + 0.5 * ${commentRank} + case when ${similar} then 0.2 * ${similarity} else 0 end + case when ${substring} then 0.1 else 0 end) * case when ${tasks.type} = 'reference' then 1.5 else 1 end * case when ${tasks.status} = 'cancelled' then 0.8 else 1 end)::float8`;
+    const score = sql<number>`((ts_rank_cd(${vector}, ${tsquery}) + 0.5 * ${commentRank} + case when ${similar} then 0.2 * ${similarity} else 0 end + case when ${substring} then 0.1 else 0 end) * case when ${tasks.type} = 'reference' then 1.5 else 1 end * case when ${tasks.status} in ('cancelled', 'obsolete') then 0.8 else 1 end)::float8`;
     const where = and(...conditions);
     const [rows, [total]] = await Promise.all([
       this.#db
@@ -1105,7 +1106,8 @@ export class Store {
     const applications = await this.#checkApplications(this.#db, input.applications);
     const dueDate = checkDueDate(input.dueDate ?? null);
     const estimate = checkEstimate(input.estimate ?? null);
-    checkReferenceStatus(input.type, input.status);
+    const status = input.status ?? DEFAULT_STATUS_BY_TYPE[input.type];
+    checkStatus(input.type, status);
 
     const { id, board } = await this.#db.transaction(async (tx) => {
       await this.#checkAgent(tx, caller);
@@ -1140,7 +1142,7 @@ export class Store {
           estimate,
           title,
           body: input.body,
-          status: input.status,
+          status,
           priority: input.priority,
           labels,
           applications,
@@ -1149,7 +1151,7 @@ export class Store {
         })
         .returning();
 
-      await this.#log(tx, task!.id, 'created', actor, { title, status: input.status });
+      await this.#log(tx, task!.id, 'created', actor, { title, status });
       if (input.parent) {
         await this.#setParent(
           tx,
@@ -1196,8 +1198,8 @@ export class Store {
       }
       if (changes.type !== undefined && changes.type !== null) {
         set.type = changes.type;
-        if (changes.type === 'reference' && !isReferenceStatus(task.status)) {
-          set.status = 'todo';
+        if (!allowsStatus(changes.type, task.status)) {
+          set.status = DEFAULT_STATUS_BY_TYPE[changes.type];
         }
       }
       if (changes.dueDate !== undefined) {
@@ -1237,7 +1239,7 @@ export class Store {
     const moving = status !== undefined && status !== null;
     return this.#change(ref, caller, moving ? 'status' : 'ranked', async (tx, task, actor) => {
       if (moving) {
-        checkReferenceStatus(task.type, status);
+        checkStatus(task.type, status);
       }
       const rank = await this.#rankBetween(tx, task, position);
       const statusChanged = moving && task.status !== status;
