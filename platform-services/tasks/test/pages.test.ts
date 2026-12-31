@@ -234,6 +234,21 @@ test('saving links the pages and tasks a page mentions', { skip }, async () => {
     (await env.pages.tasksOf(page.id)).map((task) => task.number),
     [1],
   );
+  await create('garage notes', {
+    parent: 'k8s/garage',
+    body: 'part of [garage](/pages/k8s/garage)',
+  });
+  await create('index', { body: '- [garage](/pages/k8s/garage)' });
+  await env.pages.movePage('k8s/garage', 'k8s/index', {}, me);
+  await env.pages.updatePage(
+    'k8s/index',
+    { baseVersion: 1, body: '- [garage](/pages/k8s/garage) and more' },
+    me,
+  );
+  assert.deepEqual(
+    (await env.pages.relatedOf(page.id)).map((related) => related.slug),
+    ['registry'],
+  );
 });
 
 test('page search ranks, filters, and finds legacy refs', { skip }, async () => {

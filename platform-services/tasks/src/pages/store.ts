@@ -503,6 +503,13 @@ export class PageStore {
           position: rank ?? (await this.#positionAfter(tx, page.spaceId, parentId, null, page.id)),
         })
         .where(eq(pages.id, page.id));
+
+      if (parentId) {
+        const [low, high] = page.id < parentId ? [page.id, parentId] : [parentId, page.id];
+        await tx
+          .delete(pageRelations)
+          .where(and(eq(pageRelations.pageId, low), eq(pageRelations.relatedId, high)));
+      }
       return true;
     });
   }
@@ -811,7 +818,10 @@ export class PageStore {
       from regexp_matches(${body}::text, ${PAGE_MENTION}, 'g') as m
       join tasks_spaces sp on sp.key = m[1]
       join tasks_pages r on r.space_id = sp.id and r.slug = m[2]
-      where r.id <> ${pageId}::uuid
+      join tasks_pages self on self.id = ${pageId}::uuid
+      where r.id <> self.id
+        and r.parent_id is distinct from self.id
+        and self.parent_id is distinct from r.id
       on conflict do nothing
     `);
 
