@@ -5,6 +5,8 @@ import { Authenticator, parseConfig } from './auth.ts';
 import { RedisBus } from './bus.ts';
 import { connect, migrate } from './db.ts';
 import { hooks } from './hooks.ts';
+import { S3Storage } from './pages/storage.ts';
+import { PageStore } from './pages/store.ts';
 import { resolvers } from './resolvers.ts';
 import { executableSchema } from './schema.ts';
 import { server } from './server.ts';
@@ -26,6 +28,14 @@ await migrate(pool);
 
 const bus = await RedisBus.connect(env('REDIS_URL'));
 const store = new Store(db, bus, env('FORGEJO_URL'));
+const storage = new S3Storage({
+  endpoint: env('S3_ENDPOINT'),
+  region: env('S3_REGION'),
+  bucket: env('S3_BUCKET'),
+  accessKeyId: env('S3_ACCESS_KEY_ID'),
+  secretAccessKey: env('S3_SECRET_ACCESS_KEY'),
+});
+const pages = new PageStore(db, bus, storage, store);
 
 const forgejo = env('FORGEJO_URL').replace(/\/+$/, '');
 const engine = new Engine(
@@ -37,7 +47,7 @@ const engine = new Engine(
 );
 const automations = new Automations(db);
 
-const schema = executableSchema(resolvers(store, bus, { automations, engine }));
+const schema = executableSchema(resolvers(store, bus, pages, { automations, engine }));
 const auth = new Authenticator(parseConfig(process.env.SUBGRAPH_AUTH));
 const port = Number(env('PORT', '4000'));
 
@@ -57,6 +67,11 @@ hooks(
 await app.listen({ port, host: '0.0.0.0' });
 console.log(`listening on :${port}`);
 engine.start();
+
+void pages
+  .backfill()
+  .then((uploaded) => uploaded && console.log(`stored ${uploaded} page versions`))
+  .catch((error: Error) => console.error(`page backfill: ${error.message}`));
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {

@@ -34,14 +34,16 @@ type Query {
     @requiresScopes(scopes: [["tasks:task:read"]])
     @listSize(assumedSize: 50)
   """
-  Tasks across boards, most urgent first. `mine` matches the caller as a user assignee, or the `agent` named. References are left out unless `type` names REFERENCE.
+  Tasks across boards, most urgent first. `mine` matches the caller as a user assignee, or the `agent` named.
   """
   tasksTasks(filter: TasksFilter! = {}, first: Int = 50, after: String): TasksTaskConnection!
     @requiresScopes(scopes: [["tasks:task:read"]])
     @listSize(slicingArguments: ["first"], sizedFields: ["edges"])
   """
-  Tasks across boards by relevance to `query`, done ones and references included, matching titles, descriptions and comments.
+  Tasks and pages by relevance to `query`, done tasks included, matching titles, descriptions, comments and page text.
   `query` takes web search syntax: quoted phrases, `-word` to exclude, `or`. A ref like `k8s-42` ranks first.
+  Pages are left out when the filter names anything only tasks have (status, assignee, mine, agent, blocked, type, parent);
+  `board` matches the space of the same key.
   """
   tasksSearch(query: String!, filter: TasksFilter! = {}, first: Int = 20, after: String): TasksSearchConnection!
     @requiresScopes(scopes: [["tasks:task:read"]])
@@ -77,6 +79,20 @@ type Query {
   tasksAutomationTriggers: [TasksAutomationTriggerInfo!]!
     @requiresScopes(scopes: [["tasks:task:read"]])
     @listSize(assumedSize: 10)
+  tasksSpaces: [TasksSpace!]!
+    @requiresScopes(scopes: [["tasks:task:read"]])
+    @listSize(assumedSize: 10)
+  tasksSpace(key: String!): TasksSpace @requiresScopes(scopes: [["tasks:task:read"]])
+  """
+  A page by `space/slug` like `k8s/garage`, by the task ref it was migrated from like `k8s-242`, or by id.
+  """
+  tasksPage(page: String!): TasksPage @requiresScopes(scopes: [["tasks:task:read"]])
+  """
+  Pages by relevance to `query`, in web search syntax like tasksSearch.
+  """
+  tasksPageSearch(query: String!, filter: TasksPageFilter! = {}, first: Int = 20, after: String): TasksPageSearchConnection!
+    @requiresScopes(scopes: [["tasks:task:read"]])
+    @listSize(slicingArguments: ["first"], sizedFields: ["edges"])
 }
 
 type Mutation {
@@ -153,6 +169,43 @@ type Mutation {
   """
   tasksTestAutomation(input: TasksTestAutomationInput!): TasksAutomationTest!
     @requiresScopes(scopes: [["tasks:task:read"]])
+  tasksCreateSpace(input: TasksCreateSpaceInput!): TasksSpace!
+    @requiresScopes(scopes: [["tasks:task:write"]])
+  tasksCreatePage(input: TasksCreatePageInput!): TasksPage!
+    @requiresScopes(scopes: [["tasks:task:write"]])
+  """
+  Saves a new version when the title or body changes. `baseVersion` is the version the edit started from:
+  a page saved by someone else since is refused with a CONFLICT error naming the live version.
+  """
+  tasksUpdatePage(input: TasksUpdatePageInput!): TasksPage!
+    @requiresScopes(scopes: [["tasks:task:write"]])
+  """
+  Moves a page in its space's tree. `parent` null moves it to the top; leaving it out keeps the parent.
+  `after`/`before` name the siblings to sit between; naming one is enough.
+  """
+  tasksMovePage(page: String!, parent: String, after: String, before: String, agent: String): TasksPage!
+    @requiresScopes(scopes: [["tasks:task:write"]])
+  tasksSetPageStatus(page: String!, status: TasksPageStatus!, agent: String): TasksPage!
+    @requiresScopes(scopes: [["tasks:task:write"]])
+  """
+  Labels and applications replace the whole list; leaving one out keeps it.
+  """
+  tasksSetPageMeta(input: TasksSetPageMetaInput!): TasksPage!
+    @requiresScopes(scopes: [["tasks:task:write"]])
+  """
+  Saves an old version's title and body as a new version.
+  """
+  tasksRestorePageVersion(page: String!, version: Int!, baseVersion: Int!, agent: String): TasksPage!
+    @requiresScopes(scopes: [["tasks:task:write"]])
+  """
+  Deletes the page and its history; its children move up to its parent.
+  """
+  tasksDeletePage(page: String!, agent: String): Boolean!
+    @requiresScopes(scopes: [["tasks:task:write"]])
+  tasksLinkPage(ref: String!, page: String!, agent: String): TasksPage!
+    @requiresScopes(scopes: [["tasks:task:write"]])
+  tasksUnlinkPage(ref: String!, page: String!, agent: String): TasksPage!
+    @requiresScopes(scopes: [["tasks:task:write"]])
 }
 
 type Subscription {
@@ -160,6 +213,10 @@ type Subscription {
   Every change to the board's tasks, as it is committed.
   """
   tasksBoardEvents(board: String!): TasksBoardEvent! @requiresScopes(scopes: [["tasks:task:read"]])
+  """
+  Every change to the space's pages, as it is committed.
+  """
+  tasksSpaceEvents(space: String!): TasksSpaceEvent! @requiresScopes(scopes: [["tasks:task:read"]])
 }
 
 type TasksBoard implements Node @key(fields: "id") {
@@ -207,15 +264,8 @@ enum TasksType {
   STORY
   EPIC
   UPGRADE
-  """
-  A living manual page, runbook or decision record: no workflow, ACTIVE, OUTDATED or OBSOLETE, left out of board lists unless asked for by type.
-  """
-  REFERENCE
 }
 
-"""
-Each type has its own set: TASK, BUG, STORY, EPIC and UPGRADE move through BACKLOG, TODO, IN_PROGRESS, REVIEW, DONE and CANCELLED; a REFERENCE is ACTIVE, OUTDATED or OBSOLETE.
-"""
 enum TasksStatus {
   BACKLOG
   TODO
@@ -223,18 +273,6 @@ enum TasksStatus {
   REVIEW
   DONE
   CANCELLED
-  """
-  A reference that is current and correct.
-  """
-  ACTIVE
-  """
-  A reference that no longer matches what is deployed and needs an update.
-  """
-  OUTDATED
-  """
-  A reference for something retired, kept for history.
-  """
-  OBSOLETE
 }
 
 type TasksTask implements Node @key(fields: "id") {
@@ -299,9 +337,135 @@ type TasksTask implements Node @key(fields: "id") {
   The change history, newest first.
   """
   events(first: Int = 50): [TasksEvent!]! @listSize(slicingArguments: ["first"])
+  """
+  The pages linked to the task.
+  """
+  pages: [TasksPage!]! @listSize(assumedSize: 5)
   createdBy: String!
   createdAt: DateTime!
   updatedAt: DateTime!
+}
+
+"""
+A tree of pages: manuals, runbooks and decision records.
+"""
+type TasksSpace implements Node @key(fields: "id") {
+  id: ID!
+  key: String!
+  name: String!
+  """
+  The board whose tasks the space documents.
+  """
+  board: TasksBoard
+  """
+  Every page in the space, each child after its siblings by position; build the tree from `parentId`.
+  """
+  pages: [TasksPage!]! @listSize(assumedSize: 200)
+  createdAt: DateTime!
+}
+
+enum TasksPageStatus {
+  """
+  Current and correct.
+  """
+  ACTIVE
+  """
+  No longer matches what is deployed and needs an update.
+  """
+  OUTDATED
+  """
+  About something retired, kept for history.
+  """
+  OBSOLETE
+}
+
+type TasksPage implements Node @key(fields: "id") {
+  id: ID!
+  space: TasksSpace!
+  slug: String!
+  """
+  `space/slug`, like `k8s/garage`: how tools name the page.
+  """
+  path: String!
+  title: String!
+  """
+  Markdown, the latest version.
+  """
+  body: String!
+  status: TasksPageStatus!
+  labels: [String!]!
+  """
+  The Flux apps the page documents.
+  """
+  applications: [TasksApplication!]! @listSize(assumedSize: 3)
+  """
+  The latest version number; pass it as `baseVersion` when saving.
+  """
+  version: Int!
+  """
+  The task ref the page was migrated from, like `k8s-242`.
+  """
+  legacyRef: String
+  parentId: ID
+  parent: TasksPage
+  """
+  Orders the page among its siblings: lower comes first.
+  """
+  position: String!
+  children: [TasksPage!]! @listSize(assumedSize: 20)
+  """
+  From the top of the space down to the parent.
+  """
+  ancestors: [TasksPage!]! @listSize(assumedSize: 5)
+  """
+  Newest first.
+  """
+  versions(first: Int = 50): [TasksPageVersion!]! @listSize(slicingArguments: ["first"])
+  pageVersion(version: Int!): TasksPageVersion
+  """
+  The tasks linked to the page.
+  """
+  tasks: [TasksTask!]! @listSize(assumedSize: 5)
+  createdBy: String!
+  createdAt: DateTime!
+  updatedBy: String!
+  updatedAt: DateTime!
+}
+
+type TasksPageVersion {
+  id: ID!
+  version: Int!
+  title: String!
+  """
+  Markdown, read from storage.
+  """
+  body: String!
+  size: Int!
+  """
+  The caller, with the agent acting for them: `anurag` or `anurag/claude-code`.
+  """
+  author: String!
+  message: String
+  createdAt: DateTime!
+}
+
+enum TasksSpaceEventKind {
+  CREATED
+  EDITED
+  MOVED
+  STATUS
+  DELETED
+  LINKED
+}
+
+type TasksSpaceEvent {
+  kind: TasksSpaceEventKind!
+  actor: String!
+  pageId: ID!
+  """
+  The page as it is after the change; null once deleted.
+  """
+  page: TasksPage
 }
 
 enum TasksAssigneeKind {
@@ -647,9 +811,11 @@ type TasksSearchConnection {
   totalCount: Int!
 }
 
+union TasksSearchResult = TasksTask | TasksPage
+
 type TasksSearchEdge {
   cursor: String!
-  node: TasksTask!
+  node: TasksSearchResult!
   """
   Relevance; higher matches better. Only comparable within one search.
   """
@@ -683,6 +849,81 @@ enum TasksSearchField {
 type TasksRange {
   start: Int!
   length: Int!
+}
+
+type TasksPageSearchConnection {
+  edges: [TasksPageSearchEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type TasksPageSearchEdge {
+  cursor: String!
+  node: TasksPage!
+  score: Float!
+  matches: [TasksSearchMatch!]!
+}
+
+input TasksPageFilter {
+  space: String
+  status: [TasksPageStatus!]
+  label: String
+  """
+  Only pages naming this Flux app.
+  """
+  application: String
+}
+
+input TasksCreateSpaceInput {
+  key: String!
+  name: String!
+  board: String
+}
+
+input TasksCreatePageInput {
+  space: String!
+  title: String!
+  """
+  Made from the title when left out.
+  """
+  slug: String
+  body: String! = ""
+  """
+  The page to sit under, as `space/slug`; the top of the space when left out.
+  """
+  parent: String
+  """
+  A sibling to sit right after; the end when left out.
+  """
+  after: String
+  status: TasksPageStatus! = ACTIVE
+  labels: [String!]! = []
+  applications: [String!]! = []
+  """
+  Saved with the first version.
+  """
+  message: String
+  agent: String
+}
+
+input TasksUpdatePageInput {
+  page: String!
+  baseVersion: Int!
+  title: String
+  body: String
+  slug: String
+  """
+  Says what changed, in the history.
+  """
+  message: String
+  agent: String
+}
+
+input TasksSetPageMetaInput {
+  page: String!
+  labels: [String!]
+  applications: [String!]
+  agent: String
 }
 
 input TasksFilter {
@@ -758,10 +999,7 @@ input TasksCreateTaskInput {
   title: String!
   body: String! = ""
   type: TasksType! = TASK
-  """
-  Defaults to the first status of the type: TODO for work, ACTIVE for a reference.
-  """
-  status: TasksStatus
+  status: TasksStatus! = TODO
   priority: TasksPriority! = MEDIUM
   labels: [String!]! = []
   """

@@ -42,8 +42,6 @@ import {
   type LinkKind,
   type Priority,
   links,
-  DEFAULT_STATUS_BY_TYPE,
-  STATUSES_BY_TYPE,
   type Status,
   taskVector,
   tasks,
@@ -175,7 +173,7 @@ export function parseQuery(query: string): ParsedQuery {
   return { alternatives: alternatives.filter((terms) => terms.length), excluded };
 }
 
-const likePattern = (term: string) => `%${term.replace(/[\\%_]/g, '\\$&')}%`;
+export const likePattern = (term: string) => `%${term.replace(/[\\%_]/g, '\\$&')}%`;
 
 export interface NewTask {
   board: string;
@@ -232,18 +230,18 @@ export interface UserChanges {
   disabled?: boolean | null;
 }
 
-const CLOSED: Status[] = ['done', 'cancelled', 'obsolete'];
+const CLOSED: Status[] = ['done', 'cancelled'];
 const SEEN_TTL_MS = 5 * 60_000;
 const AGENT_NAME = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 const MAX_PAGE = 200;
 const MAX_REFS = 50;
-const MAX_SEARCH_PAGE = 50;
-const SIMILARITY = 0.4;
+export const MAX_SEARCH_PAGE = 50;
+export const SIMILARITY = 0.4;
 const SNIPPET_CONTEXT = 80;
 const START = '\u27e6';
 const STOP = '\u27e7';
-const TITLE_HEADLINE = `StartSel=${START}, StopSel=${STOP}, HighlightAll=true`;
-const BODY_HEADLINE = `StartSel=${START}, StopSel=${STOP}, MaxFragments=2, MaxWords=30, MinWords=10, FragmentDelimiter=" … "`;
+export const TITLE_HEADLINE = `StartSel=${START}, StopSel=${STOP}, HighlightAll=true`;
+export const BODY_HEADLINE = `StartSel=${START}, StopSel=${STOP}, MaxFragments=2, MaxWords=30, MinWords=10, FragmentDelimiter=" … "`;
 
 export const notFound = (what: string) =>
   new GraphQLError(`${what} not found`, { extensions: { code: 'NOT_FOUND' } });
@@ -274,16 +272,7 @@ function checkName(name: string, what: string): string {
   return trimmed;
 }
 
-const allowsStatus = (type: TaskType, status: Status) => STATUSES_BY_TYPE[type].includes(status);
-
-function checkStatus(type: TaskType, status: Status): void {
-  if (!allowsStatus(type, status)) {
-    const allowed = STATUSES_BY_TYPE[type].map((each) => each.toUpperCase()).join(', ');
-    throw invalid(`a ${type} is one of ${allowed}, not ${status.toUpperCase()}`);
-  }
-}
-
-function checkTitle(title: string): string {
+export function checkTitle(title: string): string {
   const trimmed = title.trim();
   if (!trimmed || trimmed.length > 300) {
     throw invalid('title must be 1-300 characters');
@@ -346,7 +335,7 @@ function checkDisplayName(value: string | null): string | null {
   return trimmed;
 }
 
-const checkLabels = (labels: string[]) => [
+export const checkLabels = (labels: string[]) => [
   ...new Set(labels.map((label) => checkName(label, 'a label').toLowerCase())),
 ];
 
@@ -368,9 +357,10 @@ function applicationNames(applications: string[]): string[] {
 
 const blocker = alias(tasks, 'blocker');
 
-const encodeCursor = (offset: number) => Buffer.from(`offset:${offset}`).toString('base64url');
+export const encodeCursor = (offset: number) =>
+  Buffer.from(`offset:${offset}`).toString('base64url');
 
-function decodeCursor(cursor: string | null | undefined): number {
+export function decodeCursor(cursor: string | null | undefined): number {
   if (!cursor) {
     return 0;
   }
@@ -471,7 +461,7 @@ export class Store {
     return result;
   }
 
-  async #checkApplications(
+  async checkApplications(
     db: Db | Tx,
     applications: string[],
     kept: string[] = [],
@@ -665,7 +655,7 @@ export class Store {
     return this.#db
       .select({ status: tasks.status, count: count() })
       .from(tasks)
-      .where(and(eq(tasks.boardId, boardId), ne(tasks.type, 'reference')))
+      .where(eq(tasks.boardId, boardId))
       .groupBy(tasks.status);
   }
 
@@ -771,9 +761,6 @@ export class Store {
     if (!conditions) {
       return undefined;
     }
-    if (!filter.type?.length) {
-      conditions.push(ne(tasks.type, 'reference'));
-    }
 
     const needle = filter.search?.trim();
     let exact: SQL | undefined;
@@ -878,8 +865,9 @@ export class Store {
     caller: Caller,
     first: number,
     after?: string | null,
+    max = MAX_SEARCH_PAGE,
   ): Promise<{ hits: SearchHit[]; offset: number; total: number; more: boolean }> {
-    const limit = Math.min(Math.max(first, 1), MAX_SEARCH_PAGE);
+    const limit = Math.min(Math.max(first, 1), max);
     const offset = decodeCursor(after);
     const needle = query.trim();
     if (!needle || needle.length > 500) {
@@ -937,7 +925,7 @@ export class Store {
       conditions.push(sql`not (${vector} @@ phraseto_tsquery('english', ${term}))`);
     }
 
-    const score = sql<number>`((ts_rank_cd(${vector}, ${tsquery}) + 0.5 * ${commentRank} + case when ${similar} then 0.2 * ${similarity} else 0 end + case when ${substring} then 0.1 else 0 end) * case when ${tasks.type} = 'reference' then 1.5 else 1 end * case when ${tasks.status} in ('cancelled', 'obsolete') then 0.8 else 1 end)::float8`;
+    const score = sql<number>`((ts_rank_cd(${vector}, ${tsquery}) + 0.5 * ${commentRank} + case when ${similar} then 0.2 * ${similarity} else 0 end + case when ${substring} then 0.1 else 0 end) * case when ${tasks.status} = 'cancelled' then 0.8 else 1 end)::float8`;
     const where = and(...conditions);
     const [rows, [total]] = await Promise.all([
       this.#db
@@ -1171,14 +1159,13 @@ export class Store {
     const actor = actorOf(caller);
     const title = checkTitle(input.title);
     const labels = checkLabels(input.labels);
-    const applications = await this.#checkApplications(this.#db, input.applications);
+    const applications = await this.checkApplications(this.#db, input.applications);
     const dueDate = checkDueDate(input.dueDate ?? null);
     const estimate = checkEstimate(input.estimate ?? null);
-    const status = input.status ?? DEFAULT_STATUS_BY_TYPE[input.type];
-    checkStatus(input.type, status);
+    const status = input.status ?? 'todo';
 
     const { id, board } = await this.#db.transaction(async (tx) => {
-      await this.#checkAgent(tx, caller);
+      await this.checkAgent(tx, caller);
       const [numbered] = await tx
         .update(boards)
         .set({ nextNumber: sql`${boards.nextNumber} + 1` })
@@ -1258,7 +1245,7 @@ export class Store {
         set.labels = checkLabels(changes.labels);
       }
       if (changes.applications !== undefined && changes.applications !== null) {
-        set.applications = await this.#checkApplications(
+        set.applications = await this.checkApplications(
           tx,
           changes.applications,
           task.applications,
@@ -1266,9 +1253,6 @@ export class Store {
       }
       if (changes.type !== undefined && changes.type !== null) {
         set.type = changes.type;
-        if (!allowsStatus(changes.type, task.status)) {
-          set.status = DEFAULT_STATUS_BY_TYPE[changes.type];
-        }
       }
       if (changes.dueDate !== undefined) {
         set.dueDate = checkDueDate(changes.dueDate);
@@ -1290,9 +1274,6 @@ export class Store {
 
       await tx.update(tasks).set(set).where(eq(tasks.id, task.id));
       await this.#log(tx, task.id, 'edited', actor, { fields });
-      if (set.status && set.status !== task.status) {
-        await this.#log(tx, task.id, 'status', actor, { from: task.status, to: set.status });
-      }
       return true;
     });
   }
@@ -1306,9 +1287,6 @@ export class Store {
   ): Promise<TaskView> {
     const moving = status !== undefined && status !== null;
     return this.#change(ref, caller, moving ? 'status' : 'ranked', async (tx, task, actor) => {
-      if (moving) {
-        checkStatus(task.type, status);
-      }
       const rank = await this.#rankBetween(tx, task, position);
       const statusChanged = moving && task.status !== status;
       if (!statusChanged && (rank === null || rank === task.rank)) {
@@ -1669,7 +1647,7 @@ export class Store {
   ): Promise<TaskView> {
     const actor = actorOf(caller);
     const { task, changed } = await this.#db.transaction(async (tx) => {
-      await this.#checkAgent(tx, caller);
+      await this.checkAgent(tx, caller);
       const task = await this.#find(tx, ref);
       const changed = await change(tx, task, actor);
       if (changed) {
@@ -1684,7 +1662,7 @@ export class Store {
     return (await this.taskById(task.id))!;
   }
 
-  async #checkAgent(tx: Tx, caller: Caller): Promise<void> {
+  async checkAgent(tx: Tx, caller: Caller): Promise<void> {
     if (caller.automation) {
       await this.#known(tx, { kind: 'automation', name: caller.name });
       return;

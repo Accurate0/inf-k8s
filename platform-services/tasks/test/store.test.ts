@@ -269,7 +269,6 @@ test('listing by status gives each status its own page', { skip }, async () => {
   }
   await add('mentions 5');
   await add('newest', { status: 'in_progress' });
-  await add('manual', { type: 'reference' });
 
   const capped = await env.store.list({ board: 'k8s' }, me, 2);
   assert.ok(capped.tasks.every((task) => task.status === 'todo'));
@@ -494,64 +493,4 @@ test('parseQuery splits alternatives, phrases and exclusions', () => {
     alternatives: [['garage-0', 'k8s-2']],
     excluded: [],
   });
-});
-
-test(
-  'references stay out of lists, keep their own statuses, and rank up in search',
-  { skip },
-  async () => {
-    const page = await add('flux runbook', {
-      type: 'reference',
-      body: 'how to suspend flux kustomizations',
-    });
-    assert.equal(page.status, 'active');
-    await add('suspend flux for the upgrade', { body: 'flux' });
-
-    const open = await env.store.list({ board: 'k8s', status: ['todo'] }, me, 10);
-    assert.deepEqual(
-      open.tasks.map((task) => task.title),
-      ['suspend flux for the upgrade'],
-    );
-    const references = await env.store.list({ board: 'k8s', type: ['reference'] }, me, 10);
-    assert.deepEqual(
-      references.tasks.map((task) => task.title),
-      ['flux runbook'],
-    );
-
-    const found = await env.store.search('flux', {}, me, 10);
-    assert.equal(found.hits[0]!.view.title, 'flux runbook');
-
-    await assert.rejects(
-      env.store.moveTask('k8s-1', 'todo', {}, me),
-      /a reference is one of ACTIVE, OUTDATED, OBSOLETE, not TODO/,
-    );
-    await assert.rejects(
-      add('bad', { type: 'reference', status: 'backlog' }),
-      /a reference is one of ACTIVE, OUTDATED, OBSOLETE/,
-    );
-    await assert.rejects(
-      env.store.moveTask('k8s-2', 'active', {}, me),
-      /a task is one of BACKLOG, TODO, IN_PROGRESS, REVIEW, DONE, CANCELLED, not ACTIVE/,
-    );
-    assert.equal((await env.store.moveTask('k8s-1', 'outdated', {}, me)).status, 'outdated');
-    assert.equal((await env.store.moveTask('k8s-1', 'obsolete', {}, me)).status, 'obsolete');
-
-    await env.store.moveTask('k8s-2', 'done', {}, me);
-    const converted = await env.store.updateTask('k8s-2', { type: 'reference' }, me);
-    assert.equal(converted.status, 'active');
-    const back = await env.store.updateTask('k8s-2', { type: 'bug' }, me);
-    assert.equal(back.status, 'todo');
-  },
-);
-
-test('obsolete references rank below active ones', { skip }, async () => {
-  await add('garage stale handle runbook', { type: 'reference', body: 'garage nfs stale handle' });
-  await add('garage stale handle notes', { type: 'reference', body: 'garage nfs stale handle' });
-  await env.store.moveTask('k8s-1', 'obsolete', {}, me);
-
-  const found = await env.store.search('garage stale handle', {}, me, 10);
-  assert.deepEqual(
-    found.hits.map((hit) => hit.view.title),
-    ['garage stale handle notes', 'garage stale handle runbook'],
-  );
 });

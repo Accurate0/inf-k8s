@@ -503,7 +503,9 @@ test('hooks check credentials, parse sources and dedupe', { skip }, async () => 
 });
 
 test('rules are managed over graphql with the automation scope', { skip }, async () => {
-  const schema = executableSchema(resolvers(env.store, env.bus, { automations, engine }));
+  const schema = executableSchema(
+    resolvers(env.store, env.bus, env.pages, { automations, engine }),
+  );
   const run = (source: string, variableValues: Record<string, unknown>, scopes: string[]) =>
     graphql({
       schema,

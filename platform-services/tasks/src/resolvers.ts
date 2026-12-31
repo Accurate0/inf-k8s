@@ -2,17 +2,22 @@ import { CATALOG, TRIGGER_DESCRIPTIONS } from './automations/catalog.ts';
 import type { Engine } from './automations/engine.ts';
 import type { AutomationInput, Automations } from './automations/repo.ts';
 import { checkDefinition, TRIGGERS, type Trigger } from './automations/rules.ts';
-import type { BoardEvent, Bus } from './bus.ts';
+import type { BoardEvent, Bus, SpaceEvent } from './bus.ts';
 import { taskLists } from './loaders.ts';
+import type { PageFilter, PageHit, PageStore, PageView } from './pages/store.ts';
 import type { Context, Resolvers } from './schema.ts';
 import { forgejoTarget } from './links.ts';
 import {
   type AssigneeRef,
   type Caller,
+  decodeCursor,
+  encodeCursor,
   type Filter,
+  MAX_SEARCH_PAGE,
   notFound,
   invalid,
   type NewLink,
+  type SearchHit,
   type Store,
   type TaskView,
 } from './store.ts';
@@ -25,7 +30,10 @@ import type {
   Comment,
   Event,
   Link,
+  PageStatus,
+  PageVersion,
   Priority,
+  Space,
   Status,
   TaskType,
   User,
@@ -67,6 +75,28 @@ const board = (row: Board) => ({ __typename: 'TasksBoard', ...row });
 const repository = (fullName: string) => ({ __typename: 'ForgejoRepository', fullName });
 const fluxApp = (name: string) => ({ __typename: 'FluxApp', name });
 const task = (view: TaskView) => ({ __typename: 'TasksTask', ...view });
+const page = (view: PageView) => ({ __typename: 'TasksPage', ...view });
+const space = (row: Space) => ({ __typename: 'TasksSpace', ...row });
+
+const matchesOf = (matches: { field: string; comment?: Comment }[]) =>
+  matches.map((match) => ({ ...match, field: upper(match.field), comment: match.comment ?? null }));
+
+type Merged =
+  { kind: 'task'; score: number; hit: SearchHit } | { kind: 'page'; score: number; hit: PageHit };
+
+const EXACT = 1000;
+
+function onlyTasks(filter: Filter): boolean {
+  return Boolean(
+    filter.status?.length ||
+    filter.assignee ||
+    filter.mine ||
+    filter.agent ||
+    (filter.blocked !== undefined && filter.blocked !== null) ||
+    filter.type?.length ||
+    filter.parent,
+  );
+}
 
 const commitOf = (repo: string, sha: string) => ({
   __typename: 'ForgejoCommit',
@@ -192,7 +222,12 @@ const queue = <T>(subscribe: (push: (value: T) => void) => Promise<() => Promise
   return iterator;
 };
 
-export function resolvers(store: Store, bus: Bus, services?: AutomationServices): Resolvers {
+export function resolvers(
+  store: Store,
+  bus: Bus,
+  pages: PageStore,
+  services?: AutomationServices,
+): Resolvers {
   const automationsOf = () => {
     if (!services) {
       throw invalid('automations are not running on this server');
@@ -222,6 +257,18 @@ export function resolvers(store: Store, bus: Bus, services?: AutomationServices)
           ? await store.taskById(decodeId(value, 'task'))
           : undefined;
         return view ? task(view) : null;
+      }
+      case 'TasksSpace': {
+        const row = value.startsWith('tasks:space:')
+          ? await pages.spaceById(decodeId(value, 'space'))
+          : undefined;
+        return row ? space(row) : null;
+      }
+      case 'TasksPage': {
+        const view = value.startsWith('tasks:page:')
+          ? await pages.pageById(decodeId(value, 'page'))
+          : undefined;
+        return view ? page(view) : null;
       }
       case 'FluxApp':
         return representation.name ? fluxApp(representation.name) : null;
@@ -300,31 +347,90 @@ export function resolvers(store: Store, bus: Bus, services?: AutomationServices)
           assignee: assigneeRef(args.filter.assignee),
           search: null,
         };
-        const page = await store.search(
-          args.query,
-          filter,
-          caller(context),
-          args.first,
-          args.after,
-        );
+        const limit = Math.min(Math.max(args.first, 1), MAX_SEARCH_PAGE);
+        const offset = decodeCursor(args.after);
+        const window = offset + limit + 1;
+
+        const [found, documents] = await Promise.all([
+          store.search(args.query, filter, caller(context), window, null, window),
+          onlyTasks(filter)
+            ? Promise.resolve({ hits: [] as PageHit[], total: 0, more: false })
+            : pages.search(
+                args.query,
+                { space: filter.board, label: filter.label, application: filter.application },
+                window,
+              ),
+        ]);
+
+        const merged: Merged[] = [
+          ...found.hits.map((hit) => ({
+            kind: 'task' as const,
+            score: hit.score + (hit.matches.some((match) => match.field === 'ref') ? EXACT : 0),
+            hit,
+          })),
+          ...documents.hits.map((hit) => ({ kind: 'page' as const, score: hit.score, hit })),
+        ].sort((a, b) => b.score - a.score);
+        const slice = merged.slice(offset, offset + limit);
+
         return {
-          edges: page.hits.map((hit, index) => ({
-            cursor: store.cursor(page.offset + index + 1),
-            node: task(hit.view),
-            score: hit.score,
-            matches: hit.matches.map((match) => ({
-              ...match,
-              field: upper(match.field),
-              comment: match.comment ?? null,
-            })),
+          edges: slice.map((entry, index) => ({
+            cursor: encodeCursor(offset + index + 1),
+            node: entry.kind === 'task' ? task(entry.hit.view) : page(entry.hit.view),
+            score: entry.score,
+            matches: matchesOf(entry.hit.matches),
           })),
           pageInfo: {
-            hasPreviousPage: page.offset > 0,
-            hasNextPage: page.more,
-            startCursor: page.hits.length ? store.cursor(page.offset + 1) : null,
-            endCursor: page.hits.length ? store.cursor(page.offset + page.hits.length) : null,
+            hasPreviousPage: offset > 0,
+            hasNextPage: merged.length > offset + limit || found.more || documents.more,
+            startCursor: slice.length ? encodeCursor(offset + 1) : null,
+            endCursor: slice.length ? encodeCursor(offset + slice.length) : null,
           },
-          totalCount: page.total,
+          totalCount: found.total + documents.total,
+        };
+      },
+      tasksSpaces: async () => (await pages.spaces()).map(space),
+      tasksSpace: async (_, args: { key: string }) => {
+        const row = await pages.space(args.key);
+        return row ? space(row) : null;
+      },
+      tasksPage: async (_, args: { page: string }) => {
+        const view = await pages.page(args.page);
+        return view ? page(view) : null;
+      },
+      tasksPageSearch: async (
+        _,
+        args: {
+          query: string;
+          filter: PageFilter & { status?: string[] };
+          first: number;
+          after?: string;
+        },
+      ) => {
+        const limit = Math.min(Math.max(args.first, 1), MAX_SEARCH_PAGE);
+        const offset = decodeCursor(args.after);
+        const result = await pages.search(
+          args.query,
+          {
+            ...args.filter,
+            status: args.filter.status?.map((status) => lower<PageStatus>(status)),
+          },
+          limit,
+          offset,
+        );
+        return {
+          edges: result.hits.map((hit, index) => ({
+            cursor: encodeCursor(offset + index + 1),
+            node: page(hit.view),
+            score: hit.score,
+            matches: matchesOf(hit.matches),
+          })),
+          pageInfo: {
+            hasPreviousPage: offset > 0,
+            hasNextPage: result.more,
+            startCursor: result.hits.length ? encodeCursor(offset + 1) : null,
+            endCursor: result.hits.length ? encodeCursor(offset + result.hits.length) : null,
+          },
+          totalCount: result.total,
         };
       },
       tasksUsers: (_, args: { kind?: string | null; includeDisabled?: boolean | null }) =>
@@ -384,6 +490,122 @@ export function resolvers(store: Store, bus: Bus, services?: AutomationServices)
         _,
         args: { input: { key: string; name?: string | null; repo?: string | null } },
       ) => board(await store.updateBoard(args.input.key, args.input)),
+      tasksCreateSpace: async (
+        _,
+        args: { input: { key: string; name: string; board?: string | null } },
+      ) => space(await pages.createSpace(args.input.key, args.input.name, args.input.board)),
+      tasksCreatePage: async (
+        _,
+        args: {
+          input: {
+            space: string;
+            title: string;
+            slug?: string | null;
+            body: string;
+            parent?: string | null;
+            after?: string | null;
+            status: string;
+            labels: string[];
+            applications: string[];
+            message?: string | null;
+            agent?: string | null;
+          };
+        },
+        context,
+      ) =>
+        page(
+          await pages.createPage(
+            { ...args.input, status: lower<PageStatus>(args.input.status) },
+            caller(context, args.input.agent),
+          ),
+        ),
+      tasksUpdatePage: async (
+        _,
+        args: {
+          input: {
+            page: string;
+            baseVersion: number;
+            title?: string | null;
+            body?: string | null;
+            slug?: string | null;
+            message?: string | null;
+            agent?: string | null;
+          };
+        },
+        context,
+      ) =>
+        page(
+          await pages.updatePage(args.input.page, args.input, caller(context, args.input.agent)),
+        ),
+      tasksMovePage: async (
+        _,
+        args: {
+          page: string;
+          parent?: string | null;
+          after?: string | null;
+          before?: string | null;
+          agent?: string | null;
+        },
+        context,
+      ) =>
+        page(
+          await pages.movePage(
+            args.page,
+            'parent' in args ? (args.parent ?? null) : undefined,
+            { after: args.after, before: args.before },
+            caller(context, args.agent),
+          ),
+        ),
+      tasksSetPageStatus: async (
+        _,
+        args: { page: string; status: string; agent?: string | null },
+        context,
+      ) =>
+        page(
+          await pages.setStatus(
+            args.page,
+            lower<PageStatus>(args.status),
+            caller(context, args.agent),
+          ),
+        ),
+      tasksSetPageMeta: async (
+        _,
+        args: {
+          input: {
+            page: string;
+            labels?: string[] | null;
+            applications?: string[] | null;
+            agent?: string | null;
+          };
+        },
+        context,
+      ) =>
+        page(await pages.setMeta(args.input.page, args.input, caller(context, args.input.agent))),
+      tasksRestorePageVersion: async (
+        _,
+        args: { page: string; version: number; baseVersion: number; agent?: string | null },
+        context,
+      ) =>
+        page(
+          await pages.restoreVersion(
+            args.page,
+            args.version,
+            args.baseVersion,
+            caller(context, args.agent),
+          ),
+        ),
+      tasksDeletePage: (_, args: { page: string; agent?: string | null }, context) =>
+        pages.deletePage(args.page, caller(context, args.agent)),
+      tasksLinkPage: async (
+        _,
+        args: { ref: string; page: string; agent?: string | null },
+        context,
+      ) => page(await pages.link(args.ref, args.page, caller(context, args.agent))),
+      tasksUnlinkPage: async (
+        _,
+        args: { ref: string; page: string; agent?: string | null },
+        context,
+      ) => page(await pages.unlink(args.ref, args.page, caller(context, args.agent))),
       tasksCreateTask: async (
         _,
         args: {
@@ -392,7 +614,7 @@ export function resolvers(store: Store, bus: Bus, services?: AutomationServices)
             title: string;
             body: string;
             type: string;
-            status?: string | null;
+            status: string;
             priority: string;
             labels: string[];
             applications: string[];
@@ -411,7 +633,7 @@ export function resolvers(store: Store, bus: Bus, services?: AutomationServices)
             {
               ...args.input,
               type: lower<TaskType>(args.input.type),
-              status: args.input.status ? lower<Status>(args.input.status) : null,
+              status: lower<Status>(args.input.status),
               priority: lower<Priority>(args.input.priority),
               assignees: args.input.assignees.map((input) => assigneeRef(input)!),
             },
@@ -620,6 +842,76 @@ export function resolvers(store: Store, bus: Bus, services?: AutomationServices)
         };
         return iterator;
       },
+      tasksSpaceEvents: async (_, args: { space: string }) => {
+        const key = args.space.toLowerCase();
+        await required(pages.space(key), `space ${args.space}`);
+
+        const events = queue<SpaceEvent>((push) => bus.subscribeSpace(key, push));
+        const iterator: AsyncIterableIterator<unknown> = {
+          async next() {
+            const next = await events.next();
+            if (next.done) {
+              return next;
+            }
+            const view = await pages.pageById(next.value.pageId);
+            return {
+              value: {
+                kind: upper(next.value.kind),
+                actor: next.value.actor,
+                pageId: id('page', next.value.pageId),
+                page: view ? page(view) : null,
+              },
+              done: false,
+            };
+          },
+          return: () => events.return!(),
+          throw: (error) => events.throw!(error),
+          [Symbol.asyncIterator]() {
+            return iterator;
+          },
+        };
+        return iterator;
+      },
+    },
+
+    TasksSpace: {
+      id: (row: Space) => id('space', row.id),
+      board: async (row: Space) => {
+        const found = row.boardId ? await store.boardById(row.boardId) : undefined;
+        return found ? board(found) : null;
+      },
+      pages: async (row: Space) => (await pages.tree(row.id)).map(page),
+      createdAt: (row: Space) => row.createdAt.toISOString(),
+    },
+
+    TasksPage: {
+      id: (view: PageView) => id('page', view.id),
+      space: async (view: PageView) =>
+        space(await required(pages.spaceById(view.spaceId), `space ${view.spaceKey}`)),
+      path: (view: PageView) => `${view.spaceKey}/${view.slug}`,
+      status: (view: PageView) => upper(view.status),
+      applications: async (view: PageView) => {
+        const deleted = await store.deletedApplications(view.applications);
+        return view.applications.map((name) => ({ name, deleted: deleted.has(name) }));
+      },
+      parentId: (view: PageView) => (view.parentId ? id('page', view.parentId) : null),
+      parent: async (view: PageView) => {
+        const parent = view.parentId ? await pages.pageById(view.parentId) : undefined;
+        return parent ? page(parent) : null;
+      },
+      children: async (view: PageView) => (await pages.children(view.id)).map(page),
+      ancestors: async (view: PageView) => (await pages.ancestors(view)).map(page),
+      versions: (view: PageView, args: { first: number }) => pages.versions(view.id, args.first),
+      pageVersion: (view: PageView, args: { version: number }) => pages.version(view, args.version),
+      tasks: async (view: PageView) => (await pages.tasksOf(view.id)).map(task),
+      createdAt: (view: PageView) => view.createdAt.toISOString(),
+      updatedAt: (view: PageView) => view.updatedAt.toISOString(),
+    },
+
+    TasksPageVersion: {
+      id: (row: PageVersion) => id('page-version', row.id),
+      body: (row: PageVersion) => pages.versionBody(row),
+      createdAt: (row: PageVersion) => row.createdAt.toISOString(),
     },
 
     TasksBoard: {
@@ -659,6 +951,7 @@ export function resolvers(store: Store, bus: Bus, services?: AutomationServices)
       commits: async (view: TaskView) => targets(await store.links(view.id), 'commit'),
       pullRequests: async (view: TaskView) => targets(await store.links(view.id), 'pr'),
       events: (view: TaskView, args: { first: number }) => store.events(view.id, args.first),
+      pages: async (view: TaskView) => (await pages.pagesOf(view.id)).map(page),
       createdAt: (view: TaskView) => view.createdAt.toISOString(),
       updatedAt: (view: TaskView) => view.updatedAt.toISOString(),
     },

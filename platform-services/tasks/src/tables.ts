@@ -18,19 +18,10 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-export const STATUSES = [
-  'backlog',
-  'todo',
-  'in_progress',
-  'review',
-  'done',
-  'cancelled',
-  'active',
-  'outdated',
-  'obsolete',
-] as const;
+export const STATUSES = ['backlog', 'todo', 'in_progress', 'review', 'done', 'cancelled'] as const;
+export const PAGE_STATUSES = ['active', 'outdated', 'obsolete'] as const;
 export const PRIORITIES = ['low', 'medium', 'high', 'critical'] as const;
-export const TYPES = ['task', 'bug', 'story', 'epic', 'upgrade', 'reference'] as const;
+export const TYPES = ['task', 'bug', 'story', 'epic', 'upgrade'] as const;
 export const ASSIGNEE_KINDS = ['user', 'agent', 'automation'] as const;
 export const LINK_KINDS = ['repo', 'branch', 'commit', 'pr', 'run', 'url'] as const;
 export const EVENT_KINDS = [
@@ -45,51 +36,15 @@ export const EVENT_KINDS = [
 ] as const;
 
 export type Status = (typeof STATUSES)[number];
+export type PageStatus = (typeof PAGE_STATUSES)[number];
 export type Priority = (typeof PRIORITIES)[number];
 export type TaskType = (typeof TYPES)[number];
 export type AssigneeKind = (typeof ASSIGNEE_KINDS)[number];
 export type LinkKind = (typeof LINK_KINDS)[number];
 export type EventKind = (typeof EVENT_KINDS)[number];
 
-const WORK_STATUSES: readonly Status[] = [
-  'backlog',
-  'todo',
-  'in_progress',
-  'review',
-  'done',
-  'cancelled',
-];
-
-export const STATUSES_BY_TYPE: Record<TaskType, readonly Status[]> = {
-  task: WORK_STATUSES,
-  bug: WORK_STATUSES,
-  story: WORK_STATUSES,
-  epic: WORK_STATUSES,
-  upgrade: WORK_STATUSES,
-  reference: ['active', 'outdated', 'obsolete'],
-};
-
-export const DEFAULT_STATUS_BY_TYPE: Record<TaskType, Status> = {
-  task: 'todo',
-  bug: 'todo',
-  story: 'todo',
-  epic: 'todo',
-  upgrade: 'todo',
-  reference: 'active',
-};
-
-const typeStatusCheck = (type: unknown, status: unknown) =>
-  sql`case ${sql.join(
-    TYPES.map(
-      (each) =>
-        sql`when ${type}::text = ${sql.raw(`'${each}'`)} then ${status}::text in (${sql.raw(
-          STATUSES_BY_TYPE[each].map((value) => `'${value}'`).join(', '),
-        )})`,
-    ),
-    sql` `,
-  )} else false end`;
-
 export const statusEnum = pgEnum('tasks_status', STATUSES);
+export const pageStatusEnum = pgEnum('tasks_page_status', PAGE_STATUSES);
 export const priorityEnum = pgEnum('tasks_priority', PRIORITIES);
 export const typeEnum = pgEnum('tasks_type', TYPES);
 export const assigneeKindEnum = pgEnum('tasks_assignee_kind', ASSIGNEE_KINDS);
@@ -166,7 +121,6 @@ export const tasks = pgTable(
       .where(sql`${table.automationKey} is not null`),
     check('tasks_tasks_estimate', sql`${table.estimate} >= 0`),
     check('tasks_tasks_title', sql`length(${table.title}) between 1 and 300`),
-    check('tasks_tasks_type_status', typeStatusCheck(table.type, table.status)),
   ],
 );
 
@@ -374,6 +328,99 @@ export const applications = pgTable(
   (table) => [check('tasks_applications_name', sql`${table.name} ~ '^[a-z0-9][a-z0-9-]{0,62}$'`)],
 );
 
+export const spaces = pgTable(
+  'tasks_spaces',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    key: text('key').notNull().unique(),
+    name: text('name').notNull(),
+    boardId: uuid('board_id').references(() => boards.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (table) => [check('tasks_spaces_key', sql`${table.key} ~ '^[a-z][a-z0-9]{0,15}$'`)],
+);
+
+export const pages = pgTable(
+  'tasks_pages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    spaceId: uuid('space_id')
+      .notNull()
+      .references(() => spaces.id, { onDelete: 'cascade' }),
+    parentId: uuid('parent_id').references((): AnyPgColumn => pages.id, { onDelete: 'set null' }),
+    position: text('position').notNull(),
+    slug: text('slug').notNull(),
+    title: text('title').notNull(),
+    status: pageStatusEnum('status').notNull().default('active'),
+    labels: text('labels')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    applications: text('applications')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    body: text('body').notNull().default(''),
+    version: integer('version').notNull().default(1),
+    legacyRef: text('legacy_ref').unique(),
+    createdBy: text('created_by').notNull(),
+    createdAt: createdAt(),
+    updatedBy: text('updated_by').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('tasks_pages_space_slug').on(table.spaceId, table.slug),
+    index('tasks_pages_tree').on(table.spaceId, table.parentId, table.position),
+    index('tasks_pages_labels').using('gin', table.labels),
+    index('tasks_pages_applications').using('gin', table.applications),
+    index('tasks_pages_title_trgm').using('gin', sql`${table.title} gin_trgm_ops`),
+    index('tasks_pages_search').using('gin', taskVector(table.title, table.body)),
+    check('tasks_pages_slug', sql`${table.slug} ~ '^[a-z0-9][a-z0-9-]{0,99}$'`),
+    check('tasks_pages_title', sql`length(${table.title}) between 1 and 300`),
+    check('tasks_pages_body', sql`length(${table.body}) <= 500000`),
+  ],
+);
+
+export const pageVersions = pgTable(
+  'tasks_page_versions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    pageId: uuid('page_id')
+      .notNull()
+      .references(() => pages.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    title: text('title').notNull(),
+    objectKey: text('object_key'),
+    size: integer('size').notNull(),
+    sha256: text('sha256').notNull(),
+    author: text('author').notNull(),
+    message: text('message'),
+    createdAt: createdAt(),
+  },
+  (table) => [unique('tasks_page_versions_page_version').on(table.pageId, table.version)],
+);
+
+export const pageLinks = pgTable(
+  'tasks_page_links',
+  {
+    taskId: uuid('task_id')
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+    pageId: uuid('page_id')
+      .notNull()
+      .references(() => pages.id, { onDelete: 'cascade' }),
+    createdBy: text('created_by').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.taskId, table.pageId] }),
+    index('tasks_page_links_page').on(table.pageId),
+  ],
+);
+
+export type Space = typeof spaces.$inferSelect;
+export type Page = typeof pages.$inferSelect;
+export type PageVersion = typeof pageVersions.$inferSelect;
 export type Board = typeof boards.$inferSelect;
 export type Task = typeof tasks.$inferSelect;
 export type User = typeof users.$inferSelect;

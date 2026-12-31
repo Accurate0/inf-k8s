@@ -8,6 +8,7 @@ resources:
   - {name: hooks, type: secret, secretName: tasks-hooks}
   - {name: tasks, type: database, secretName: tasks-db-credentials, extensions: [pg_trgm]}
   - {name: cache, type: cache}
+  - {name: pages, type: bucket, provider: garage, bucket: tasks-pages, secretName: pages-bucket-secrets}
   - {name: traces, type: platform, export: tracing}
   - name: tasks
     type: subgraph
@@ -24,11 +25,11 @@ resources:
       groups: [tasks_users]
       scopes:
         - name: tasks:task:read
-          description: read boards, tasks, their links, dependencies and activity, and follow board changes
+          description: read boards, tasks, their links, dependencies and activity, and page spaces, pages and their history, and follow board and space changes
           grantedBy:
             - {groups: [tasks_users]}
         - name: tasks:task:write
-          description: create boards and tasks, move, assign, link, note and block them
+          description: create boards and tasks, move, assign, link, note and block them, and create, edit, move and link pages
           grantedBy:
             - {groups: [tasks_users]}
         - name: tasks:automation:write
@@ -67,6 +68,7 @@ workloads:
     envFrom:
       - {database: tasks}
       - {secret: hooks}
+      - {bucket: pages}
     service: {name: api}
 builds:
   - image: registry.anurag.sh/containers/tasks

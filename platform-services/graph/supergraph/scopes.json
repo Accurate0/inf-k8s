@@ -868,7 +868,7 @@
     },
     {
       "name": "tasks:task:read",
-      "description": "read boards, tasks, their links, dependencies and activity, and follow board changes",
+      "description": "read boards, tasks, their links, dependencies and activity, and page spaces, pages and their history, and follow board and space changes",
       "subgraph": "tasks",
       "groups": [
         "tasks_users"
@@ -888,16 +888,21 @@
         "Query.tasksAutomations",
         "Query.tasksBoard",
         "Query.tasksBoards",
+        "Query.tasksPage",
+        "Query.tasksPageSearch",
         "Query.tasksSearch",
+        "Query.tasksSpace",
+        "Query.tasksSpaces",
         "Query.tasksTask",
         "Query.tasksTasks",
         "Query.tasksUsers",
-        "Subscription.tasksBoardEvents"
+        "Subscription.tasksBoardEvents",
+        "Subscription.tasksSpaceEvents"
       ]
     },
     {
       "name": "tasks:task:write",
-      "description": "create boards and tasks, move, assign, link, note and block them",
+      "description": "create boards and tasks, move, assign, link, note and block them, and create, edit, move and link pages",
       "subgraph": "tasks",
       "groups": [
         "tasks_users"
@@ -913,14 +918,24 @@
         "Mutation.tasksAssign",
         "Mutation.tasksCreateAgent",
         "Mutation.tasksCreateBoard",
+        "Mutation.tasksCreatePage",
+        "Mutation.tasksCreateSpace",
         "Mutation.tasksCreateTask",
         "Mutation.tasksDeleteComment",
+        "Mutation.tasksDeletePage",
         "Mutation.tasksEditComment",
+        "Mutation.tasksLinkPage",
+        "Mutation.tasksMovePage",
         "Mutation.tasksMoveTask",
         "Mutation.tasksRemoveDependency",
         "Mutation.tasksRemoveLink",
+        "Mutation.tasksRestorePageVersion",
+        "Mutation.tasksSetPageMeta",
+        "Mutation.tasksSetPageStatus",
         "Mutation.tasksUnassign",
+        "Mutation.tasksUnlinkPage",
         "Mutation.tasksUpdateBoard",
+        "Mutation.tasksUpdatePage",
         "Mutation.tasksUpdateTask",
         "Mutation.tasksUpdateUser"
       ]

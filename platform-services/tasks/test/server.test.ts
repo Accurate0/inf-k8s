@@ -21,7 +21,7 @@ before(async () => {
     return;
   }
   env = await fresh();
-  schema = executableSchema(resolvers(env.store, env.bus));
+  schema = executableSchema(resolvers(env.store, env.bus, env.pages));
   const auth = new Authenticator(
     { audience: 'tasks', jwks: JWKS },
     fetcher({ '/.well-known/passport.jwks': { keys: [router.jwk] } }),

@@ -11,13 +11,28 @@ export interface BoardEvent {
   actor: string;
 }
 
+export type SpaceEventKind = 'created' | 'edited' | 'moved' | 'status' | 'deleted' | 'linked';
+
+export interface SpaceEvent {
+  space: string;
+  pageId: string;
+  kind: SpaceEventKind;
+  actor: string;
+}
+
 export interface Bus {
   publish(event: BoardEvent): Promise<void>;
   subscribe(board: string, listener: (event: BoardEvent) => void): Promise<() => Promise<void>>;
+  publishSpace(event: SpaceEvent): Promise<void>;
+  subscribeSpace(
+    space: string,
+    listener: (event: SpaceEvent) => void,
+  ): Promise<() => Promise<void>>;
   close(): Promise<void>;
 }
 
 const channel = (board: string) => `tasks:board:${board}`;
+const spaceChannel = (space: string) => `tasks:space:${space}`;
 
 export class MemoryBus implements Bus {
   readonly #emitter = new EventEmitter().setMaxListeners(0);
@@ -27,9 +42,21 @@ export class MemoryBus implements Bus {
   }
 
   async subscribe(board: string, listener: (event: BoardEvent) => void) {
-    this.#emitter.on(channel(board), listener);
+    return this.#on(channel(board), listener);
+  }
+
+  async publishSpace(event: SpaceEvent) {
+    this.#emitter.emit(spaceChannel(event.space), event);
+  }
+
+  async subscribeSpace(space: string, listener: (event: SpaceEvent) => void) {
+    return this.#on(spaceChannel(space), listener);
+  }
+
+  #on<T>(name: string, listener: (event: T) => void) {
+    this.#emitter.on(name, listener);
     return async () => {
-      this.#emitter.off(channel(board), listener);
+      this.#emitter.off(name, listener);
     };
   }
 
@@ -61,17 +88,29 @@ export class RedisBus implements Bus {
   }
 
   async subscribe(board: string, listener: (event: BoardEvent) => void) {
+    return this.#on(channel(board), listener);
+  }
+
+  async publishSpace(event: SpaceEvent) {
+    await this.#publisher.publish(spaceChannel(event.space), JSON.stringify(event));
+  }
+
+  async subscribeSpace(space: string, listener: (event: SpaceEvent) => void) {
+    return this.#on(spaceChannel(space), listener);
+  }
+
+  async #on<T>(name: string, listener: (event: T) => void) {
     const handle = (message: string) => {
       try {
-        listener(JSON.parse(message) as BoardEvent);
+        listener(JSON.parse(message) as T);
       } catch (error) {
-        console.error(`redis message on ${channel(board)}: ${(error as Error).message}`);
+        console.error(`redis message on ${name}: ${(error as Error).message}`);
       }
     };
 
-    await this.#subscriber.subscribe(channel(board), handle);
+    await this.#subscriber.subscribe(name, handle);
     return async () => {
-      await this.#subscriber.unsubscribe(channel(board), handle);
+      await this.#subscriber.unsubscribe(name, handle);
     };
   }
 

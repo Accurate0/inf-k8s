@@ -39,6 +39,7 @@ spec:
           - graph
           - registry
           - spotify
+          - tasks
       dragonfly:
         ingress:
           - dragonfly-system

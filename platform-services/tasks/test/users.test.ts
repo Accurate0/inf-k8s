@@ -28,7 +28,7 @@ before(async () => {
     { audience: 'tasks', jwks: JWKS },
     fetcher({ '/.well-known/passport.jwks': { keys: [router.jwk] } }),
   );
-  app = server(executableSchema(resolvers(env.store, env.bus)), auth, (principal) =>
+  app = server(executableSchema(resolvers(env.store, env.bus, env.pages)), auth, (principal) =>
     principal.kind === 'user' ? env.store.touchUser(principal.name) : Promise.resolve(),
   );
 });
