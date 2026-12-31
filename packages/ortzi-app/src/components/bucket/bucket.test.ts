@@ -90,6 +90,12 @@ test('terraform covers a garage bucket with a key bound to it', () => {
   assert.equal(resource.garage_bucket_permission[id].bucket_id, '${garage_bucket.foo-images.id}');
   assert.equal(resource.garage_bucket_permission[id].access_key_id, '${garage_key.foo-images.id}');
   assert.equal(resource.garage_bucket_permission[id].write, true);
+
+  const browser = resource.garage_bucket_permission[`${id}-garage-ui`];
+  assert.equal(browser.bucket_id, '${garage_bucket.foo-images.id}');
+  assert.equal(browser.access_key_id, '${var.garage_ui_key_id}');
+  assert.equal(browser.read, true);
+  assert.equal(browser.write, false);
   assert.equal(resource.vault_kv_secret_v2[id].name, 'foo/resource-images');
 
   const data = JSON.parse(resource.vault_kv_secret_v2[id].data_json);

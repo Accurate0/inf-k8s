@@ -174,6 +174,12 @@ function garage(app: App, id: string, resource: Bucket, bucket: string): Block {
         read: true,
         write: true,
       },
+      [`${id}-garage-ui`]: {
+        bucket_id: tfRef(`garage_bucket.${id}.id`),
+        access_key_id: tfRef('var.garage_ui_key_id'),
+        read: true,
+        write: false,
+      },
     },
     ...bucketSecret(app, id, resource.name, {
       S3_BUCKET: bucket,
