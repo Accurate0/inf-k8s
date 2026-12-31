@@ -3,7 +3,7 @@
 cleanuparr_user: media
 cleanuparr_group: media
 # renovate: datasource=github-releases depName=Cleanuparr/Cleanuparr extractVersion=^v(?<version>.+)$
-cleanuparr_version: "2.11.3"
+cleanuparr_version: "2.11.5"
 cleanuparr_port: 11011
 cleanuparr_install_root: /opt/cleanuparr
 cleanuparr_release_root: "{{ cleanuparr_install_root }}/{{ cleanuparr_version }}"
