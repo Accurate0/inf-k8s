@@ -67,6 +67,7 @@ export const APP_TABS = [
   { id: 'workloads', label: 'Workloads' },
   { id: 'logs', label: 'Logs' },
   { id: 'alerts', label: 'Alerts' },
+  { id: 'slos', label: 'SLOs' },
   { id: 'storage', label: 'Storage' },
   { id: 'secrets', label: 'Secrets' },
   { id: 'pulls', label: 'Pull requests' },

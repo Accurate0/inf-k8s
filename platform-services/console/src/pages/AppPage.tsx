@@ -26,6 +26,7 @@ import { AlertsTab } from './app/AlertsTab';
 import { LogsTab } from './app/LogsTab';
 import { PullsTab } from './app/PullsTab';
 import { SecretsTab } from './app/SecretsTab';
+import { SlosTab } from './app/SlosTab';
 import { SpecTab } from './app/SpecTab';
 import { TasksTab } from './app/TasksTab';
 import { TreeTab } from './app/TreeTab';
@@ -414,6 +415,7 @@ function AppView({
             {tab === 'workloads' && <WorkloadsTab app={app} />}
             {tab === 'logs' && <LogsTab app={app} />}
             {tab === 'alerts' && <AlertsTab app={app} />}
+            {tab === 'slos' && <SlosTab app={app} />}
             {tab === 'storage' && <AppStorage name={app.name} />}
             {tab === 'secrets' && <SecretsTab app={app} />}
             {tab === 'pulls' && <PullsTab app={app} />}

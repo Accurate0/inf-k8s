@@ -244,6 +244,43 @@ type FluxApp implements Node
 	Alert rules declared by the app's alerts resources, and platform rules with an alert active in its namespaces; firing first.
 	"""
 	alerts: [FluxAppAlert!] @cost(weight: 3) @listSize(assumedSize: 5)
+	"""
+	Objectives declared by the app's slo resources, from their recording rules; empty until the rules first evaluate.
+	"""
+	slos: [FluxAppSlo!] @cost(weight: 3) @listSize(assumedSize: 3)
+}
+
+"""
+A service level objective and how much of its error budget is left.
+"""
+type FluxAppSlo {
+	name: String!
+	namespace: String!
+	"""
+	Percent of good events the objective asks for, like 99.9.
+	"""
+	target: Float!
+	"""
+	The rolling window the budget is spent over, like 7d.
+	"""
+	window: String!
+	"""
+	Share of bad events over the window, null without traffic.
+	"""
+	errorRatio: Float
+	"""
+	Share of the error budget left over the window: 1 is untouched, 0 is spent, below 0 is overspent.
+	"""
+	budgetRemaining: Float
+	"""
+	How fast the budget burned over the last hour: 1 spends it exactly over the window.
+	"""
+	burnRate1h: Float
+	burnRate6h: Float
+	"""
+	Budget remaining over the last day.
+	"""
+	history: [KubernetesUsagePoint!]!
 }
 
 """

@@ -50,6 +50,18 @@ export interface Traffic {
   p95Ms?: number;
 }
 
+export interface SloStatus {
+  name: string;
+  namespace: string;
+  target: number;
+  window: string;
+  errorRatio?: number;
+  budgetRemaining?: number;
+  burnRate1h?: number;
+  burnRate6h?: number;
+  history: Point[];
+}
+
 export interface GraphTraffic {
   total: Traffic;
   rateLimitedPerSecond?: number;
@@ -318,6 +330,53 @@ export class Prometheus {
         instances.set(app, [...(instances.get(app) ?? []), found]);
       }
       return instances;
+    });
+  }
+
+  slos(app: string, namespaces: Set<string>): Promise<SloStatus[]> {
+    return this.#cached(`slos:${app}`, async () => {
+      const selector = `app=${JSON.stringify(app)}`;
+      const keyOf = (m: Sample['metric']) =>
+        m.slo && m.namespace && namespaces.has(m.namespace) ? `${m.namespace}/${m.slo}` : undefined;
+
+      const [objectives, windowed, hour, sixHours] = await Promise.all([
+        this.#query(`slo:objective:ratio{${selector}}`),
+        this.#series(`{__name__=~"slo:sli_error:ratio_rate(7d|14d)",${selector}}`, keyOf),
+        this.#series(`slo:sli_error:ratio_rate1h{${selector}}`, keyOf),
+        this.#series(`slo:sli_error:ratio_rate6h{${selector}}`, keyOf),
+      ]);
+
+      const found = objectives.flatMap(({ metric, value }) => {
+        const key = keyOf(metric);
+        const objective = number(value);
+        if (!key || objective === undefined || objective >= 1 || !metric.window) {
+          return [];
+        }
+        return [{ key, metric, objective, window: metric.window }];
+      });
+
+      const statuses = await Promise.all(
+        found.map(async ({ key, metric, objective, window }) => {
+          const budget = 1 - objective;
+          const burn = (ratio?: number) => (ratio === undefined ? undefined : ratio / budget);
+          const errorRatio = windowed.get(key);
+          const series = `slo:sli_error:ratio_rate${window}{${selector},namespace=${JSON.stringify(metric.namespace)},slo=${JSON.stringify(metric.slo)}}`;
+
+          return {
+            name: metric.slo!,
+            namespace: metric.namespace!,
+            target: Number((objective * 100).toPrecision(6)),
+            window,
+            errorRatio,
+            budgetRemaining: errorRatio === undefined ? undefined : 1 - errorRatio / budget,
+            burnRate1h: burn(hour.get(key)),
+            burnRate6h: burn(sixHours.get(key)),
+            history: await this.#lastHours(`1 - ${series} / ${budget}`, 24),
+          };
+        }),
+      );
+
+      return statuses.sort((a, b) => a.name.localeCompare(b.name));
     });
   }
 

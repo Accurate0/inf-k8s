@@ -1007,6 +1007,45 @@ export function monitoring() {
       return respond({ data: haproxy(url.pathname, query) });
     }
 
+    if (query.includes('slo:')) {
+      if (url.pathname === '/api/v1/query_range') {
+        return respond({
+          data: {
+            resultType: 'matrix',
+            result: [
+              {
+                metric: {},
+                values: [
+                  [1764077400, '0.9'],
+                  [1764081000, '0.8'],
+                ],
+              },
+            ],
+          },
+        });
+      }
+
+      const slo = (name: string, namespace = 'graph') => ({ app: 'graph', namespace, slo: name });
+      const result = query.includes('objective')
+        ? [
+            { metric: { ...slo('router-latency'), window: '14d' }, value: [1, '0.99'] },
+            { metric: { ...slo('router-availability'), window: '7d' }, value: [1, '0.999'] },
+            { metric: { ...slo('elsewhere', 'other'), window: '7d' }, value: [1, '0.99'] },
+          ]
+        : query.includes('7d|14d')
+          ? [
+              { metric: slo('router-availability'), value: [1, '0.0005'] },
+              { metric: slo('elsewhere', 'other'), value: [1, '0.5'] },
+            ]
+          : query.includes('rate1h')
+            ? [
+                { metric: slo('router-availability'), value: [1, '0.002'] },
+                { metric: slo('router-latency'), value: [1, '0.01'] },
+              ]
+            : [{ metric: slo('router-availability'), value: [1, '0.001'] }];
+      return respond({ data: { resultType: 'vector', result } });
+    }
+
     const node = (value: string) => [
       { metric: { instance: '10.0.2.18:9100', nodename: 'k8s-1' }, value: [1764077400, value] },
     ];

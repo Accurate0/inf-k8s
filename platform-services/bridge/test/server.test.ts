@@ -690,6 +690,51 @@ test('workload logs search victorialogs newest first, including pods that are go
   }
 });
 
+test('app slos read objectives and error ratios from the recording rules in its namespaces', async () => {
+  const s = await stack();
+  try {
+    const { body } = await s.post(
+      ALL,
+      `{ fluxApp(name: "graph") {
+        slos { name namespace target window errorRatio budgetRemaining burnRate1h burnRate6h history { at value } }
+      } }`,
+    );
+    assert.equal(body.errors, undefined);
+
+    const [availability, latency, ...rest] = body.data.fluxApp.slos;
+    assert.equal(rest.length, 0);
+
+    assert.equal(availability.name, 'router-availability');
+    assert.equal(availability.target, 99.9);
+    assert.equal(availability.window, '7d');
+    assert.equal(availability.errorRatio, 0.0005);
+    assert.ok(Math.abs(availability.budgetRemaining - 0.5) < 1e-9);
+    assert.ok(Math.abs(availability.burnRate1h - 2) < 1e-9);
+    assert.ok(Math.abs(availability.burnRate6h - 1) < 1e-9);
+    assert.deepEqual(
+      availability.history.map((p: { value: number }) => p.value),
+      [0.9, 0.8],
+    );
+
+    assert.equal(latency.name, 'router-latency');
+    assert.equal(latency.window, '14d');
+    assert.equal(latency.errorRatio, null);
+    assert.equal(latency.budgetRemaining, null);
+    assert.ok(Math.abs(latency.burnRate1h - 1) < 1e-9);
+    assert.equal(latency.burnRate6h, null);
+
+    assert.ok(
+      s.queries.some((q) =>
+        q.startsWith(
+          '1 - slo:sli_error:ratio_rate14d{app="graph",namespace="graph",slo="router-latency"} / ',
+        ),
+      ),
+    );
+  } finally {
+    await s.close();
+  }
+});
+
 test('app alerts list declared rules and platform alerts active in its namespace, firing first', async () => {
   const s = await stack();
   try {

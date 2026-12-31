@@ -1213,6 +1213,7 @@ export function resolvers(sources: Sources): Resolvers {
       pullRequests: ({ app }: AppModel) => appPulls(app),
       alerts: async ({ app }: AppModel) =>
         attribute(appAlerts(await alertRules(), app.name, appNamespaces(app)), [app]),
+      slos: ({ app }: AppModel) => prometheus.slos(app.name, appNamespaces(app)),
     },
 
     FluxAppSource: {
