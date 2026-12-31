@@ -72,6 +72,11 @@ resources:
         window: 7d
         summary: maccas.one serves without 5xx
         indicator: {source: route, route: maccas-web-route, kind: availability}
+      - name: api-availability
+        target: 99
+        window: 7d
+        summary: maccas-api server spans succeed
+        indicator: {source: traces, service: maccas-api, kind: availability}
       - name: api-latency
         target: 99
         window: 7d
