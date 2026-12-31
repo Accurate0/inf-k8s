@@ -1,0 +1,40 @@
+{{- if or .Values.records .Values.alerts }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ .Values.name }}-slo
+  namespace: {{ .Values.namespace }}
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: {{ .Values.name }}-slo
+      rules:
+        {{- range $record := .Values.records }}
+        - record: {{ $record.record }}
+          expr: {{ $record.expr | quote }}
+          labels:
+            app: {{ $.Values.name }}
+            namespace: {{ $.Values.namespace }}
+            {{- range $key, $value := $record.labels }}
+            {{ $key }}: {{ $value | quote }}
+            {{- end }}
+        {{- end }}
+        {{- range $rule := .Values.alerts }}
+        - alert: {{ $rule.alert }}
+          expr: {{ $rule.expr | quote }}
+          for: {{ $rule.for }}
+          labels:
+            severity: {{ $rule.severity }}
+            app: {{ $.Values.name }}
+            namespace: {{ $.Values.namespace }}
+            {{- range $key, $value := $rule.labels }}
+            {{ $key }}: {{ $value | quote }}
+            {{- end }}
+          annotations:
+            summary: {{ $rule.summary | quote }}
+            {{- with $rule.description }}
+            description: {{ . | quote }}
+            {{- end }}
+        {{- end }}
+{{- end }}

@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "k8s-slo values",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "namespace", "records", "alerts"],
+  "definitions": {
+    "labels": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record", "expr", "labels"],
+      "properties": {
+        "record": { "type": "string" },
+        "expr": { "type": "string", "description": "PromQL." },
+        "labels": { "$ref": "#/definitions/labels" }
+      }
+    },
+    "alert": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alert", "expr", "for", "severity", "summary", "labels"],
+      "properties": {
+        "alert": { "type": "string" },
+        "expr": { "type": "string", "description": "PromQL." },
+        "for": { "type": "string" },
+        "severity": { "enum": ["critical", "warning", "info"] },
+        "summary": { "type": "string" },
+        "description": { "type": "string" },
+        "labels": { "$ref": "#/definitions/labels" }
+      }
+    }
+  },
+  "properties": {
+    "global": { "type": "object" },
+    "name": { "type": "string" },
+    "namespace": { "type": "string" },
+    "records": { "type": "array", "items": { "$ref": "#/definitions/record" } },
+    "alerts": { "type": "array", "items": { "$ref": "#/definitions/alert" } }
+  }
+}
