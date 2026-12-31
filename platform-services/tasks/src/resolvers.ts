@@ -606,6 +606,16 @@ export function resolvers(
         args: { ref: string; page: string; agent?: string | null },
         context,
       ) => page(await pages.unlink(args.ref, args.page, caller(context, args.agent))),
+      tasksRelatePages: async (
+        _,
+        args: { page: string; related: string; agent?: string | null },
+        context,
+      ) => page(await pages.relate(args.page, args.related, caller(context, args.agent))),
+      tasksUnrelatePages: async (
+        _,
+        args: { page: string; related: string; agent?: string | null },
+        context,
+      ) => page(await pages.unrelate(args.page, args.related, caller(context, args.agent))),
       tasksCreateTask: async (
         _,
         args: {
@@ -904,6 +914,7 @@ export function resolvers(
       versions: (view: PageView, args: { first: number }) => pages.versions(view.id, args.first),
       pageVersion: (view: PageView, args: { version: number }) => pages.version(view, args.version),
       tasks: async (view: PageView) => (await pages.tasksOf(view.id)).map(task),
+      related: async (view: PageView) => (await pages.relatedOf(view.id)).map(page),
       createdAt: (view: PageView) => view.createdAt.toISOString(),
       updatedAt: (view: PageView) => view.updatedAt.toISOString(),
     },

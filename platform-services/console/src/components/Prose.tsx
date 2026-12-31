@@ -11,7 +11,7 @@ interface MdNode {
   children?: MdNode[];
 }
 
-const REF = /\b([a-z][a-z0-9]*-\d+)\b/gi;
+const REF = /(?<![a-z0-9/-])([a-z][a-z0-9]*-\d+)(?![a-z0-9-])/gi;
 
 const SKIP = new Set(['link', 'linkReference', 'inlineCode', 'code', 'definition']);
 

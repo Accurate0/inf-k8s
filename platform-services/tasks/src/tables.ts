@@ -418,6 +418,25 @@ export const pageLinks = pgTable(
   ],
 );
 
+export const pageRelations = pgTable(
+  'tasks_page_relations',
+  {
+    pageId: uuid('page_id')
+      .notNull()
+      .references(() => pages.id, { onDelete: 'cascade' }),
+    relatedId: uuid('related_id')
+      .notNull()
+      .references(() => pages.id, { onDelete: 'cascade' }),
+    createdBy: text('created_by').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.pageId, table.relatedId] }),
+    index('tasks_page_relations_related').on(table.relatedId),
+    check('tasks_page_relations_ordered', sql`${table.pageId} < ${table.relatedId}`),
+  ],
+);
+
 export type Space = typeof spaces.$inferSelect;
 export type Page = typeof pages.$inferSelect;
 export type PageVersion = typeof pageVersions.$inferSelect;

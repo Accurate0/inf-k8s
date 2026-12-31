@@ -452,7 +452,7 @@ query McpPagesGet($page: String!)
 @mcpTool(
   name: "pages_get"
   title: "Read a page"
-  description: "A documentation page in full: markdown body, status, version (pass it as baseVersion to pages_update), labels, applications, its parent and children, and linked tasks. Name it by path like k8s/garage, or by the task ref it was migrated from like k8s-242."
+  description: "A documentation page in full: markdown body, status, version (pass it as baseVersion to pages_update), labels, applications, its parent and children, linked tasks and related pages. Name it by path like k8s/garage, or by the task ref it was migrated from like k8s-242."
   path: "tasksPage"
 ) {
   tasksPage(page: $page) {
@@ -467,6 +467,11 @@ query McpPagesGet($page: String!)
     }
     tasks {
       ref
+      title
+      status
+    }
+    related {
+      path
       title
       status
     }
@@ -529,7 +534,7 @@ mutation McpPagesCreate($input: TasksCreatePageInput!)
 @mcpTool(
   name: "pages_create"
   title: "Create a page"
-  description: "Creates a documentation page: a manual, runbook or decision record, in markdown, in a space. Put it under a parent page by path; the slug comes from the title unless given. Check pages_tree and tasks_search first so you update the existing page rather than making a duplicate. Set input.agent to your agent name."
+  description: "Creates a documentation page: a manual, runbook or decision record, in markdown, in a space. Put it under a parent page by path; the slug comes from the title unless given. Check pages_tree and tasks_search first so you update the existing page rather than making a duplicate. Task refs and page links in the body are linked to the page; relate other pages with pages_relate. Set input.agent to your agent name."
   path: "tasksCreatePage"
 ) {
   tasksCreatePage(input: $input) {
@@ -541,7 +546,7 @@ mutation McpPagesUpdate($input: TasksUpdatePageInput!)
 @mcpTool(
   name: "pages_update"
   title: "Edit a page"
-  description: "Saves a new version of a page's title or markdown body, with an optional message saying what changed. Pass the version you read as baseVersion: if someone saved since, it fails with CONFLICT, so read the page again and reapply your change. The body replaces the whole page. Set input.agent to your agent name."
+  description: "Saves a new version of a page's title or markdown body, with an optional message saying what changed. Pass the version you read as baseVersion: if someone saved since, it fails with CONFLICT, so read the page again and reapply your change. The body replaces the whole page. Task refs and page links in the body are linked to the page on save; don't write a related-pages list, use pages_relate. Set input.agent to your agent name."
   path: "tasksUpdatePage"
 ) {
   tasksUpdatePage(input: $input) {
@@ -634,6 +639,42 @@ mutation McpPagesUnlink($ref: String!, $page: String!, $agent: String)
     path
     tasks {
       ref
+      title
+    }
+  }
+}
+
+mutation McpPagesRelate($page: String!, $related: String!, $agent: String)
+@mcpTool(
+  name: "pages_relate"
+  title: "Relate two pages"
+  description: "Relates two pages (paths like k8s/garage) both ways; each lists the other under related pages. Use it instead of writing a related-pages list into the page text."
+  path: "tasksRelatePages"
+  idempotent: true
+  args: {agent: {description: "Your agent name, recorded as acting for the user."}}
+) {
+  tasksRelatePages(page: $page, related: $related, agent: $agent) {
+    path
+    related {
+      path
+      title
+    }
+  }
+}
+
+mutation McpPagesUnrelate($page: String!, $related: String!, $agent: String)
+@mcpTool(
+  name: "pages_unrelate"
+  title: "Unrelate two pages"
+  description: "Removes the relation pages_relate made between two pages."
+  path: "tasksUnrelatePages"
+  idempotent: true
+  args: {agent: {description: "Your agent name, recorded as acting for the user."}}
+) {
+  tasksUnrelatePages(page: $page, related: $related, agent: $agent) {
+    path
+    related {
+      path
       title
     }
   }

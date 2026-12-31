@@ -206,6 +206,13 @@ type Mutation {
     @requiresScopes(scopes: [["tasks:task:write"]])
   tasksUnlinkPage(ref: String!, page: String!, agent: String): TasksPage!
     @requiresScopes(scopes: [["tasks:task:write"]])
+  """
+  Relates two pages both ways: each lists the other under related pages.
+  """
+  tasksRelatePages(page: String!, related: String!, agent: String): TasksPage!
+    @requiresScopes(scopes: [["tasks:task:write"]])
+  tasksUnrelatePages(page: String!, related: String!, agent: String): TasksPage!
+    @requiresScopes(scopes: [["tasks:task:write"]])
 }
 
 type Subscription {
@@ -426,6 +433,10 @@ type TasksPage implements Node @key(fields: "id") {
   The tasks linked to the page.
   """
   tasks: [TasksTask!]! @listSize(assumedSize: 5)
+  """
+  Pages related to this one, by title.
+  """
+  related: [TasksPage!]! @listSize(assumedSize: 8)
   createdBy: String!
   createdAt: DateTime!
   updatedBy: String!

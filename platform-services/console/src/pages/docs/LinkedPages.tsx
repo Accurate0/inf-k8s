@@ -81,10 +81,12 @@ export function LinkedPages({
 export function PagePicker({
   space,
   exclude,
+  placeholder = 'Link a page',
   onPick,
 }: {
   space: string | null;
   exclude: readonly string[];
+  placeholder?: string;
   onPick: (id: string) => void;
 }) {
   const [query, setQuery] = useState('');
@@ -102,7 +104,7 @@ export function PagePicker({
           setQuery(e.target.value);
           setOpen(true);
         }}
-        placeholder="Link a page"
+        placeholder={placeholder}
         className={cn(inputClass, 'h-8 w-full pl-7 text-sm')}
       />
       {open && deferred ? (

@@ -17,7 +17,7 @@ export async function fresh() {
   const pages = new PageStore(db, bus, storage, store);
   const reset = async () => {
     await db.execute(
-      sql`truncate tasks_page_links, tasks_page_versions, tasks_pages, tasks_spaces, tasks_automation_runs, tasks_automation_events, tasks_automation_state, tasks_automations, tasks_events, tasks_links, tasks_dependencies, tasks_assignees, tasks_users, tasks_tasks, tasks_boards, tasks_applications cascade`,
+      sql`truncate tasks_page_relations, tasks_page_links, tasks_page_versions, tasks_pages, tasks_spaces, tasks_automation_runs, tasks_automation_events, tasks_automation_state, tasks_automations, tasks_events, tasks_links, tasks_dependencies, tasks_assignees, tasks_users, tasks_tasks, tasks_boards, tasks_applications cascade`,
     );
     await store.syncApplications(['tasks', 'console', 'registry', 'graph']);
     storage.objects.clear();

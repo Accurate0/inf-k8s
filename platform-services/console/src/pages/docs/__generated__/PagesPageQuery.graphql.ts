@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<3419d594d85719016cbb7e376b7505ad>>
+ * @generated SignedSource<<091789185c683439e92fee68328efd4b>>
  * @lightSyntaxTransform
  */
 
@@ -38,6 +38,12 @@ export type PagesPageQuery$data = {
     readonly labels: ReadonlyArray<string>;
     readonly legacyRef: string | null | undefined;
     readonly path: string;
+    readonly related: ReadonlyArray<{
+      readonly id: string;
+      readonly path: string;
+      readonly status: TasksPageStatus;
+      readonly title: string;
+    }>;
     readonly slug: string;
     readonly status: TasksPageStatus;
     readonly tasks: ReadonlyArray<{
@@ -95,6 +101,12 @@ v4 = {
   "storageKey": null
 },
 v5 = [
+  (v1/*:: as any*/),
+  (v2/*:: as any*/),
+  (v3/*:: as any*/),
+  (v4/*:: as any*/)
+],
+v6 = [
   {
     "alias": null,
     "args": [
@@ -222,12 +234,7 @@ v5 = [
         "kind": "LinkedField",
         "name": "children",
         "plural": true,
-        "selections": [
-          (v1/*:: as any*/),
-          (v2/*:: as any*/),
-          (v3/*:: as any*/),
-          (v4/*:: as any*/)
-        ],
+        "selections": (v5/*:: as any*/),
         "storageKey": null
       },
       {
@@ -257,6 +264,16 @@ v5 = [
           (v4/*:: as any*/)
         ],
         "storageKey": null
+      },
+      {
+        "alias": null,
+        "args": null,
+        "concreteType": "TasksPage",
+        "kind": "LinkedField",
+        "name": "related",
+        "plural": true,
+        "selections": (v5/*:: as any*/),
+        "storageKey": null
       }
     ],
     "storageKey": null
@@ -268,7 +285,7 @@ return {
     "kind": "Fragment",
     "metadata": null,
     "name": "PagesPageQuery",
-    "selections": (v5/*:: as any*/),
+    "selections": (v6/*:: as any*/),
     "type": "Query",
     "abstractKey": null
   },
@@ -277,19 +294,19 @@ return {
     "argumentDefinitions": (v0/*:: as any*/),
     "kind": "Operation",
     "name": "PagesPageQuery",
-    "selections": (v5/*:: as any*/)
+    "selections": (v6/*:: as any*/)
   },
   "params": {
-    "cacheID": "b7141e5a94cfc2ef28017ae10eabd751",
+    "cacheID": "bd588e28ae6bf04ad84ad8632345ff30",
     "id": null,
     "metadata": {},
     "name": "PagesPageQuery",
     "operationKind": "query",
-    "text": "query PagesPageQuery(\n  $page: String!\n) {\n  tasksPage(page: $page) {\n    id\n    slug\n    path\n    title\n    body\n    status\n    labels\n    version\n    legacyRef\n    createdBy\n    createdAt\n    updatedBy\n    updatedAt\n    applications {\n      name\n      deleted\n    }\n    ancestors {\n      id\n      path\n      title\n    }\n    children {\n      id\n      path\n      title\n      status\n    }\n    tasks {\n      id\n      ref\n      type\n      title\n      status\n    }\n  }\n}\n"
+    "text": "query PagesPageQuery(\n  $page: String!\n) {\n  tasksPage(page: $page) {\n    id\n    slug\n    path\n    title\n    body\n    status\n    labels\n    version\n    legacyRef\n    createdBy\n    createdAt\n    updatedBy\n    updatedAt\n    applications {\n      name\n      deleted\n    }\n    ancestors {\n      id\n      path\n      title\n    }\n    children {\n      id\n      path\n      title\n      status\n    }\n    tasks {\n      id\n      ref\n      type\n      title\n      status\n    }\n    related {\n      id\n      path\n      title\n      status\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "e1ab1d459ea3a8d238ca4748f5016fba";
+(node as any).hash = "f82a1fcbffd34c57fb26607843eba80b";
 
 export default node;

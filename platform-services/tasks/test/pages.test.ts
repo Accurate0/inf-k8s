@@ -185,6 +185,57 @@ test('tasks and pages link both ways', { skip }, async () => {
   assert.deepEqual(await env.pages.pagesOf(task.id), []);
 });
 
+test('pages relate both ways, once, and never to themselves', { skip }, async () => {
+  await create('garage');
+  await create('registry');
+  await create('unraid');
+  const slugs = async (path: string) => {
+    const page = await env.pages.page(path);
+    return (await env.pages.relatedOf(page!.id)).map((related) => related.slug);
+  };
+
+  await env.pages.relate('k8s/registry', 'k8s/garage', me);
+  await env.pages.relate('k8s/garage', 'k8s/registry', me);
+  await env.pages.relate('k8s/garage', 'k8s/unraid', me);
+  assert.deepEqual(await slugs('k8s/garage'), ['registry', 'unraid']);
+  assert.deepEqual(await slugs('k8s/registry'), ['garage']);
+
+  await assert.rejects(env.pages.relate('k8s/garage', 'k8s/garage', me), /itself/);
+
+  await env.pages.unrelate('k8s/unraid', 'k8s/garage', me);
+  assert.deepEqual(await slugs('k8s/garage'), ['registry']);
+});
+
+test('saving links the pages and tasks a page mentions', { skip }, async () => {
+  await create('registry');
+  await env.store.createTask(
+    {
+      board: 'k8s',
+      title: 'fix garage',
+      body: '',
+      priority: 'medium',
+      labels: [],
+      applications: [],
+      assignees: [],
+      blockedBy: [],
+      type: 'task',
+    },
+    me,
+  );
+  const page = await create('garage', {
+    body: 'see [registry](/pages/k8s/registry), k8s-1, k8s-99 and k8s-proxy-1',
+  });
+
+  assert.deepEqual(
+    (await env.pages.relatedOf(page.id)).map((related) => related.slug),
+    ['registry'],
+  );
+  assert.deepEqual(
+    (await env.pages.tasksOf(page.id)).map((task) => task.number),
+    [1],
+  );
+});
+
 test('page search ranks, filters, and finds legacy refs', { skip }, async () => {
   await create('garage notes', { slug: 'old-garage', body: 'garage nfs stale handle recovery' });
   await create('garage runbook', { slug: 'garage', body: 'garage nfs stale handle recovery' });

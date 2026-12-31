@@ -33,7 +33,8 @@ import type { PagesPageSpacesQuery } from './__generated__/PagesPageSpacesQuery.
 import type { PagesPageStatusMutation } from './__generated__/PagesPageStatusMutation.graphql';
 import type { PagesPageTreeQuery } from './__generated__/PagesPageTreeQuery.graphql';
 import { History } from './History';
-import { useLinkPage } from './links';
+import { PagePicker } from './LinkedPages';
+import { useLinkPage, useRelatePage } from './links';
 import { PAGE_STATUS_LABEL, PAGE_STATUSES, pagePath, type PageStatus } from './page';
 import { PageStatusDot, PageStatusLozenge } from './status';
 import { Tree, type Drop, type TreePage } from './Tree';
@@ -460,6 +461,12 @@ function PageRoute({
             title
             status
           }
+          related {
+            id
+            path
+            title
+            status
+          }
         }
       }
     `,
@@ -556,6 +563,7 @@ function PageView({
   const meta = useAction<PagesPageMetaMutation>(setMeta, WRITE);
   const remove = useAction<PagesPageDeleteMutation>(deletePage, WRITE);
   const links = useLinkPage();
+  const relations = useRelatePage();
   const parent = page.ancestors[page.ancestors.length - 1];
 
   return (
@@ -681,6 +689,56 @@ function PageView({
               <p className="text-xs text-muted">Path</p>
               <code className="rounded bg-subtle px-1.5 py-0.5 font-mono text-xs">{page.path}</code>
             </div>
+          </div>
+        </Card>
+
+        <Card title="Related pages">
+          <div className="space-y-3 p-4">
+            {page.related.length ? (
+              <ul className="space-y-1.5">
+                {page.related.map((related) => (
+                  <li key={related.id} className="flex items-center gap-2 text-sm">
+                    <FileText className="size-3.5 shrink-0 text-muted" />
+                    <NavLink
+                      to={pagePath(related.path)}
+                      className={cn(
+                        'min-w-0 flex-1 truncate hover:underline',
+                        related.status === 'OBSOLETE' && 'line-through opacity-70',
+                      )}
+                    >
+                      {related.title}
+                    </NavLink>
+                    {related.status !== 'ACTIVE' ? <PageStatusDot status={related.status} /> : null}
+                    {relations.unrelate.allowed ? (
+                      <button
+                        onClick={() =>
+                          relations.unrelate.run(
+                            { page: page.id, related: related.id },
+                            'page unrelated',
+                          )
+                        }
+                        className="text-muted hover:text-bad"
+                        aria-label="unrelate page"
+                      >
+                        <span className="text-xs">✕</span>
+                      </button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted">No related pages.</p>
+            )}
+            {relations.relate.allowed ? (
+              <PagePicker
+                space={page.path.split('/')[0] ?? null}
+                exclude={[page.id, ...page.related.map((related) => related.id)]}
+                placeholder="Relate a page"
+                onPick={(id) =>
+                  relations.relate.run({ page: page.id, related: id }, 'page related')
+                }
+              />
+            ) : null}
           </div>
         </Card>
 

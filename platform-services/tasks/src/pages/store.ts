@@ -28,6 +28,7 @@ import {
   type PageStatus,
   type PageVersion,
   pageLinks,
+  pageRelations,
   pages,
   pageVersions,
   type Space,
@@ -107,6 +108,10 @@ export const slugify = (title: string) =>
     .replace(/^-+|-+$/g, '')
     .slice(0, 80)
     .replace(/-+$/, '') || 'page';
+
+const PAGE_MENTION = String.raw`\]\(/pages/([a-z0-9]+)/([a-z0-9-]+)\)`;
+
+const TASK_MENTION = String.raw`(?:^|[^a-z0-9/-])([a-z][a-z0-9]*)-([0-9]+)(?![a-z0-9-])`;
 
 const sha256 = (body: string) => createHash('sha256').update(body, 'utf8').digest('hex');
 
@@ -316,6 +321,22 @@ export class PageStore {
       .innerJoin(pages, eq(pages.id, pageLinks.pageId))
       .where(eq(pageLinks.taskId, taskId))
       .orderBy(asc(pageLinks.createdAt));
+    return this.#hydrate(rows.map((row) => row.page));
+  }
+
+  async relatedOf(pageId: string): Promise<PageView[]> {
+    const rows = await this.#db
+      .select({ page: pages })
+      .from(pageRelations)
+      .innerJoin(
+        pages,
+        or(
+          and(eq(pageRelations.pageId, pageId), eq(pages.id, pageRelations.relatedId)),
+          and(eq(pageRelations.relatedId, pageId), eq(pages.id, pageRelations.pageId)),
+        ),
+      )
+      .where(or(eq(pageRelations.pageId, pageId), eq(pageRelations.relatedId, pageId)))
+      .orderBy(asc(pages.title));
     return this.#hydrate(rows.map((row) => row.page));
   }
 
@@ -583,6 +604,35 @@ export class PageStore {
     });
   }
 
+  async relate(address: string, other: string, caller: Caller): Promise<PageView> {
+    return this.#change(address, caller, 'linked', async (tx, page, actor) => {
+      const related = await this.#find(tx, other);
+      if (related.id === page.id) {
+        throw invalid('a page cannot be related to itself');
+      }
+
+      const [low, high] = page.id < related.id ? [page.id, related.id] : [related.id, page.id];
+      const added = await tx
+        .insert(pageRelations)
+        .values({ pageId: low, relatedId: high, createdBy: actor })
+        .onConflictDoNothing()
+        .returning();
+      return added.length > 0;
+    });
+  }
+
+  async unrelate(address: string, other: string, caller: Caller): Promise<PageView> {
+    return this.#change(address, caller, 'linked', async (tx, page) => {
+      const related = await this.#find(tx, other);
+      const [low, high] = page.id < related.id ? [page.id, related.id] : [related.id, page.id];
+      const removed = await tx
+        .delete(pageRelations)
+        .where(and(eq(pageRelations.pageId, low), eq(pageRelations.relatedId, high)))
+        .returning();
+      return removed.length > 0;
+    });
+  }
+
   async search(query: string, filter: PageFilter, first: number, offset = 0) {
     const limit = Math.min(Math.max(first, 1), MAX_SEARCH * 4);
     const needle = query.trim();
@@ -751,6 +801,28 @@ export class PageStore {
       author,
       message,
     });
+    await this.#linkMentions(tx, page.id, body, author);
+  }
+
+  async #linkMentions(tx: Tx, pageId: string, body: string, actor: string) {
+    await tx.execute(sql`
+      insert into tasks_page_relations (page_id, related_id, created_by)
+      select distinct least(${pageId}::uuid, r.id), greatest(${pageId}::uuid, r.id), ${actor}
+      from regexp_matches(${body}::text, ${PAGE_MENTION}, 'g') as m
+      join tasks_spaces sp on sp.key = m[1]
+      join tasks_pages r on r.space_id = sp.id and r.slug = m[2]
+      where r.id <> ${pageId}::uuid
+      on conflict do nothing
+    `);
+
+    await tx.execute(sql`
+      insert into tasks_page_links (task_id, page_id, created_by)
+      select distinct t.id, ${pageId}::uuid, ${actor}
+      from regexp_matches(${body}::text, ${TASK_MENTION}, 'gi') as m
+      join tasks_boards b on b.key = lower(m[1])
+      join tasks_tasks t on t.board_id = b.id and t.number = m[2]::int
+      on conflict do nothing
+    `);
   }
 
   async #change(
@@ -777,7 +849,6 @@ export class PageStore {
     return view;
   }
 
-  // a page by `space/slug`, a legacy task ref like `k8s-242`, or its id
   async #locate(db: Db | Tx, address: string, lock = false): Promise<Page | undefined> {
     const value = address.trim();
     let where: SQL | undefined;
