@@ -208,11 +208,14 @@ enum TasksType {
   EPIC
   UPGRADE
   """
-  A living manual page, runbook or decision record: no workflow, current (TODO) or retired (CANCELLED), left out of board lists unless asked for by type.
+  A living manual page, runbook or decision record: no workflow, ACTIVE, OUTDATED or OBSOLETE, left out of board lists unless asked for by type.
   """
   REFERENCE
 }
 
+"""
+Each type has its own set: TASK, BUG, STORY, EPIC and UPGRADE move through BACKLOG, TODO, IN_PROGRESS, REVIEW, DONE and CANCELLED; a REFERENCE is ACTIVE, OUTDATED or OBSOLETE.
+"""
 enum TasksStatus {
   BACKLOG
   TODO
@@ -220,6 +223,18 @@ enum TasksStatus {
   REVIEW
   DONE
   CANCELLED
+  """
+  A reference that is current and correct.
+  """
+  ACTIVE
+  """
+  A reference that no longer matches what is deployed and needs an update.
+  """
+  OUTDATED
+  """
+  A reference for something retired, kept for history.
+  """
+  OBSOLETE
 }
 
 type TasksTask implements Node @key(fields: "id") {
@@ -743,7 +758,10 @@ input TasksCreateTaskInput {
   title: String!
   body: String! = ""
   type: TasksType! = TASK
-  status: TasksStatus! = TODO
+  """
+  Defaults to the first status of the type: TODO for work, ACTIVE for a reference.
+  """
+  status: TasksStatus
   priority: TasksPriority! = MEDIUM
   labels: [String!]! = []
   """
