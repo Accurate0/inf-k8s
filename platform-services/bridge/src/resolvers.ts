@@ -5,6 +5,7 @@ import { type Build, delivery } from './delivery.ts';
 import {
   type App,
   appNames,
+  appDirs,
   appPath,
   assemble,
   type Cluster,
@@ -688,12 +689,11 @@ export function resolvers(sources: Sources): Resolvers {
   const appHistory = async (target: App, limit: number) => {
     const repository = sources.buildRepository;
     const branch = await defaultBranch(repository);
-    const own = appPath(target)?.replace(/\/[^/]+$/, '');
-    const manifests = target.kustomization.spec.path?.replace(/^\.\//, '').replace(/\/+$/, '');
+    const { own, manifests } = appDirs(target);
 
     const [ownCommits, manifestCommits] = await Promise.all([
       own ? forgejo.commits(repository, branch, own, limit) : [],
-      manifests ? forgejo.commits(repository, branch, `kubernetes/${manifests}`, limit) : [],
+      manifests ? forgejo.commits(repository, branch, manifests, limit) : [],
     ]);
 
     const applied = commitOf(revision(target));
@@ -1202,6 +1202,10 @@ export function resolvers(sources: Sources): Resolvers {
       },
       suspended: ({ app }: AppModel) => app.kustomization.spec.suspend === true,
       revision: ({ app }: AppModel) => revision(app) ?? null,
+      paths: ({ app }: AppModel) => {
+        const { own, manifests } = appDirs(app);
+        return [...new Set([own, manifests].filter((path): path is string => Boolean(path)))];
+      },
       lastDeployedAt: ({ app }: AppModel) => lastDeployed(app) ?? null,
       helmReleases: ({ app }: AppModel) => app.releases,
       images: ({ app }: AppModel): ImageModel[] => app.images.map((image) => ({ app, image })),

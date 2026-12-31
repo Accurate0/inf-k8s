@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<2d837efb21e9e663475b4d744485a89b>>
+ * @generated SignedSource<<98543cbb3914560bdf41b33526e9f945>>
  * @lightSyntaxTransform
  */
 
@@ -18,6 +18,12 @@ export type ReleasesTabQuery$data = {
       readonly createdAt: string;
       readonly id: string;
       readonly name: string;
+      readonly previousRevision: {
+        readonly sha: string;
+      };
+      readonly revision: {
+        readonly sha: string;
+      };
       readonly taskCount: number;
       readonly tasks: ReadonlyArray<{
         readonly ref: string;
@@ -95,7 +101,36 @@ v8 = {
   "name": "createdAt",
   "storageKey": null
 },
-v9 = {
+v9 = [
+  {
+    "alias": null,
+    "args": null,
+    "kind": "ScalarField",
+    "name": "sha",
+    "storageKey": null
+  }
+],
+v10 = {
+  "alias": null,
+  "args": null,
+  "concreteType": "TasksReleaseHead",
+  "kind": "LinkedField",
+  "name": "revision",
+  "plural": false,
+  "selections": (v9/*:: as any*/),
+  "storageKey": null
+},
+v11 = {
+  "alias": null,
+  "args": null,
+  "concreteType": "TasksReleaseHead",
+  "kind": "LinkedField",
+  "name": "previousRevision",
+  "plural": false,
+  "selections": (v9/*:: as any*/),
+  "storageKey": null
+},
+v12 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
@@ -131,6 +166,8 @@ return {
               (v6/*:: as any*/),
               (v7/*:: as any*/),
               (v8/*:: as any*/),
+              (v10/*:: as any*/),
+              (v11/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -139,7 +176,7 @@ return {
                 "name": "tasks",
                 "plural": true,
                 "selections": [
-                  (v9/*:: as any*/)
+                  (v12/*:: as any*/)
                 ],
                 "storageKey": null
               }
@@ -181,6 +218,8 @@ return {
               (v6/*:: as any*/),
               (v7/*:: as any*/),
               (v8/*:: as any*/),
+              (v10/*:: as any*/),
+              (v11/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -189,7 +228,7 @@ return {
                 "name": "tasks",
                 "plural": true,
                 "selections": [
-                  (v9/*:: as any*/),
+                  (v12/*:: as any*/),
                   (v3/*:: as any*/)
                 ],
                 "storageKey": null
@@ -204,16 +243,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "20cad40cacdc191c8e3de937729fdc0c",
+    "cacheID": "c0bc72a9b042c36ebbee065352d91f6d",
     "id": null,
     "metadata": {},
     "name": "ReleasesTabQuery",
     "operationKind": "query",
-    "text": "query ReleasesTabQuery(\n  $name: String!\n) {\n  fluxApp(name: $name) {\n    releases(first: 50) {\n      id\n      name\n      taskCount\n      commitCount\n      truncated\n      createdAt\n      tasks {\n        ref\n        id\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query ReleasesTabQuery(\n  $name: String!\n) {\n  fluxApp(name: $name) {\n    releases(first: 50) {\n      id\n      name\n      taskCount\n      commitCount\n      truncated\n      createdAt\n      revision {\n        sha\n      }\n      previousRevision {\n        sha\n      }\n      tasks {\n        ref\n        id\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "719d33736078302263d452f0a73b302a";
+(node as any).hash = "02358623fd84a660ef59fc8031a360f6";
 
 export default node;

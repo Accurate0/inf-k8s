@@ -268,6 +268,7 @@ export function resolvers(
   const headOf = (head: ReleaseHead) => ({
     repository: head.repository,
     sha: head.sha,
+    role: upper(head.role),
     url: services?.releases?.commitURL(head.repository, head.sha) ?? null,
     commit: commitOf(head.repository, head.sha),
   });
@@ -1139,7 +1140,10 @@ export function resolvers(
         deleted: (await store.deletedApplications([row.app])).has(row.app),
       }),
       heads: (row: Release) => row.heads.map(headOf),
-      previousHeads: (row: Release) => row.previousHeads?.map(headOf) ?? null,
+      revision: (row: Release) =>
+        headOf({ repository: row.repository, sha: row.revision, role: 'revision' }),
+      previousRevision: (row: Release) =>
+        headOf({ repository: row.repository, sha: row.previousRevision, role: 'revision' }),
       commits: async (row: Release) =>
         (await releasesOf().commitsOf(row.id)).map((commit: ReleaseCommit) => ({
           repository: commit.repository,

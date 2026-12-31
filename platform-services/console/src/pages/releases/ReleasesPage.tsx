@@ -48,8 +48,9 @@ export function ReleasesPage() {
       <header className="mb-5">
         <h1 className="text-xl font-semibold tracking-tight">Releases</h1>
         <p className="mt-0.5 text-muted">
-          Every deploy of a Flux app at new heads: the tasks and commits it shipped, with release
-          notes under <Link to={pagePath('k8s/releases')}>k8s/releases</Link>
+          Every deploy of a Flux app that brings commits to its directory or manifests: the tasks
+          and commits it shipped, with release notes under{' '}
+          <Link to={pagePath('k8s/releases')}>k8s/releases</Link>
         </p>
       </header>
 
@@ -194,14 +195,19 @@ function ReleaseDetail({ id, app }: { id: string; app: string | null }) {
             name
             deleted
           }
-          heads {
+          revision {
             repository
             sha
             url
           }
-          previousHeads {
+          previousRevision {
+            sha
+            url
+          }
+          heads {
             repository
             sha
+            role
             url
           }
           tasks {
@@ -241,9 +247,6 @@ function ReleaseDetail({ id, app }: { id: string; app: string | null }) {
     );
   }
 
-  const before = (repository: string) =>
-    release.previousHeads?.find((head) => head.repository === repository);
-
   return (
     <div className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-start gap-3">
@@ -266,26 +269,25 @@ function ReleaseDetail({ id, app }: { id: string; app: string | null }) {
 
       <Card title="Heads">
         <ul className="divide-y divide-line text-sm">
-          {release.heads.map((head) => {
-            const previous = before(head.repository);
-            return (
-              <li key={head.repository} className="flex flex-wrap items-center gap-2 px-4 py-2">
-                <span className="font-medium">{head.repository}</span>
+          <li className="flex flex-wrap items-center gap-2 px-4 py-2">
+            <span className="font-medium">Revision</span>
+            <Sha sha={release.previousRevision.sha} url={release.previousRevision.url} />
+            <span className="text-muted">→</span>
+            <Sha sha={release.revision.sha} url={release.revision.url} />
+            <span className="text-xs text-muted">in {release.revision.repository}</span>
+          </li>
+          {release.heads
+            .filter((head) => head.role === 'IMAGE')
+            .map((head) => (
+              <li
+                key={`${head.repository}@${head.sha}`}
+                className="flex flex-wrap items-center gap-2 px-4 py-2"
+              >
+                <span className="font-medium">Image</span>
                 <Sha sha={head.sha} url={head.url} />
-                <span className="text-xs text-muted">
-                  {!previous ? (
-                    'first deploy'
-                  ) : previous.sha === head.sha ? (
-                    'unchanged'
-                  ) : (
-                    <>
-                      from <Sha sha={previous.sha} url={previous.url} />
-                    </>
-                  )}
-                </span>
+                <span className="text-xs text-muted">built from {head.repository}</span>
               </li>
-            );
-          })}
+            ))}
         </ul>
       </Card>
 
@@ -325,12 +327,10 @@ function ReleaseDetail({ id, app }: { id: string; app: string | null }) {
 
       <Card
         title={`Commits · ${release.commits.length}${release.truncated ? '+' : ''}`}
-        actions={release.truncated ? <Tag>incomplete</Tag> : null}
+        actions={release.truncated ? <Tag>newest only</Tag> : null}
       >
         {release.commits.length === 0 ? (
-          <Empty>
-            {release.previousHeads ? 'No new commits.' : 'The first deploy recorded for this app.'}
-          </Empty>
+          <Empty>No commits.</Empty>
         ) : (
           <Table
             head={
@@ -346,9 +346,6 @@ function ReleaseDetail({ id, app }: { id: string; app: string | null }) {
               <tr key={`${commit.repository}@${commit.sha}`}>
                 <Td className="whitespace-nowrap">
                   <Sha sha={commit.sha} url={commit.url} />
-                  {release.heads.length > 1 ? (
-                    <span className="ml-2 text-xs text-muted">{commit.repository}</span>
-                  ) : null}
                 </Td>
                 <Td>
                   <span className="text-sm">{commit.title}</span>

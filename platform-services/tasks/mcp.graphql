@@ -451,7 +451,7 @@ query McpTasksReleases($app: String, $first: Int, $after: String)
 @mcpTool(
   name: "tasks_releases"
   title: "List releases"
-  description: "Lists releases newest first, of one Flux app when app is given: every deploy at new heads is a release, with the tasks whose work commits shipped in it and its release notes page under k8s/releases. Use it to answer what shipped when, or which deploy carried a task."
+  description: "Lists releases newest first, of one Flux app when app is given: every deploy that brings commits to the app's directory or manifests is a release, with the tasks whose work commits shipped in it and its release notes page under k8s/releases. Use it to answer what shipped when, or which deploy carried a task."
   path: "tasksReleases"
 ) {
   tasksReleases(app: $app, first: $first, after: $after) {
@@ -470,9 +470,17 @@ query McpTasksReleases($app: String, $first: Int, $after: String)
         url
         commitCount
         truncated
+        revision {
+          repository
+          sha
+        }
+        previousRevision {
+          sha
+        }
         heads {
           repository
           sha
+          role
         }
         page {
           path

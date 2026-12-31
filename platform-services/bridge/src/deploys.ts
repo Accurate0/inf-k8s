@@ -10,6 +10,7 @@ export interface AppState {
   reconciling: boolean;
   suspended: boolean;
   revision: string | null;
+  paths: string[];
   images: {
     repository: string;
     selectedTag: string | null;
@@ -21,6 +22,13 @@ export interface AppState {
 export interface Head {
   repository: string;
   sha: string;
+}
+
+export interface LiveState {
+  app: string;
+  heads: Head[];
+  revision?: string;
+  paths: string[];
 }
 
 export interface DeployOptions {
@@ -42,6 +50,7 @@ const QUERY = parse(`{
     reconciling
     suspended
     revision
+    paths
     images { repository selectedTag runningTags stage }
   }
 }`);
@@ -127,6 +136,17 @@ export function liveHeads(app: AppState, buildRepository: string): Head[] | unde
 
   const list = [...heads.values()].sort((a, b) => a.sha.localeCompare(b.sha));
   return list.length ? list : undefined;
+}
+
+export function liveState(app: AppState, buildRepository: string): LiveState | undefined {
+  const heads = liveHeads(app, buildRepository);
+  if (!heads) {
+    return undefined;
+  }
+
+  const revision = commitOf(app.revision ?? undefined);
+  const paths = [...new Set(app.paths ?? [])].sort();
+  return revision ? { app: app.name, heads, revision, paths } : { app: app.name, heads, paths };
 }
 
 export class DeployNotifier {
@@ -220,17 +240,17 @@ export class DeployNotifier {
 
     let sent = 0;
     for (const app of await this.#options.apps()) {
-      const heads = liveHeads(app, this.#options.buildRepository);
-      if (!heads) {
+      const state = liveState(app, this.#options.buildRepository);
+      if (!state) {
         continue;
       }
 
-      const fingerprint = JSON.stringify(heads);
+      const fingerprint = JSON.stringify(state);
       if (this.#sent.get(app.name) === fingerprint) {
         continue;
       }
 
-      const response = await this.#post({ app: app.name, heads });
+      const response = await this.#post(state);
       if (!response.ok) {
         console.error(`deploys: ${app.name} live: tasks answered ${response.status}`);
         continue;

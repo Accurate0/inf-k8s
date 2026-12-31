@@ -450,9 +450,12 @@ export const pageRelations = pgTable(
   ],
 );
 
+export type ReleaseHeadRole = 'revision' | 'image';
+
 export interface ReleaseHead {
   repository: string;
   sha: string;
+  role: ReleaseHeadRole;
 }
 
 export const releases = pgTable(
@@ -462,15 +465,16 @@ export const releases = pgTable(
     app: text('app').notNull(),
     name: text('name').notNull(),
     number: integer('number').notNull(),
+    repository: text('repository').notNull(),
+    revision: text('revision').notNull(),
+    previousRevision: text('previous_revision').notNull(),
     heads: jsonb('heads').$type<ReleaseHead[]>().notNull(),
-    previousHeads: jsonb('previous_heads').$type<ReleaseHead[]>(),
-    headsKey: text('heads_key').notNull(),
     truncated: boolean('truncated').notNull().default(false),
     pageId: uuid('page_id').references(() => pages.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
   },
   (table) => [
-    unique('tasks_releases_app_heads').on(table.app, table.headsKey),
+    unique('tasks_releases_app_revision').on(table.app, table.revision),
     unique('tasks_releases_app_name').on(table.app, table.name),
     index('tasks_releases_app_created').on(table.app, table.createdAt.desc()),
     index('tasks_releases_created').on(table.createdAt.desc()),

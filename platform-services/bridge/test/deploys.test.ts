@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import { buildSchema } from 'graphql';
-import { type AppState, DeployNotifier, liveHeads, schemaApps } from '../src/deploys.ts';
+import {
+  type AppState,
+  DeployNotifier,
+  liveHeads,
+  liveState,
+  schemaApps,
+} from '../src/deploys.ts';
 
 const SHA = '0132e744c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6';
 
@@ -12,6 +18,7 @@ const app = (overrides: Partial<AppState> = {}): AppState => ({
   reconciling: false,
   suspended: false,
   revision: SHA,
+  paths: ['platform-services/tasks', 'kubernetes/tasks/app'],
   images: [
     {
       repository: 'registry.anurag.sh/containers/tasks',
@@ -33,6 +40,24 @@ test('a ready app with every build running reports its revision and image commit
     repository: 'anurag/k8s',
     sha: 'abcdef1',
   });
+});
+
+test('a live state carries the applied commit and the directories that change the app', () => {
+  assert.deepEqual(liveState(app({ revision: `main@sha1:${SHA}` }), 'anurag/k8s'), {
+    app: 'tasks',
+    heads: [
+      { repository: 'anurag/k8s', sha: SHA },
+      { repository: 'anurag/k8s', sha: '204a20c' },
+    ],
+    revision: SHA,
+    paths: ['kubernetes/tasks/app', 'platform-services/tasks'],
+  });
+  assert.deepEqual(liveState(app({ revision: 'sha256:deadbeef' }), 'anurag/k8s'), {
+    app: 'tasks',
+    heads: [{ repository: 'anurag/k8s', sha: '204a20c' }],
+    paths: ['kubernetes/tasks/app', 'platform-services/tasks'],
+  });
+  assert.equal(liveState(app({ ready: false }), 'anurag/k8s'), undefined);
 });
 
 test('apps still moving are not live', () => {
@@ -75,11 +100,24 @@ test('the notifier posts each live state once and retries failures', async () =>
   assert.equal(await notifier.check(), 0);
   assert.equal(posts.length, 2);
   assert.equal(posts[1]!.authorization, 'Bearer secret');
-  assert.deepEqual((posts[1]!.body as { app: string }).app, 'tasks');
+  assert.deepEqual(posts[1]!.body, {
+    app: 'tasks',
+    heads: [
+      { repository: 'anurag/k8s', sha: SHA },
+      { repository: 'anurag/k8s', sha: '204a20c' },
+    ],
+    revision: SHA,
+    paths: ['kubernetes/tasks/app', 'platform-services/tasks'],
+  });
 
   states = [app({ revision: 'b'.repeat(40) }), app({ name: 'console' })];
   assert.equal(await notifier.check(), 2);
   assert.equal(posts.length, 4);
+
+  states = [app({ revision: 'b'.repeat(40), paths: ['platform-services/tasks'] })];
+  assert.equal(await notifier.check(), 1);
+  assert.deepEqual((posts[4]!.body as { paths: string[] }).paths, ['platform-services/tasks']);
+  assert.equal(await notifier.check(), 0);
 });
 
 test('the notifier sends the app list when it changes, and again after a failure', async () => {
@@ -115,7 +153,7 @@ test('the notifier sends the app list when it changes, and again after a failure
 test('apps whose fields fail are skipped, the rest still come back', async () => {
   const schema = buildSchema(`
     type Image { repository: String! selectedTag: String runningTags: [String!]! stage: String }
-    type App { name: String! ready: Boolean! reconciling: Boolean! suspended: Boolean! revision: String images: [Image!]! }
+    type App { name: String! ready: Boolean! reconciling: Boolean! suspended: Boolean! revision: String paths: [String!]! images: [Image!]! }
     type Query { fluxApps: [App!]! }
   `);
   const image = (stage: () => string | null) => ({
@@ -131,6 +169,7 @@ test('apps whose fields fail are skipped, the rest still come back', async () =>
       reconciling: false,
       suspended: false,
       revision: `main@sha1:${SHA}`,
+      paths: ['good'],
       images: [image(() => 'LIVE')],
     },
     {
@@ -139,6 +178,7 @@ test('apps whose fields fail are skipped, the rest still come back', async () =>
       reconciling: false,
       suspended: false,
       revision: `main@sha1:${SHA}`,
+      paths: ['broken'],
       images: [
         image(() => {
           throw new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } });
@@ -156,6 +196,7 @@ test('apps whose fields fail are skipped, the rest still come back', async () =>
       apps.map((one) => one.name),
       ['good'],
     );
+    assert.deepEqual(apps[0]!.paths, ['good']);
   } finally {
     console.error = original;
   }

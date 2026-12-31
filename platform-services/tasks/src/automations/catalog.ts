@@ -247,9 +247,24 @@ export const CATALOG: Record<Trigger, Field[]> = {
       example: 'https://ortzi.cloud/releases/0b1c2d3e-0000-4000-8000-000000000000',
     },
     {
-      path: 'release.heads',
-      description: 'What it runs: each repository at its commit',
+      path: 'release.revision',
+      description: 'The cluster commit deployed',
       example: 'anurag/k8s@0132e744',
+    },
+    {
+      path: 'release.previousRevision',
+      description: "The cluster commit of the app's release or baseline before",
+      example: 'anurag/k8s@81c066c8',
+    },
+    {
+      path: 'release.heads',
+      description: 'What it runs: the cluster revision and each image source commit',
+      example: 'anurag/k8s@0132e744',
+    },
+    {
+      path: 'release.commits',
+      description: "How many commits to the app's directory or manifests it shipped",
+      example: '3',
     },
   ],
 };
@@ -271,5 +286,5 @@ export const TRIGGER_DESCRIPTIONS: Record<Trigger, string> = {
   'pr.closed': "A pull request in the board's repository is merged or closed",
   'app.live': 'A Flux app runs everything built for it and is ready',
   'release.created':
-    'A Flux app is deployed at new heads; the release lists the tasks and commits it shipped',
+    'A Flux app is deployed with commits to its directory or manifests; the release lists the tasks and commits it shipped',
 };

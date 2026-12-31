@@ -215,6 +215,10 @@ type FluxApp implements Node
 	The commit Flux last applied.
 	"""
 	revision: String
+	"""
+	Repository-relative directories whose commits change the app: its own directory and `kubernetes/<manifests>`.
+	"""
+	paths: [String!]! @listSize(assumedSize: 2)
 	lastDeployedAt: DateTime
 	helmReleases: [FluxHelmRelease!]! @listSize(assumedSize: 2)
 	images: [FluxImage!]! @listSize(assumedSize: 3)

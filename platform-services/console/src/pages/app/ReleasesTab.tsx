@@ -2,7 +2,7 @@ import { graphql, useLazyLoadQuery } from 'react-relay';
 import { Link } from 'react-router';
 import { Card, Empty } from '@/components/ui';
 import { useCan } from '@/lib/me';
-import { absolute, ago } from '@/lib/format';
+import { absolute, ago, shortSha } from '@/lib/format';
 import { Table, Td, Th } from '../infra/parts';
 import { releasePath } from '../releases/release';
 import { READ } from '../tasks/task';
@@ -35,6 +35,12 @@ function Releases({ name }: { name: string }) {
             commitCount
             truncated
             createdAt
+            revision {
+              sha
+            }
+            previousRevision {
+              sha
+            }
             tasks {
               ref
             }
@@ -61,12 +67,13 @@ function Releases({ name }: { name: string }) {
       }
     >
       {releases.length === 0 ? (
-        <Empty>No deploy of this application is recorded yet.</Empty>
+        <Empty>No deploy with commits to this application is recorded yet.</Empty>
       ) : (
         <Table
           head={
             <>
               <Th>Release</Th>
+              <Th>Revision</Th>
               <Th>Shipped</Th>
               <Th className="text-right">Commits</Th>
               <Th>Created</Th>
@@ -79,6 +86,9 @@ function Releases({ name }: { name: string }) {
                 <Link to={releasePath(release.id, name)} className="font-medium hover:underline">
                   {release.name}
                 </Link>
+              </Td>
+              <Td className="font-mono text-xs whitespace-nowrap text-muted">
+                {shortSha(release.previousRevision.sha)} → {shortSha(release.revision.sha)}
               </Td>
               <Td className="text-xs text-muted">
                 {release.taskCount ? (

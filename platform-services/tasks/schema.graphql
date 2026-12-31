@@ -101,7 +101,7 @@ type Query {
     @requiresScopes(scopes: [["tasks:task:read"]])
     @listSize(slicingArguments: ["first"], sizedFields: ["edges"])
   """
-  Releases, newest first: one for every deploy of a Flux app at new heads, of `app` only when named.
+  Releases, newest first: one for every deploy of a Flux app that brings commits to its directory or manifests, of `app` only when named.
   """
   tasksReleases(app: String, first: Int = 20, after: String): TasksReleaseConnection!
     @requiresScopes(scopes: [["tasks:task:read"]])
@@ -803,7 +803,7 @@ enum TasksAutomationTrigger {
   PR_CLOSED
   APP_LIVE
   """
-  A deploy of a Flux app at new heads is recorded as a release; `release.tasks` holds the refs that shipped.
+  A deploy of a Flux app that brings commits to its directory or manifests is recorded as a release; `release.tasks` holds the refs that shipped.
   """
   RELEASE_CREATED
 }
@@ -1207,7 +1207,7 @@ input TasksRelationInput {
 }
 
 """
-A deploy of a Flux app at new heads: what it runs, the tasks that shipped and the commits since the deploy before.
+A deploy of a Flux app that brings commits to its own directory or its manifests: what it runs, the tasks that shipped and those commits since the deploy before.
 """
 type TasksRelease implements Node @key(fields: "id") {
   id: ID!
@@ -1217,24 +1217,28 @@ type TasksRelease implements Node @key(fields: "id") {
   """
   name: String!
   """
-  Each repository the app runs, at the commit deployed.
+  The cluster commit Flux applied in this deploy.
+  """
+  revision: TasksReleaseHead!
+  """
+  The cluster commit of the app's release or baseline before this one.
+  """
+  previousRevision: TasksReleaseHead!
+  """
+  What the app runs: the cluster revision and the commits its images were built from.
   """
   heads: [TasksReleaseHead!]! @listSize(assumedSize: 3)
   """
-  The heads of the deploy before, null for the first deploy recorded.
-  """
-  previousHeads: [TasksReleaseHead!] @listSize(assumedSize: 3)
-  """
-  The commits between the previous heads and these, newest first.
+  The commits after `previousRevision` up to `revision` that touch the app's directory or its manifests, newest first.
   """
   commits: [TasksReleaseCommit!]! @listSize(assumedSize: 50)
   commitCount: Int!
   """
-  Some commits are missing: a range was longer than Forgejo lists or could not be compared.
+  Only the newest commits are listed: the range is longer than the cap.
   """
   truncated: Boolean!
   """
-  Tasks naming the app whose work commits are in the range or at a head, by ref.
+  Tasks naming the app whose work commits are among the release's commits, by ref.
   """
   tasks: [TasksTask!]! @listSize(assumedSize: 10)
   taskCount: Int!
@@ -1249,9 +1253,21 @@ type TasksRelease implements Node @key(fields: "id") {
   createdAt: DateTime!
 }
 
+enum TasksReleaseHeadRole {
+  """
+  The cluster commit Flux applied.
+  """
+  REVISION
+  """
+  A commit an image the app runs was built from.
+  """
+  IMAGE
+}
+
 type TasksReleaseHead {
   repository: String!
   sha: String!
+  role: TasksReleaseHeadRole!
   url: String
   commit: ForgejoCommit!
 }

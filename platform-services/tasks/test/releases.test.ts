@@ -1,57 +1,83 @@
 import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 import { eq, sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { migrate as runMigrations } from 'drizzle-orm/node-postgres/migrator';
 import { graphql } from 'graphql';
+import pg from 'pg';
 import { Engine } from '../src/automations/engine.ts';
 import {
   type Ancestry,
-  type CommitRange,
+  type RangeCommit,
   ForgejoAncestry,
   MAX_RANGE,
 } from '../src/automations/forgejo.ts';
 import { Guards } from '../src/automations/guards.ts';
 import { Automations } from '../src/automations/repo.ts';
 import { liveEvent } from '../src/automations/sources.ts';
+import { migrate } from '../src/db.ts';
 import { Releases } from '../src/releases.ts';
 import { resolvers } from '../src/resolvers.ts';
 import { executableSchema } from '../src/schema.ts';
 import { automationEvents, automationState, releases as releaseRows } from '../src/tables.ts';
-import { fetcher } from './helpers.ts';
 import { fresh, skip } from './setup.ts';
 
 const me = { name: 'anurag' };
+const REPO = 'anurag/k8s';
 const OLD = '1'.repeat(40);
 const NEW = '2'.repeat(40);
 const NEWER = '3'.repeat(40);
 const SHA_A = 'a'.repeat(40);
 const SHA_B = 'b'.repeat(40);
 const SHA_C = 'c'.repeat(40);
-const TASKS_OLD = '4'.repeat(40);
-const TASKS_NEW = '5'.repeat(40);
+const SHA_D = 'd'.repeat(40);
+const IMAGE = '204a20c';
+const PATHS: Record<string, string[]> = {
+  tasks: ['kubernetes/tasks/app', 'platform-services/tasks'],
+  console: ['kubernetes/console/app', 'platform-services/console'],
+};
+
+interface FakeCommit extends RangeCommit {
+  files: string[];
+}
 
 let env: Awaited<ReturnType<typeof fresh>>;
 let engine: Engine;
 let releases: Releases;
 let automations: Automations;
 let failing = 0;
-const ranges = new Map<string, CommitRange>();
+const ranges = new Map<string, FakeCommit[]>();
+const behind = new Set<string>();
+const asked: string[] = [];
 
 const ancestry: Ancestry = {
-  contains: async () => false,
-  commits: async (repository, base, head) => {
+  contains: async (_repository, head, sha) => behind.has(`${head}:${sha}`),
+  commits: async (repository, base, head, paths) => {
+    asked.push(`${repository}:${base}:${head}:${paths.join(',')}`);
     if (failing > 0) {
       failing -= 1;
-      throw new Error('forgejo compare: 502');
+      throw new Error('forgejo commits: 502');
     }
-    return ranges.get(`${repository}:${base}:${head}`) ?? { commits: [], truncated: false };
+
+    const listed = (ranges.get(`${base}:${head}`) ?? []).filter((commit) =>
+      commit.files.some((file) => paths.some((path) => file.startsWith(`${path}/`))),
+    );
+    return {
+      commits: listed.map(({ files: _files, ...commit }) => commit),
+      truncated: false,
+    };
   },
 };
 
-const commit = (sha: string, title: string) => ({
+const commit = (sha: string, title: string, files: string[], minute = 0): FakeCommit => ({
   sha,
   title,
   author: 'Anurag Singh',
-  date: '2027-01-01T10:00:00Z',
+  date: new Date(Date.UTC(2027, 0, 1, 10, minute)).toISOString(),
+  files,
 });
 
 before(async () => {
@@ -70,6 +96,8 @@ beforeEach(async () => {
     await env.reset();
     await env.pages.createSpace('k8s', 'Cluster', 'k8s');
     ranges.clear();
+    behind.clear();
+    asked.length = 0;
     failing = 0;
     await engine.tick();
   }
@@ -99,148 +127,221 @@ const add = (title: string, overrides: Record<string, unknown> = {}) =>
     me,
   );
 
-const deploy = async (heads: { repository: string; sha: string }[], app = 'tasks') => {
-  await engine.ingest([liveEvent({ app, heads })!]);
+const link = (number: number, sha: string, role?: 'cause') =>
+  env.store.addLink(`k8s-${number}`, { kind: 'commit', ref: `${REPO}@${sha}`, role }, me);
+
+const deploy = async (revision: string, app = 'tasks', images: string[] = [IMAGE]) => {
+  await engine.ingest([
+    liveEvent({
+      app,
+      heads: [revision, ...images].map((sha) => ({ repository: REPO, sha })),
+      revision,
+      paths: PATHS[app],
+    })!,
+  ]);
   await engine.tick();
 };
 
 const all = () => releases.list(null, 100).then((page) => page.releases);
 
-test('the first deploy of an app starts its history with heads only', { skip }, async () => {
-  await deploy([{ repository: 'anurag/k8s', sha: OLD }]);
+const baseline = async (app = 'tasks') =>
+  (
+    await env.db
+      .select()
+      .from(automationState)
+      .where(eq(automationState.key, `release:${app}`))
+  )[0]?.value;
 
-  const [release, ...rest] = await all();
-  assert.equal(rest.length, 0);
-  assert.match(release!.name, /^tasks \d{4}\.\d{2}\.\d{2}-1$/);
-  assert.equal(release!.number, 1);
-  assert.equal(release!.previousHeads, null);
-  assert.deepEqual(release!.heads, [{ repository: 'anurag/k8s', sha: OLD }]);
-  assert.deepEqual(await releases.commitsOf(release!.id), []);
-  assert.deepEqual(await releases.tasksOf(release!.id), []);
+test('the first deploy of an app records a baseline and no release', { skip }, async () => {
+  await deploy(OLD);
+
+  assert.deepEqual(await all(), []);
+  assert.deepEqual(await baseline(), { revision: OLD });
+  assert.deepEqual(asked, []);
+  assert.ok(!(await env.pages.page('k8s/releases')));
+});
+
+test('a deploy whose commits touch only other apps advances the baseline', { skip }, async () => {
+  await deploy(OLD);
+  ranges.set(`${OLD}:${NEW}`, [
+    commit(SHA_A, 'longhorn: bump to v1.13.1', ['kubernetes/longhorn/app/helmrelease.yaml']),
+    commit(SHA_B, 'deploy console', ['kubernetes/console/app/image.values.yaml']),
+    commit(SHA_C, 'tasks-ui: tweak', ['platform-services/tasks-ui/src/main.ts']),
+  ]);
+  await deploy(NEW);
+
+  assert.deepEqual(await all(), []);
+  assert.deepEqual(await baseline(), { revision: NEW });
+  assert.deepEqual(asked, [`${REPO}:${OLD}:${NEW}:kubernetes/tasks/app,platform-services/tasks`]);
 });
 
 test(
-  'a new deploy lists the range and the tasks whose work commits shipped',
+  "a deploy with commits to the app's directory or manifests is a release of exactly those",
   { skip },
   async () => {
-    await deploy([
-      { repository: 'anurag/k8s', sha: OLD },
-      { repository: 'anurag/tasks', sha: TASKS_OLD },
+    await deploy(OLD);
+    ranges.set(`${OLD}:${NEW}`, [
+      commit(NEW, 'deploy tasks', ['kubernetes/tasks/app/image.values.yaml'], 3),
+      commit(SHA_D, 'longhorn: bump', ['kubernetes/longhorn/app/helmrelease.yaml'], 2),
+      commit(SHA_A, 'tasks: releases (k8s-1)', ['platform-services/tasks/src/releases.ts'], 1),
+      commit(SHA_B, 'console: page', ['platform-services/console/src/App.tsx'], 0),
     ]);
-    ranges.set(`anurag/k8s:${OLD}:${NEW}`, {
-      commits: [commit(NEW, 'tasks: releases (k8s-1)'), commit(SHA_A, 'tasks: groundwork')],
-      truncated: false,
-    });
-    ranges.set(`anurag/tasks:${TASKS_OLD}:${TASKS_NEW}`, {
-      commits: [commit(TASKS_NEW, 'fix the build')],
-      truncated: true,
-    });
 
     const shipped = await add('ship releases', { type: 'story' });
-    const bug = await add('broken notes', { type: 'bug' });
+    const bug = await add('broken deploy', { type: 'bug' });
     const cause = await add('caused by a commit');
     const cancelled = await add('dropped', { status: 'cancelled' });
     const elsewhere = await add('other app', { applications: ['console'] });
+    const unrelated = await add('longhorn bump');
     const outside = await add('not deployed yet');
-    await env.store.addLink(
-      `k8s-${shipped.number}`,
-      { kind: 'commit', ref: `anurag/k8s@${SHA_A.slice(0, 8)}` },
-      me,
-    );
-    await env.store.addLink(
-      `k8s-${bug.number}`,
-      { kind: 'commit', ref: `anurag/tasks@${TASKS_NEW}` },
-      me,
-    );
-    await env.store.addLink(
-      `k8s-${cause.number}`,
-      { kind: 'commit', ref: `anurag/k8s@${SHA_A}`, role: 'cause' },
-      me,
-    );
-    await env.store.addLink(
-      `k8s-${cancelled.number}`,
-      { kind: 'commit', ref: `anurag/k8s@${SHA_A}` },
-      me,
-    );
-    await env.store.addLink(
-      `k8s-${elsewhere.number}`,
-      { kind: 'commit', ref: `anurag/k8s@${SHA_A}` },
-      me,
-    );
-    await env.store.addLink(
-      `k8s-${outside.number}`,
-      { kind: 'commit', ref: `anurag/k8s@${SHA_C}` },
-      me,
-    );
+    await link(shipped.number, SHA_A.slice(0, 8));
+    await link(bug.number, NEW);
+    await link(cause.number, SHA_A, 'cause');
+    await link(cancelled.number, SHA_A);
+    await link(elsewhere.number, SHA_A);
+    await link(unrelated.number, SHA_D);
+    await link(outside.number, SHA_C);
 
-    await deploy([
-      { repository: 'anurag/k8s', sha: NEW },
-      { repository: 'anurag/tasks', sha: TASKS_NEW },
+    await deploy(NEW);
+
+    const [release, ...rest] = await all();
+    assert.equal(rest.length, 0);
+    assert.match(release!.name, /^tasks \d{4}\.\d{2}\.\d{2}-1$/);
+    assert.equal(release!.repository, REPO);
+    assert.equal(release!.revision, NEW);
+    assert.equal(release!.previousRevision, OLD);
+    assert.equal(release!.truncated, false);
+    assert.deepEqual(release!.heads, [
+      { repository: REPO, sha: NEW, role: 'revision' },
+      { repository: REPO, sha: IMAGE, role: 'image' },
     ]);
+    assert.deepEqual(await baseline(), { revision: NEW });
 
-    const [latest, first] = await all();
-    assert.ok(first);
-    assert.match(latest!.name, /^tasks \d{4}\.\d{2}\.\d{2}-2$/);
-    assert.equal(latest!.truncated, true);
-    assert.deepEqual(latest!.previousHeads, [
-      { repository: 'anurag/k8s', sha: OLD },
-      { repository: 'anurag/tasks', sha: TASKS_OLD },
-    ]);
-
-    const commits = await releases.commitsOf(latest!.id);
+    const commits = await releases.commitsOf(release!.id);
     assert.deepEqual(
-      commits.map((row) => `${row.repository}@${row.sha.slice(0, 1)}`),
-      ['anurag/k8s@2', 'anurag/k8s@a', 'anurag/tasks@5'],
+      commits.map((row) => row.sha),
+      [NEW, SHA_A],
     );
-    assert.equal(commits[0]!.title, 'tasks: releases (k8s-1)');
+    assert.equal(commits[1]!.title, 'tasks: releases (k8s-1)');
 
-    const tasks = await releases.tasksOf(latest!.id);
     assert.deepEqual(
-      tasks.map((view) => view.id),
+      (await releases.tasksOf(release!.id)).map((view) => view.id),
       [shipped.id, bug.id],
     );
     assert.deepEqual(
       (await releases.forTask(shipped.id)).map((row) => row.id),
-      [latest!.id],
+      [release!.id],
     );
   },
 );
 
-test('replayed heads make no second release', { skip }, async () => {
-  await deploy([{ repository: 'anurag/k8s', sha: OLD }]);
-  await deploy([{ repository: 'anurag/k8s', sha: NEW }]);
-  assert.equal((await all()).length, 2);
+test('a deploy from a bridge without revision or paths is ignored', { skip }, async () => {
+  await engine.ingest([
+    liveEvent({ app: 'tasks', heads: [{ repository: REPO, sha: OLD }] })!,
+    liveEvent({
+      app: 'tasks',
+      heads: [{ repository: REPO, sha: NEW }],
+      revision: NEW,
+      paths: [],
+    })!,
+  ]);
+  await engine.tick();
 
-  assert.equal(await releases.record('tasks', [{ repository: 'anurag/k8s', sha: NEW }]), undefined);
+  assert.equal(await baseline(), undefined);
+  assert.deepEqual(await all(), []);
+  assert.deepEqual(
+    (await env.db.select().from(automationState).where(eq(automationState.key, 'app:tasks')))[0]
+      ?.value,
+    [{ repository: REPO, sha: NEW }],
+  );
+});
+
+test('the live event keeps only a valid revision and safe paths', () => {
+  const event = (body: Record<string, unknown>) =>
+    liveEvent({ app: 'tasks', heads: [{ repository: REPO, sha: NEW }], ...body })!.payload;
+
+  assert.deepEqual(event({ revision: NEW.toUpperCase(), paths: ['b/c', 'a', 'a'] }), {
+    app: 'tasks',
+    heads: [`${REPO}@22222222`],
+    revisions: [{ repository: REPO, sha: NEW }],
+    revision: NEW,
+    paths: ['a', 'b/c'],
+  });
+
+  for (const body of [
+    { revision: 'main', paths: ['a'] },
+    { revision: NEW, paths: ['../etc'] },
+    { revision: NEW, paths: ['/abs'] },
+    { revision: NEW, paths: ['a//b'] },
+    { revision: NEW, paths: ['a/'] },
+    { revision: NEW, paths: ['x'.repeat(201)] },
+    { revision: NEW, paths: Array.from({ length: 11 }, (_, index) => `p${index}`) },
+    { revision: NEW, paths: 'a' },
+  ]) {
+    const payload = event(body);
+    assert.equal(payload.revision, undefined, JSON.stringify(body));
+    assert.equal(payload.paths, undefined, JSON.stringify(body));
+  }
+});
+
+test('replays and older revisions make no second release', { skip }, async () => {
+  await deploy(OLD);
+  ranges.set(`${OLD}:${NEW}`, [commit(NEW, 'deploy tasks', ['kubernetes/tasks/app/x.yaml'])]);
+  await deploy(NEW);
+  assert.equal((await all()).length, 1);
+
+  const live = { heads: [{ repository: REPO, sha: NEW }], revision: NEW, paths: PATHS.tasks };
+  assert.equal(await releases.record('tasks', live), undefined);
+
+  behind.add(`${NEW}:${OLD}`);
   await engine.ingest([
     {
-      ...liveEvent({ app: 'tasks', heads: [{ repository: 'anurag/k8s', sha: OLD }] })!,
+      ...liveEvent({
+        app: 'tasks',
+        heads: [{ repository: REPO, sha: OLD }],
+        revision: OLD,
+        paths: PATHS.tasks,
+      })!,
       dedupeKey: 'again',
     },
   ]);
   await engine.tick();
-  assert.equal((await all()).length, 2);
+  assert.equal((await all()).length, 1);
+  assert.deepEqual(await baseline(), { revision: NEW });
+
+  await env.db.execute(
+    sql`update tasks_automation_state set value = ${JSON.stringify({ revision: OLD })}::jsonb where key = 'release:tasks'`,
+  );
+  assert.equal(await releases.record('tasks', live), undefined);
+  assert.equal((await all()).length, 1);
 });
 
 test('a task ships once per app', { skip }, async () => {
-  await deploy([{ repository: 'anurag/k8s', sha: OLD }]);
+  await deploy(OLD);
+  await deploy(OLD, 'console');
   const task = await add('ship it', { applications: ['tasks', 'console'] });
-  await env.store.addLink(`k8s-${task.number}`, { kind: 'commit', ref: `anurag/k8s@${NEW}` }, me);
+  await link(task.number, NEW);
+  ranges.set(`${OLD}:${NEW}`, [
+    commit(NEW, 'shared chart', [
+      'platform-services/tasks/app.yaml',
+      'platform-services/console/app.yaml',
+    ]),
+  ]);
+  ranges.set(`${NEW}:${NEWER}`, [
+    commit(NEWER, 'more', ['platform-services/tasks/src/main.ts'], 1),
+    commit(NEW, 'again', ['platform-services/tasks/app.yaml']),
+  ]);
 
-  await deploy([{ repository: 'anurag/k8s', sha: NEW }]);
-  ranges.set(`anurag/k8s:${NEW}:${NEWER}`, {
-    commits: [commit(NEWER, 'more'), commit(NEW, 'again')],
-    truncated: false,
-  });
-  await deploy([{ repository: 'anurag/k8s', sha: NEWER }]);
-  await deploy([{ repository: 'anurag/k8s', sha: NEW }], 'console');
+  await deploy(NEW);
+  await deploy(NEWER);
+  await deploy(NEW, 'console');
 
-  const [third, second] = await releases.list('tasks', 10).then((page) => page.releases);
+  const [second, first] = await releases.list('tasks', 10).then((page) => page.releases);
   assert.deepEqual(
-    (await releases.tasksOf(second!.id)).map((view) => view.id),
+    (await releases.tasksOf(first!.id)).map((view) => view.id),
     [task.id],
   );
-  assert.deepEqual(await releases.tasksOf(third!.id), []);
+  assert.deepEqual(await releases.tasksOf(second!.id), []);
 
   const [console] = await releases.list('console', 10).then((page) => page.releases);
   assert.deepEqual(
@@ -251,20 +352,15 @@ test('a task ships once per app', { skip }, async () => {
 });
 
 test('release notes are a page under the app under k8s/releases', { skip }, async () => {
-  await deploy([{ repository: 'anurag/k8s', sha: OLD }]);
-  ranges.set(`anurag/k8s:${OLD}:${NEW}`, {
-    commits: [commit(NEW, 'tasks: release notes')],
-    truncated: false,
-  });
+  await deploy(OLD);
+  ranges.set(`${OLD}:${NEW}`, [
+    commit(NEW, 'tasks: release notes', ['platform-services/tasks/src/releases.ts']),
+  ]);
   const story = await add('write notes', { type: 'story' });
   const upgrade = await add('bump node', { type: 'upgrade' });
-  await env.store.addLink(`k8s-${story.number}`, { kind: 'commit', ref: `anurag/k8s@${NEW}` }, me);
-  await env.store.addLink(
-    `k8s-${upgrade.number}`,
-    { kind: 'commit', ref: `anurag/k8s@${NEW}` },
-    me,
-  );
-  await deploy([{ repository: 'anurag/k8s', sha: NEW }]);
+  await link(story.number, NEW);
+  await link(upgrade.number, NEW);
+  await deploy(NEW);
 
   const root = await env.pages.page('k8s/releases');
   assert.equal(root!.title, 'Releases');
@@ -274,37 +370,40 @@ test('release notes are a page under the app under k8s/releases', { skip }, asyn
   assert.equal(appPage!.parentId, root!.id);
   assert.deepEqual(appPage!.applications, ['tasks']);
 
-  const [latest, first] = await all();
+  const [latest] = await all();
   const notes = await env.pages.pageById(latest!.pageId!);
   assert.equal(notes!.title, latest!.name);
   assert.equal(notes!.parentId, appPage!.id);
   assert.equal(notes!.createdBy, 'automation/releases');
-  assert.match(notes!.slug, /^tasks-\d{4}-\d{2}-\d{2}-2$/);
+  assert.match(notes!.slug, /^tasks-\d{4}-\d{2}-\d{2}-1$/);
   assert.match(notes!.body, /\[tasks in the console\]\(https:\/\/ortzi\.cloud\/apps\/tasks\)/);
   assert.match(
     notes!.body,
-    /- \[anurag\/k8s@22222222\]\(https:\/\/git\.example\/anurag\/k8s\/commit\/2{40}\) \(from \[11111111\]/,
+    /Revision \[11111111\]\(https:\/\/git\.example\/anurag\/k8s\/commit\/1{40}\) → \[22222222\]\(https:\/\/git\.example\/anurag\/k8s\/commit\/2{40}\) in anurag\/k8s/,
   );
+  assert.match(
+    notes!.body,
+    /## Heads\n\n- \[anurag\/k8s@22222222\]\([^)]+\) \(cluster revision\)\n- \[anurag\/k8s@204a20c\]\([^)]+\) \(image\)\n/,
+  );
+  assert.doesNotMatch(notes!.body, /\(from /);
   assert.match(notes!.body, new RegExp(`### Stories & tasks\n\n- k8s-${story.number} write notes`));
   assert.match(notes!.body, new RegExp(`### Upgrades\n\n- k8s-${upgrade.number} bump node`));
   assert.match(
     notes!.body,
-    /## Commits\n\n- \[22222222\]\([^)]+\) tasks: release notes · Anurag Singh/,
+    /## Commits\n\n- \[22222222\]\([^)]+\) tasks: release notes · Anurag Singh\n$/,
   );
   assert.deepEqual(
     (await env.pages.tasksOf(notes!.id)).map((view) => view.id).sort(),
     [story.id, upgrade.id].sort(),
   );
-
-  const firstNotes = await env.pages.pageById(first!.pageId!);
-  assert.match(firstNotes!.body, /No task shipped in this deploy\./);
-  assert.match(firstNotes!.body, /\(first deploy\)/);
-  assert.equal((await env.pages.children(appPage!.id)).length, 2);
+  assert.equal((await env.pages.children(appPage!.id)).length, 1);
 });
 
 test('a release without a pages space still records', { skip }, async () => {
   await env.db.execute(sql`delete from tasks_spaces`);
-  await deploy([{ repository: 'anurag/k8s', sha: OLD }]);
+  await deploy(OLD);
+  ranges.set(`${OLD}:${NEW}`, [commit(NEW, 'deploy tasks', ['kubernetes/tasks/app/x.yaml'])]);
+  await deploy(NEW);
   const [release] = await all();
   assert.ok(release);
   assert.equal(release.pageId, null);
@@ -317,53 +416,51 @@ const liveEvents = () =>
     .where(eq(automationEvents.trigger, 'app.live'))
     .orderBy(automationEvents.id);
 
-const appState = async () =>
-  (await env.db.select().from(automationState).where(eq(automationState.key, 'app:tasks')))[0]
-    ?.value;
-
 test('a forgejo failure retries the deploy without a partial release', { skip }, async () => {
-  await deploy([{ repository: 'anurag/k8s', sha: OLD }]);
-  ranges.set(`anurag/k8s:${OLD}:${NEW}`, { commits: [commit(NEW, 'retry')], truncated: false });
+  await deploy(OLD);
+  ranges.set(`${OLD}:${NEW}`, [commit(NEW, 'retry', ['platform-services/tasks/a.ts'])]);
   failing = 2;
-  await deploy([{ repository: 'anurag/k8s', sha: NEW }]);
+  await deploy(NEW);
 
   const [, event] = await liveEvents();
   assert.equal(event!.attempts, 3);
   assert.ok(event!.processedAt);
   assert.equal(event!.error, null);
 
-  const [latest, first] = await all();
-  assert.ok(first);
+  const [latest, ...rest] = await all();
+  assert.equal(rest.length, 0);
   assert.equal((await releases.commitsOf(latest!.id)).length, 1);
-  assert.deepEqual(await appState(), [{ repository: 'anurag/k8s', sha: NEW }]);
+  assert.deepEqual(await baseline(), { revision: NEW });
 });
 
 test('a deploy forgejo never answers for folds into the next release', { skip }, async () => {
-  await deploy([{ repository: 'anurag/k8s', sha: OLD }]);
+  await deploy(OLD);
   failing = 100;
-  await deploy([{ repository: 'anurag/k8s', sha: NEW }]);
+  await deploy(NEW);
 
   const [, event] = await liveEvents();
   assert.equal(event!.attempts, 5);
-  assert.match(event!.error!, /forgejo compare: 502/);
-  assert.equal((await all()).length, 1);
-  assert.deepEqual(await appState(), [{ repository: 'anurag/k8s', sha: OLD }]);
+  assert.match(event!.error!, /forgejo commits: 502/);
+  assert.deepEqual(await all(), []);
+  assert.deepEqual(await baseline(), { revision: OLD });
 
   failing = 0;
-  ranges.set(`anurag/k8s:${OLD}:${NEWER}`, {
-    commits: [commit(NEWER, 'later'), commit(NEW, 'missed')],
-    truncated: false,
-  });
-  await deploy([{ repository: 'anurag/k8s', sha: NEWER }]);
+  ranges.set(`${OLD}:${NEWER}`, [
+    commit(NEWER, 'later', ['platform-services/tasks/b.ts'], 1),
+    commit(NEW, 'missed', ['platform-services/tasks/a.ts']),
+  ]);
+  await deploy(NEWER);
   const [latest] = await all();
-  assert.deepEqual(latest!.previousHeads, [{ repository: 'anurag/k8s', sha: OLD }]);
+  assert.equal(latest!.previousRevision, OLD);
   assert.equal((await releases.commitsOf(latest!.id)).length, 2);
 });
 
 test('a release is an automation event', { skip }, async () => {
+  await deploy(OLD);
   const task = await add('ship it');
-  await env.store.addLink(`k8s-${task.number}`, { kind: 'commit', ref: `anurag/k8s@${OLD}` }, me);
-  await deploy([{ repository: 'anurag/k8s', sha: OLD }]);
+  await link(task.number, NEW);
+  ranges.set(`${OLD}:${NEW}`, [commit(NEW, 'ship', ['platform-services/tasks/a.ts'])]);
+  await deploy(NEW);
 
   const [release] = await all();
   const [event] = await env.db
@@ -377,6 +474,9 @@ test('a release is an automation event', { skip }, async () => {
   assert.equal(payload.name, release!.name);
   assert.deepEqual(payload.tasks, [`k8s-${task.number}`]);
   assert.equal(payload.url, `https://ortzi.cloud/releases/${release!.id}`);
+  assert.equal(payload.revision, `${REPO}@22222222`);
+  assert.equal(payload.previousRevision, `${REPO}@11111111`);
+  assert.equal(payload.commits, 1);
   assert.match(String(payload.page), /^k8s\/tasks-\d{4}-\d{2}-\d{2}-1$/);
 
   await automations.create(
@@ -389,10 +489,10 @@ test('a release is an automation event', { skip }, async () => {
     },
     me,
   );
-  ranges.set(`anurag/k8s:${OLD}:${NEW}`, { commits: [commit(NEW, 'next')], truncated: false });
+  ranges.set(`${NEW}:${NEWER}`, [commit(NEWER, 'next', ['kubernetes/tasks/app/x.yaml'])]);
   const next = await add('next one');
-  await env.store.addLink(`k8s-${next.number}`, { kind: 'commit', ref: `anurag/k8s@${NEW}` }, me);
-  await deploy([{ repository: 'anurag/k8s', sha: NEW }]);
+  await link(next.number, NEWER);
+  await deploy(NEWER);
   await engine.tick();
   const [comment] = await env.store.comments(next.id);
   assert.match(comment!.body, /^Released in tasks \d{4}\.\d{2}\.\d{2}-2$/);
@@ -401,11 +501,16 @@ test('a release is an automation event', { skip }, async () => {
 
 test('releases are read over graphql', { skip }, async () => {
   const task = await add('ship it', { applications: ['tasks', 'console'] });
-  await env.store.addLink(`k8s-${task.number}`, { kind: 'commit', ref: `anurag/k8s@${NEW}` }, me);
-  await deploy([{ repository: 'anurag/k8s', sha: OLD }]);
-  ranges.set(`anurag/k8s:${OLD}:${NEW}`, { commits: [commit(NEW, 'ship')], truncated: false });
-  await deploy([{ repository: 'anurag/k8s', sha: NEW }]);
-  await deploy([{ repository: 'anurag/k8s', sha: NEW }], 'console');
+  await link(task.number, NEW);
+  await deploy(OLD);
+  await deploy(OLD, 'console');
+  ranges.set(`${OLD}:${NEW}`, [
+    commit(NEW, 'ship', ['platform-services/tasks/a.ts', 'platform-services/console/a.ts']),
+  ]);
+  ranges.set(`${NEW}:${NEWER}`, [commit(NEWER, 'again', ['platform-services/tasks/b.ts'])]);
+  await deploy(NEW);
+  await deploy(NEWER);
+  await deploy(NEW, 'console');
 
   const schema = executableSchema(
     resolvers(env.store, env.bus, env.pages, {
@@ -446,31 +551,41 @@ test('releases are read over graphql', { skip }, async () => {
   assert.equal(data.tasks.pageInfo.hasNextPage, true);
   assert.match(data.tasks.edges[0].node.name, /-2$/);
 
-  const latest = (await releases.list('tasks', 1)).releases[0]!;
+  const first = (await releases.list('tasks', 2)).releases[1]!;
   const one = await run(
     `query ($id: ID!) { tasksRelease(id: $id) {
       id name url truncated taskCount commitCount createdAt
-      heads { repository sha url commit { sha repository { fullName } } }
-      previousHeads { sha }
+      revision { repository sha role url commit { sha repository { fullName } } }
+      previousRevision { sha role url }
+      heads { sha role }
       commits { sha title author committedAt url }
       tasks { ref }
       page { path title tasks { ref } }
     } }`,
-    { id: `tasks:release:${latest.id}` },
+    { id: `tasks:release:${first.id}` },
   );
   assert.equal(one.errors, undefined);
   const detail = (one.data as any).tasksRelease;
-  assert.equal(detail.id, `tasks:release:${latest.id}`);
-  assert.equal(detail.url, `https://ortzi.cloud/releases/${latest.id}`);
+  assert.equal(detail.id, `tasks:release:${first.id}`);
+  assert.equal(detail.url, `https://ortzi.cloud/releases/${first.id}`);
   assert.equal(detail.taskCount, 1);
   assert.equal(detail.commitCount, 1);
   assert.deepEqual(
     detail.tasks.map((row: { ref: string }) => row.ref),
     [`k8s-${task.number}`],
   );
-  assert.equal(detail.heads[0].url, `https://git.example/anurag/k8s/commit/${NEW}`);
-  assert.equal(detail.heads[0].commit.repository.fullName, 'anurag/k8s');
-  assert.deepEqual(detail.previousHeads, [{ sha: OLD }]);
+  assert.equal(detail.revision.url, `https://git.example/anurag/k8s/commit/${NEW}`);
+  assert.equal(detail.revision.role, 'REVISION');
+  assert.equal(detail.revision.commit.repository.fullName, 'anurag/k8s');
+  assert.deepEqual(detail.previousRevision, {
+    sha: OLD,
+    role: 'REVISION',
+    url: `https://git.example/anurag/k8s/commit/${OLD}`,
+  });
+  assert.deepEqual(detail.heads, [
+    { sha: NEW, role: 'REVISION' },
+    { sha: IMAGE, role: 'IMAGE' },
+  ]);
   assert.equal(detail.commits[0].title, 'ship');
   assert.equal(detail.commits[0].committedAt, '2027-01-01T10:00:00.000Z');
   assert.match(detail.page.path, /^k8s\/tasks-/);
@@ -499,59 +614,167 @@ test('releases are read over graphql', { skip }, async () => {
 
   const entity = await run(
     `query ($id: ID!) { _entities(representations: [{ __typename: "TasksRelease", id: $id }]) { ... on TasksRelease { name } } }`,
-    { id: `tasks:release:${latest.id}` },
+    { id: `tasks:release:${first.id}` },
   );
-  assert.equal((entity.data as any)._entities[0].name, latest.name);
+  assert.equal((entity.data as any)._entities[0].name, first.name);
 
   const denied = await run('{ tasksReleases { totalCount } }', {}, []);
   assert.match(String(denied.errors?.[0]?.message), /missing scope tasks:task:read/);
 });
 
-test('rows survive in the table with their heads key', { skip }, async () => {
-  await deploy([
-    { repository: 'anurag/tasks', sha: TASKS_OLD },
-    { repository: 'anurag/k8s', sha: OLD },
-  ]);
+test('a release is unique per app and revision', { skip }, async () => {
+  await deploy(OLD);
+  ranges.set(`${OLD}:${NEW}`, [commit(NEW, 'deploy tasks', ['kubernetes/tasks/app/x.yaml'])]);
+  await deploy(NEW);
   const [row] = await env.db.select().from(releaseRows);
-  assert.equal(row!.headsKey, `anurag/k8s@${OLD},anurag/tasks@${TASKS_OLD}`);
-});
-
-test('forgejo lists a range newest first and caps it', async () => {
-  const listed = Array.from({ length: MAX_RANGE + 5 }, (_, index) => ({
-    sha: index.toString(16).padStart(40, '0'),
-    commit: {
-      message: `change ${index}\n\nbody`,
-      author: {
-        name: 'Anurag Singh',
-        date: new Date(Date.UTC(2027, 0, 1, 0, index)).toISOString(),
-      },
-    },
-  }));
-  const forgejo = new ForgejoAncestry(
-    'https://git.example',
-    'token',
-    fetcher({
-      [`/compare/${OLD}...${NEW}`]: { total_commits: listed.length, commits: listed },
-      [`/compare/${NEW}...${NEWER}`]: { total_commits: 1, commits: listed.slice(0, 1) },
+  await assert.rejects(
+    env.db.insert(releaseRows).values({
+      app: 'tasks',
+      name: 'tasks again',
+      number: 9,
+      repository: REPO,
+      revision: NEW,
+      previousRevision: OLD,
+      heads: row!.heads,
     }),
   );
+});
 
-  const range = await forgejo.commits('anurag/k8s', OLD, NEW);
-  assert.equal(range.truncated, true);
-  assert.equal(range.commits.length, MAX_RANGE);
-  assert.equal(range.commits[0]!.title, `change ${MAX_RANGE + 4}`);
-  assert.equal(range.commits[0]!.author, 'Anurag Singh');
+const forgejoCommit = (index: number) => ({
+  sha: index.toString(16).padStart(40, '0'),
+  commit: {
+    message: `change ${index}\n\nbody`,
+    author: { name: 'Anurag Singh', date: new Date(Date.UTC(2027, 0, 1, 0, index)).toISOString() },
+  },
+});
 
-  const short = await forgejo.commits('anurag/k8s', NEW, NEWER);
+test("forgejo lists a range's commits per path, newest first, and caps them", async () => {
+  const requests: URL[] = [];
+  const own = Array.from({ length: MAX_RANGE + 5 }, (_, index) => forgejoCommit(index)).reverse();
+  const forgejo = new ForgejoAncestry('https://git.example', 'token', (async (
+    input: string | URL | Request,
+    init?: RequestInit,
+  ) => {
+    const url = new URL(String(input));
+    requests.push(url);
+    assert.equal(new Headers(init?.headers).get('authorization'), 'token token');
+    const path = url.searchParams.get('path');
+    const page = Number(url.searchParams.get('page'));
+    const limit = Number(url.searchParams.get('limit'));
+    if (url.searchParams.get('sha') === SHA_C) {
+      return new Response('boom', { status: 500 });
+    }
+    if (path === 'kubernetes/tasks/app' && url.searchParams.get('sha') === NEWER) {
+      return Response.json([forgejoCommit(1), forgejoCommit(400)], {
+        headers: { 'x-hasmore': 'false' },
+      });
+    }
+    if (path === 'platform-services/tasks' && url.searchParams.get('sha') === NEWER) {
+      return Response.json([forgejoCommit(1)]);
+    }
+    if (path === 'platform-services/tasks' && url.searchParams.get('sha') === NEW) {
+      return Response.json(own.slice((page - 1) * limit, page * limit), {
+        headers: { 'x-hasmore': String(page * limit < own.length) },
+      });
+    }
+    return Response.json({ message: 'FileCommitsCount' }, { status: 404 });
+  }) as typeof fetch);
+
+  const capped = await forgejo.commits(REPO, OLD, NEW, ['platform-services/tasks']);
+  assert.equal(capped.truncated, true);
+  assert.equal(capped.commits.length, MAX_RANGE);
+  assert.equal(capped.commits[0]!.title, `change ${MAX_RANGE + 4}`);
+  assert.equal(capped.commits[0]!.author, 'Anurag Singh');
+  assert.equal(requests.length, MAX_RANGE / 50);
+  const query = Object.fromEntries(requests[0]!.searchParams);
+  assert.equal(requests[0]!.pathname, '/api/v1/repos/anurag/k8s/commits');
+  assert.deepEqual(query, {
+    sha: NEW,
+    not: OLD,
+    path: 'platform-services/tasks',
+    limit: '50',
+    page: '1',
+    stat: 'false',
+    verification: 'false',
+    files: 'false',
+  });
+
+  const union = await forgejo.commits(REPO, NEW, NEWER, [
+    'kubernetes/tasks/app',
+    'platform-services/tasks',
+  ]);
+  assert.equal(union.truncated, false);
   assert.deepEqual(
-    short.commits.map((entry) => entry.title),
-    ['change 0'],
+    union.commits.map((entry) => entry.title),
+    ['change 400', 'change 1'],
   );
-  assert.equal(short.truncated, false);
 
-  assert.deepEqual(await forgejo.commits('anurag/k8s', NEW, NEW), {
+  assert.deepEqual(await forgejo.commits(REPO, OLD, NEWER, ['kubernetes/console/app']), {
     commits: [],
     truncated: false,
   });
-  assert.equal((await forgejo.commits('anurag/k8s', SHA_A, SHA_B)).truncated, true);
+  assert.deepEqual(await forgejo.commits(REPO, NEW, NEW, ['platform-services/tasks']), {
+    commits: [],
+    truncated: false,
+  });
+  await assert.rejects(forgejo.commits(REPO, OLD, SHA_C, ['platform-services/tasks']), /500/);
+});
+
+test('the migration deletes release data but keeps k8s/releases', { skip }, async () => {
+  const url = new URL(process.env.DATABASE_URL!);
+  const name = `${url.pathname.slice(1)}_migration`;
+  const admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await admin.connect();
+  await admin.query(`drop database if exists "${name}" with (force)`);
+  await admin.query(`create database "${name}"`);
+  await admin.end();
+
+  url.pathname = `/${name}`;
+  const pool = new pg.Pool({ connectionString: url.toString() });
+  const folder = mkdtempSync(join(tmpdir(), 'tasks-migrations-'));
+  try {
+    const source = new URL('../migrations', import.meta.url).pathname;
+    cpSync(source, folder, { recursive: true });
+    const journal = JSON.parse(readFileSync(join(folder, 'meta/_journal.json'), 'utf8'));
+    journal.entries = journal.entries.filter((entry: { idx: number }) => entry.idx <= 16);
+    writeFileSync(join(folder, 'meta/_journal.json'), JSON.stringify(journal));
+    await runMigrations(drizzle(pool), {
+      migrationsFolder: folder,
+      migrationsTable: 'tasks_migrations',
+      migrationsSchema: 'public',
+    });
+
+    await pool.query(`
+      insert into tasks_spaces (id, key, name) values
+        ('00000000-0000-4000-8000-000000000001', 'k8s', 'Cluster'),
+        ('00000000-0000-4000-8000-000000000002', 'other', 'Other');
+      insert into tasks_pages (id, space_id, parent_id, position, slug, title, labels, created_by, updated_by) values
+        ('00000000-0000-4000-8000-000000000011', '00000000-0000-4000-8000-000000000001', null, 'a0', 'releases', 'Releases', '{release}', 't', 't'),
+        ('00000000-0000-4000-8000-000000000012', '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000011', 'a0', 'releases-tasks', 'tasks releases', '{release}', 't', 't'),
+        ('00000000-0000-4000-8000-000000000013', '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000012', 'a0', 'tasks-2027-01-01-1', 'tasks 2027.01.01-1', '{release}', 't', 't'),
+        ('00000000-0000-4000-8000-000000000014', '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000011', 'a1', 'garage', 'k8s/garage', '{}', 't', 't'),
+        ('00000000-0000-4000-8000-000000000015', '00000000-0000-4000-8000-000000000002', null, 'a0', 'notes', 'notes', '{release}', 't', 't');
+      insert into tasks_releases (app, name, number, heads, heads_key, page_id) values
+        ('tasks', 'tasks 2027.01.01-1', 1, '[]', 'k', '00000000-0000-4000-8000-000000000013');
+      insert into tasks_automation_state (key, value) values ('app:tasks', '[]'), ('release:tasks', '{}');
+    `);
+
+    await migrate(pool);
+
+    const { rows: pages } = await pool.query('select slug from tasks_pages order by slug');
+    assert.deepEqual(
+      pages.map((row) => row.slug),
+      ['garage', 'notes', 'releases'],
+    );
+    const { rows: counted } = await pool.query('select count(*)::int as n from tasks_releases');
+    assert.equal(counted[0].n, 0);
+    const { rows: state } = await pool.query('select key from tasks_automation_state');
+    assert.deepEqual(
+      state.map((row) => row.key),
+      ['app:tasks'],
+    );
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+    await pool.end();
+  }
 });

@@ -820,7 +820,13 @@ export class Engine {
       return;
     }
 
-    const release = await this.#releases?.record(app, revisions);
+    const release = await this.#releases?.record(app, {
+      heads: revisions,
+      revision: typeof payload.revision === 'string' ? payload.revision : undefined,
+      paths: Array.isArray(payload.paths)
+        ? payload.paths.filter((path): path is string => typeof path === 'string')
+        : undefined,
+    });
     await this.#setState(`app:${app}`, revisions);
     if (release) {
       await this.ingest([release]);

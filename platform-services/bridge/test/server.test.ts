@@ -148,12 +148,14 @@ test('a flux app shows the app.yaml it was applied from, and whether main has mo
     const { body } = await s.post(
       ALL,
       `{ graph: fluxApp(name: "graph") {
+          paths
           source { path revision url yaml changedOnMain yamlOnMain repository
             resources { name type spec } routes { name gateway hosts } }
         }
         system: fluxApp(name: "flux-system") { source { path } } }`,
     );
     assert.equal(body.errors, undefined, JSON.stringify(body.errors));
+    assert.deepEqual(body.data.graph.paths, ['platform-services/graph']);
     assert.deepEqual(body.data.graph.source, {
       path: 'platform-services/graph/app.yaml',
       revision: 'dc81672',

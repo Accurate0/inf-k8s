@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<aacf2afbbaa3816d4fd1645463989029>>
+ * @generated SignedSource<<58f2fc0842d56cec9d06d0e7d6a3db99>>
  * @lightSyntaxTransform
  */
 
@@ -9,6 +9,7 @@
 
 import { ConcreteRequest } from 'relay-runtime';
 export type TasksPriority = "CRITICAL" | "HIGH" | "LOW" | "MEDIUM" | "%future added value";
+export type TasksReleaseHeadRole = "IMAGE" | "REVISION" | "%future added value";
 export type TasksStatus = "BACKLOG" | "CANCELLED" | "DONE" | "IN_PROGRESS" | "REVIEW" | "TODO" | "%future added value";
 export type TasksType = "BUG" | "EPIC" | "STORY" | "TASK" | "UPGRADE" | "%future added value";
 export type ReleasesPageDetailQuery$variables = {
@@ -31,6 +32,7 @@ export type ReleasesPageDetailQuery$data = {
     readonly createdAt: string;
     readonly heads: ReadonlyArray<{
       readonly repository: string;
+      readonly role: TasksReleaseHeadRole;
       readonly sha: string;
       readonly url: string | null | undefined;
     }>;
@@ -41,11 +43,15 @@ export type ReleasesPageDetailQuery$data = {
       readonly path: string;
       readonly title: string;
     } | null | undefined;
-    readonly previousHeads: ReadonlyArray<{
+    readonly previousRevision: {
+      readonly sha: string;
+      readonly url: string | null | undefined;
+    };
+    readonly revision: {
       readonly repository: string;
       readonly sha: string;
       readonly url: string | null | undefined;
-    }> | null | undefined;
+    };
     readonly tasks: ReadonlyArray<{
       readonly id: string;
       readonly priority: TasksPriority;
@@ -145,19 +151,31 @@ v9 = {
   "name": "url",
   "storageKey": null
 },
-v10 = [
-  (v7/*:: as any*/),
-  (v8/*:: as any*/),
-  (v9/*:: as any*/)
-],
+v10 = {
+  "alias": null,
+  "args": null,
+  "concreteType": "TasksReleaseHead",
+  "kind": "LinkedField",
+  "name": "revision",
+  "plural": false,
+  "selections": [
+    (v7/*:: as any*/),
+    (v8/*:: as any*/),
+    (v9/*:: as any*/)
+  ],
+  "storageKey": null
+},
 v11 = {
   "alias": null,
   "args": null,
   "concreteType": "TasksReleaseHead",
   "kind": "LinkedField",
-  "name": "heads",
-  "plural": true,
-  "selections": (v10/*:: as any*/),
+  "name": "previousRevision",
+  "plural": false,
+  "selections": [
+    (v8/*:: as any*/),
+    (v9/*:: as any*/)
+  ],
   "storageKey": null
 },
 v12 = {
@@ -165,9 +183,20 @@ v12 = {
   "args": null,
   "concreteType": "TasksReleaseHead",
   "kind": "LinkedField",
-  "name": "previousHeads",
+  "name": "heads",
   "plural": true,
-  "selections": (v10/*:: as any*/),
+  "selections": [
+    (v7/*:: as any*/),
+    (v8/*:: as any*/),
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "role",
+      "storageKey": null
+    },
+    (v9/*:: as any*/)
+  ],
   "storageKey": null
 },
 v13 = {
@@ -281,6 +310,7 @@ return {
           (v4/*:: as any*/),
           (v5/*:: as any*/),
           (v6/*:: as any*/),
+          (v10/*:: as any*/),
           (v11/*:: as any*/),
           (v12/*:: as any*/),
           (v14/*:: as any*/),
@@ -325,6 +355,7 @@ return {
           (v4/*:: as any*/),
           (v5/*:: as any*/),
           (v6/*:: as any*/),
+          (v10/*:: as any*/),
           (v11/*:: as any*/),
           (v12/*:: as any*/),
           (v14/*:: as any*/),
@@ -350,16 +381,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "7748e9369b4e5358f2d283706a8a48fb",
+    "cacheID": "dff9a4f2ef0994cdae90f9ed84f4c3ad",
     "id": null,
     "metadata": {},
     "name": "ReleasesPageDetailQuery",
     "operationKind": "query",
-    "text": "query ReleasesPageDetailQuery(\n  $id: ID!\n) {\n  tasksRelease(id: $id) {\n    id\n    name\n    createdAt\n    truncated\n    app {\n      name\n      deleted\n    }\n    heads {\n      repository\n      sha\n      url\n    }\n    previousHeads {\n      repository\n      sha\n      url\n    }\n    tasks {\n      id\n      ref\n      type\n      title\n      status\n      priority\n    }\n    commits {\n      repository\n      sha\n      title\n      author\n      committedAt\n      url\n    }\n    page {\n      path\n      title\n      body\n      id\n    }\n  }\n}\n"
+    "text": "query ReleasesPageDetailQuery(\n  $id: ID!\n) {\n  tasksRelease(id: $id) {\n    id\n    name\n    createdAt\n    truncated\n    app {\n      name\n      deleted\n    }\n    revision {\n      repository\n      sha\n      url\n    }\n    previousRevision {\n      sha\n      url\n    }\n    heads {\n      repository\n      sha\n      role\n      url\n    }\n    tasks {\n      id\n      ref\n      type\n      title\n      status\n      priority\n    }\n    commits {\n      repository\n      sha\n      title\n      author\n      committedAt\n      url\n    }\n    page {\n      path\n      title\n      body\n      id\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "6faac3579bf3adce1a654b1303eb6007";
+(node as any).hash = "1af50da185419fdf66322641fc496f5b";
 
 export default node;

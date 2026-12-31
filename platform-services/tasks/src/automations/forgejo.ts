@@ -2,7 +2,7 @@ import { type TracedFetch, tracedFetch } from '../tracing.ts';
 
 export interface Ancestry {
   contains(repository: string, head: string, sha: string): Promise<boolean>;
-  commits(repository: string, base: string, head: string): Promise<CommitRange>;
+  commits(repository: string, base: string, head: string, paths: string[]): Promise<CommitRange>;
 }
 
 export interface RangeCommit {
@@ -27,6 +27,7 @@ interface CompareCommit {
 }
 
 const MAX_CACHED = 2000;
+const PAGE_SIZE = 50;
 const TIMEOUT_MS = 5000;
 
 export class ForgejoAncestry implements Ancestry {
@@ -78,41 +79,86 @@ export class ForgejoAncestry implements Ancestry {
     return contained;
   }
 
-  async commits(repository: string, base: string, head: string): Promise<CommitRange> {
+  async commits(
+    repository: string,
+    base: string,
+    head: string,
+    paths: string[],
+  ): Promise<CommitRange> {
     const from = base.toLowerCase();
     const to = head.toLowerCase();
-    if (from === to) {
+    if (from === to || !paths.length) {
       return { commits: [], truncated: false };
     }
 
-    const response = await this.#fetch(
-      `${this.#base}/api/v1/repos/${repository}/compare/${from}...${to}`,
-      {
-        headers: this.#token ? { authorization: `token ${this.#token}` } : {},
-        template: '/api/v1/repos/{repository}/compare/{basehead}',
-        signal: AbortSignal.timeout(10_000),
-      },
-    );
-    if (response.status === 404) {
-      return { commits: [], truncated: true };
-    }
-    if (!response.ok) {
-      throw new Error(`forgejo compare ${repository} ${from}...${to}: ${response.status}`);
+    const found = new Map<string, RangeCommit>();
+    let truncated = false;
+    for (const path of paths) {
+      const listed = await this.#touching(repository, from, to, path);
+      truncated ||= listed.truncated;
+      for (const commit of listed.commits) {
+        found.set(commit.sha, commit);
+      }
     }
 
-    const body = (await response.json()) as { total_commits?: number; commits?: CompareCommit[] };
-    const listed = (body.commits ?? []).filter((commit) => typeof commit.sha === 'string');
-    const total = Math.max(body.total_commits ?? listed.length, listed.length);
-    const commits = listed
-      .map((commit) => ({
-        sha: commit.sha!.toLowerCase(),
-        title: (commit.commit?.message ?? '').split('\n')[0]!.trim(),
-        author:
-          commit.commit?.author?.name || commit.author?.full_name || commit.author?.login || '',
-        date: commit.commit?.author?.date || commit.created || null,
-      }))
-      .sort((a, b) => (Date.parse(b.date ?? '') || 0) - (Date.parse(a.date ?? '') || 0))
-      .slice(0, MAX_RANGE);
-    return { commits, truncated: total > commits.length };
+    const commits = [...found.values()].sort(
+      (a, b) => (Date.parse(b.date ?? '') || 0) - (Date.parse(a.date ?? '') || 0),
+    );
+    return {
+      commits: commits.slice(0, MAX_RANGE),
+      truncated: truncated || commits.length > MAX_RANGE,
+    };
+  }
+
+  async #touching(
+    repository: string,
+    from: string,
+    to: string,
+    path: string,
+  ): Promise<CommitRange> {
+    const commits: RangeCommit[] = [];
+    for (let page = 1; commits.length < MAX_RANGE; page += 1) {
+      const query = new URLSearchParams({
+        sha: to,
+        not: from,
+        path,
+        limit: String(PAGE_SIZE),
+        page: String(page),
+        stat: 'false',
+        verification: 'false',
+        files: 'false',
+      });
+      const response = await this.#fetch(
+        `${this.#base}/api/v1/repos/${repository}/commits?${query}`,
+        {
+          headers: this.#token ? { authorization: `token ${this.#token}` } : {},
+          template: '/api/v1/repos/{repository}/commits',
+          signal: AbortSignal.timeout(10_000),
+        },
+      );
+      if (response.status === 404) {
+        return { commits, truncated: false };
+      }
+      if (!response.ok) {
+        throw new Error(`forgejo commits ${repository} ${from}..${to} ${path}: ${response.status}`);
+      }
+
+      const listed = ((await response.json()) as CompareCommit[]).filter(
+        (commit) => typeof commit.sha === 'string',
+      );
+      commits.push(
+        ...listed.map((commit) => ({
+          sha: commit.sha!.toLowerCase(),
+          title: (commit.commit?.message ?? '').split('\n')[0]!.trim(),
+          author:
+            commit.commit?.author?.name || commit.author?.full_name || commit.author?.login || '',
+          date: commit.commit?.author?.date || commit.created || null,
+        })),
+      );
+      if (listed.length < PAGE_SIZE || response.headers.get('x-hasmore') === 'false') {
+        return { commits, truncated: false };
+      }
+    }
+    return { commits: commits.slice(0, MAX_RANGE), truncated: true };
   }
 }

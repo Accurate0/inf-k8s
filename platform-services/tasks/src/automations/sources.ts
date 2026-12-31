@@ -17,6 +17,15 @@ const REF = /\b([a-z][a-z0-9]{0,15})-(\d{1,9})\b/gi;
 const SHA = /^[0-9a-f]{7,40}$/i;
 const REPO = /^[\w.-]+\/[\w.-]+$/;
 const APP = /^[a-z0-9][a-z0-9-]{0,62}$/;
+const MAX_PATHS = 10;
+const MAX_PATH = 200;
+
+const isPath = (path: string) =>
+  path.length > 0 &&
+  path.length <= MAX_PATH &&
+  !path.startsWith('/') &&
+  !/[\\\0]/.test(path) &&
+  path.split('/').every((part) => part !== '' && part !== '.' && part !== '..');
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -196,10 +205,18 @@ export function liveEvent(body: unknown): IncomingEvent | undefined {
 
   const app = str(body.app);
   const described = heads.map((head) => `${head.repository}@${head.sha.slice(0, 8)}`);
+  const revision = str(body.revision).toLowerCase();
+  const paths = Array.isArray(body.paths)
+    ? [...new Set(body.paths.filter((path): path is string => typeof path === 'string'))]
+    : [];
+  const release =
+    SHA.test(revision) && paths.length && paths.length <= MAX_PATHS && paths.every(isPath)
+      ? { revision, paths: paths.sort() }
+      : {};
   return {
     trigger: 'app.live',
     dedupeKey: `app:${app}:${heads.map((head) => `${head.repository}@${head.sha}`).join(',')}`,
     summary: `${app} live at ${described.join(', ')}`,
-    payload: { app, heads: described, revisions: heads },
+    payload: { app, heads: described, revisions: heads, ...release },
   };
 }

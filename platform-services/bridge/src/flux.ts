@@ -222,6 +222,12 @@ export const revision = (app: App) =>
 
 export const appPath = (app: App) => app.kustomization.metadata.annotations?.[APP_PATH_ANNOTATION];
 
+export const appDirs = (app: App) => {
+  const own = appPath(app)?.replace(/\/[^/]+$/, '');
+  const manifests = app.kustomization.spec.path?.replace(/^\.\//, '').replace(/\/+$/, '');
+  return { own, manifests: manifests ? `kubernetes/${manifests}` : undefined };
+};
+
 // a stamped sha, or a git source's `main@sha1:<sha>`; oci digests aren't commits
 export const commitOf = (revision: string | undefined) =>
   /^(?:.*@sha1:)?([0-9a-f]{7,40})$/.exec(revision ?? '')?.[1];

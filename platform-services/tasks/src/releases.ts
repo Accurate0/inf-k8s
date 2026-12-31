@@ -46,6 +46,12 @@ interface Shipped {
   type: TaskType;
 }
 
+export interface LiveDeploy {
+  heads: Head[];
+  revision?: string;
+  paths?: string[];
+}
+
 interface RangeEntry extends RangeCommit {
   repository: string;
 }
@@ -62,11 +68,12 @@ const CALLER: Caller = { name: AUTOMATION_USER, agent: 'releases', automation: t
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-const headsKey = (heads: ReleaseHead[]) =>
-  heads
-    .map((head) => `${head.repository.toLowerCase()}@${head.sha.toLowerCase()}`)
-    .sort()
-    .join(',');
+const baselineOf = (value: unknown) =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as { revision?: unknown }).revision === 'string'
+    ? (value as { revision: string }).revision
+    : null;
 
 const sameSha = (a: string, b: string) => {
   const left = a.toLowerCase();
@@ -120,45 +127,59 @@ export class Releases {
     return this.#commitURL ? this.#commitURL(repository, sha) : null;
   }
 
-  async record(app: string, heads: Head[]): Promise<IncomingEvent | undefined> {
-    if (!heads.length) {
+  async record(app: string, live: LiveDeploy): Promise<IncomingEvent | undefined> {
+    const paths = live.paths ?? [];
+    const revision = live.revision?.toLowerCase();
+    if (!revision || !paths.length) {
       return undefined;
     }
 
+    const origin = live.heads.find((head) => sameSha(head.sha, revision));
+    if (!origin) {
+      return undefined;
+    }
+
+    const key = `release:${app}`;
     const [state] = await this.#db
       .select({ value: automationState.value })
       .from(automationState)
-      .where(eq(automationState.key, `app:${app}`));
-    const previous = Array.isArray(state?.value) ? (state.value as Head[]) : null;
-    const key = headsKey(heads);
-    if (previous && headsKey(previous) === key) {
+      .where(eq(automationState.key, key));
+    const previous = baselineOf(state?.value);
+    if (!previous) {
+      await this.#baseline(this.#db, key, revision);
+      return undefined;
+    }
+    if (sameSha(previous, revision)) {
       return undefined;
     }
 
     const [known] = await this.#db
       .select({ id: releases.id })
       .from(releases)
-      .where(and(eq(releases.app, app), eq(releases.headsKey, key)));
+      .where(and(eq(releases.app, app), eq(releases.revision, revision)));
     if (known) {
       return undefined;
     }
 
-    const range: RangeEntry[] = [];
-    let truncated = false;
-    for (const head of heads) {
-      const before = previous?.find(
-        (entry) => entry.repository.toLowerCase() === head.repository.toLowerCase(),
-      );
-      if (!before || sameSha(before.sha, head.sha)) {
-        continue;
+    const repository = origin.repository;
+    const listed = await this.#ancestry.commits(repository, previous, revision, paths);
+    if (!listed.commits.length) {
+      if (await this.#ancestry.contains(repository, previous, revision)) {
+        return undefined;
       }
 
-      const listed = await this.#ancestry.commits(head.repository, before.sha, head.sha);
-      truncated ||= listed.truncated;
-      range.push(...listed.commits.map((commit) => ({ ...commit, repository: head.repository })));
+      await this.#baseline(this.#db, key, revision);
+      return undefined;
     }
 
-    const shipped = await this.#shipped(app, heads, range);
+    const range: RangeEntry[] = listed.commits.map((commit) => ({ ...commit, repository }));
+    const heads: ReleaseHead[] = [
+      { repository, sha: revision, role: 'revision' },
+      ...live.heads
+        .filter((head) => !sameSha(head.sha, revision))
+        .map((head) => ({ repository: head.repository, sha: head.sha, role: 'image' as const })),
+    ];
+    const shipped = await this.#shipped(app, range);
     const at = new Date();
     const created = await this.#db.transaction(async (tx) => {
       const [today] = await tx
@@ -173,17 +194,20 @@ export class Releases {
           app,
           name: releaseName(app, at, number),
           number,
-          heads: heads.map((head) => ({ repository: head.repository, sha: head.sha })),
-          previousHeads: previous,
-          headsKey: key,
-          truncated,
+          repository,
+          revision,
+          previousRevision: previous,
+          heads,
+          truncated: listed.truncated,
           createdAt: at,
         })
-        .onConflictDoNothing({ target: [releases.app, releases.headsKey] })
+        .onConflictDoNothing({ target: [releases.app, releases.revision] })
         .returning();
       if (!release) {
         return undefined;
       }
+
+      await this.#baseline(tx, key, revision);
 
       if (shipped.length) {
         await tx
@@ -192,15 +216,10 @@ export class Releases {
           .onConflictDoNothing();
       }
 
-      const seen = new Set<string>();
-      const rows = range.flatMap((commit, position) => {
-        const id = `${commit.repository}@${commit.sha}`;
-        if (seen.has(id)) {
-          return [];
-        }
-        seen.add(id);
-        return [
-          {
+      await tx
+        .insert(releaseCommits)
+        .values(
+          range.map((commit, position) => ({
             releaseId: release.id,
             position,
             repository: commit.repository,
@@ -209,12 +228,9 @@ export class Releases {
             author: commit.author,
             committedAt:
               commit.date && !Number.isNaN(Date.parse(commit.date)) ? new Date(commit.date) : null,
-          },
-        ];
-      });
-      if (rows.length) {
-        await tx.insert(releaseCommits).values(rows).onConflictDoNothing();
-      }
+          })),
+        )
+        .onConflictDoNothing();
       return release;
     });
     if (!created) {
@@ -242,11 +258,21 @@ export class Releases {
           page: notes ? `${notes.spaceKey}/${notes.slug}` : '',
           tasks: refs,
           url: this.url(created),
+          revision: `${repository}@${revision.slice(0, 8)}`,
+          previousRevision: `${repository}@${previous.slice(0, 8)}`,
           heads: heads.map((head) => `${head.repository}@${head.sha.slice(0, 8)}`),
           commits: range.length,
         },
       },
     };
+  }
+
+  async #baseline(db: Pick<Db, 'insert'>, key: string, revision: string): Promise<void> {
+    const value = { revision };
+    await db
+      .insert(automationState)
+      .values({ key, value })
+      .onConflictDoUpdate({ target: automationState.key, set: { value, updatedAt: new Date() } });
   }
 
   async list(
@@ -331,9 +357,9 @@ export class Releases {
     return row?.count ?? 0;
   }
 
-  async #shipped(app: string, heads: Head[], range: RangeEntry[]): Promise<Shipped[]> {
+  async #shipped(app: string, range: RangeEntry[]): Promise<Shipped[]> {
     const shas = new Map<string, string[]>();
-    for (const entry of [...heads, ...range]) {
+    for (const entry of range) {
       const repository = entry.repository.toLowerCase();
       shas.set(repository, [...(shas.get(repository) ?? []), entry.sha]);
     }
@@ -409,7 +435,7 @@ export class Releases {
           slug: 'releases',
           title: 'Releases',
           body: [
-            'Release notes, written once for every deploy of a Flux app: the heads it runs, the tasks that shipped and the commits since the deploy before.',
+            'Release notes, written once for every deploy of a Flux app that brings commits to its own directory or its manifests: the revision it runs, the tasks that shipped and those commits since the deploy before.',
             '',
             'Each app has a page here, with one child page per release. They are generated when a deploy goes live and are not rewritten afterwards.',
           ].join('\n'),
@@ -455,28 +481,28 @@ export class Releases {
 
   #body(release: Release, shipped: Shipped[], range: RangeEntry[]): string {
     const at = release.createdAt;
+    const from = this.#link(
+      release.repository,
+      release.previousRevision,
+      release.previousRevision.slice(0, 8),
+    );
+    const to = this.#link(release.repository, release.revision, release.revision.slice(0, 8));
     const lines = [
       `Deployed ${at.toISOString().slice(0, 10)} at ${at.toISOString().slice(11, 16)} UTC · [${release.app} in the console](${this.#console}/apps/${release.app})`,
+      '',
+      `Revision ${from} → ${to} in ${release.repository}`,
       '',
       '## Heads',
       '',
     ];
 
     for (const head of release.heads) {
-      const before = release.previousHeads?.find(
-        (entry) => entry.repository.toLowerCase() === head.repository.toLowerCase(),
-      );
-      const now = this.#link(
+      const label = this.#link(
         head.repository,
         head.sha,
         `${head.repository}@${head.sha.slice(0, 8)}`,
       );
-      const from = !before
-        ? ' (first deploy)'
-        : sameSha(before.sha, head.sha)
-          ? ' (unchanged)'
-          : ` (from ${this.#link(before.repository, before.sha, before.sha.slice(0, 8))})`;
-      lines.push(`- ${now}${from}`);
+      lines.push(`- ${label} (${head.role === 'revision' ? 'cluster revision' : 'image'})`);
     }
 
     lines.push('', '## Shipped', '');
@@ -500,35 +526,17 @@ export class Releases {
     }
 
     lines.push('', '## Commits', '');
-    if (!range.length) {
+    for (const commit of range) {
+      const author = commit.author ? ` · ${oneLine(commit.author)}` : '';
       lines.push(
-        release.previousHeads
-          ? 'No new commits.'
-          : 'The first deploy recorded for this app, so there is no range to list.',
+        `- ${this.#link(commit.repository, commit.sha, commit.sha.slice(0, 8))} ${oneLine(commit.title)}${author}`,
       );
-    }
-
-    const repositories = [...new Set(range.map((commit) => commit.repository))];
-    for (const repository of repositories) {
-      if (repositories.length > 1) {
-        lines.push(`### ${repository}`, '');
-      }
-      for (const commit of range.filter((entry) => entry.repository === repository)) {
-        const author = commit.author ? ` · ${oneLine(commit.author)}` : '';
-        lines.push(
-          `- ${this.#link(repository, commit.sha, commit.sha.slice(0, 8))} ${oneLine(commit.title)}${author}`,
-        );
-      }
-      lines.push('');
-    }
-    if (lines.at(-1) === '') {
-      lines.pop();
     }
 
     if (release.truncated) {
       lines.push(
         '',
-        '_Some commits are left out: a range was longer than Forgejo lists or could not be compared._',
+        `_Only the newest ${range.length} commits are listed: the range is longer than that._`,
       );
     }
     return `${lines.join('\n')}\n`;
