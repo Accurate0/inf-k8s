@@ -51,6 +51,12 @@
         "access_key_id": "${garage_key.spotify-artwork.id}",
         "read": true,
         "write": true
+      },
+      "spotify-artwork-garage-ui": {
+        "bucket_id": "${garage_bucket.spotify-artwork.id}",
+        "access_key_id": "${var.garage_ui_key_id}",
+        "read": true,
+        "write": false
       }
     },
     "vault_kv_secret_v2": {

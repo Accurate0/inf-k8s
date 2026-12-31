@@ -114,6 +114,12 @@
         "access_key_id": "${garage_key.registry-harbor-storage.id}",
         "read": true,
         "write": true
+      },
+      "registry-harbor-storage-garage-ui": {
+        "bucket_id": "${garage_bucket.registry-harbor-storage.id}",
+        "access_key_id": "${var.garage_ui_key_id}",
+        "read": true,
+        "write": false
       }
     }
   }

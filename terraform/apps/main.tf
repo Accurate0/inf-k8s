@@ -49,3 +49,7 @@ variable "r2_write_permission_group" {
 variable "garage_s3_endpoint" {
   type = string
 }
+
+variable "garage_ui_key_id" {
+  type = string
+}

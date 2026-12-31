@@ -19,4 +19,5 @@ module "apps" {
   cloudflare_account_id     = local.cloudflare_account_id
   r2_write_permission_group = data.cloudflare_account_api_token_permission_groups_list.r2_write.result[0].id
   garage_s3_endpoint        = "http://garage.garage.svc.cluster.local:3900"
+  garage_ui_key_id          = garage_key.garage-ui.id
 }

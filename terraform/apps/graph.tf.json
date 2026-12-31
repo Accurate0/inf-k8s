@@ -20,6 +20,12 @@
         "access_key_id": "${garage_key.graph-supergraph.id}",
         "read": true,
         "write": true
+      },
+      "graph-supergraph-garage-ui": {
+        "bucket_id": "${garage_bucket.graph-supergraph.id}",
+        "access_key_id": "${var.garage_ui_key_id}",
+        "read": true,
+        "write": false
       }
     },
     "vault_kv_secret_v2": {

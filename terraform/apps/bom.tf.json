@@ -51,6 +51,12 @@
         "access_key_id": "${garage_key.bom-images.id}",
         "read": true,
         "write": true
+      },
+      "bom-images-garage-ui": {
+        "bucket_id": "${garage_bucket.bom-images.id}",
+        "access_key_id": "${var.garage_ui_key_id}",
+        "read": true,
+        "write": false
       }
     },
     "vault_kv_secret_v2": {
