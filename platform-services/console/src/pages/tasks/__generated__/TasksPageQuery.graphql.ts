@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<10764f6e3be6a88063dfeadc5b4f4df8>>
+ * @generated SignedSource<<51838b28818cc57dabc75c105122bd85>>
  * @lightSyntaxTransform
  */
 
@@ -11,8 +11,8 @@ import { ConcreteRequest } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
 export type TasksAssigneeKind = "AGENT" | "AUTOMATION" | "USER" | "%future added value";
 export type TasksPriority = "CRITICAL" | "HIGH" | "LOW" | "MEDIUM" | "%future added value";
-export type TasksStatus = "ACTIVE" | "BACKLOG" | "CANCELLED" | "DONE" | "IN_PROGRESS" | "OBSOLETE" | "OUTDATED" | "REVIEW" | "TODO" | "%future added value";
-export type TasksType = "BUG" | "EPIC" | "REFERENCE" | "STORY" | "TASK" | "UPGRADE" | "%future added value";
+export type TasksStatus = "BACKLOG" | "CANCELLED" | "DONE" | "IN_PROGRESS" | "REVIEW" | "TODO" | "%future added value";
+export type TasksType = "BUG" | "EPIC" | "STORY" | "TASK" | "UPGRADE" | "%future added value";
 export type TasksAssigneeInput = {
   kind: TasksAssigneeKind;
   name: string;

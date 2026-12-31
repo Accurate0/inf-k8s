@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<4f5c65e18fde6c9177b2c8718018a7b0>>
+ * @generated SignedSource<<9a78bf0b4c53751fb2ac7dc84da28041>>
  * @lightSyntaxTransform
  */
 
@@ -8,11 +8,13 @@
 // @ts-nocheck
 
 import { ConcreteRequest } from 'relay-runtime';
+export type TasksPageStatus = "ACTIVE" | "OBSOLETE" | "OUTDATED" | "%future added value";
 export type CommandPaletteQuery$variables = {
   apps: boolean;
   flags: boolean;
   nodes: boolean;
   packages: boolean;
+  pages: boolean;
 };
 export type CommandPaletteQuery$data = {
   readonly featureFlags?: ReadonlyArray<{
@@ -37,6 +39,15 @@ export type CommandPaletteQuery$data = {
     readonly description: string;
     readonly id: string;
     readonly name: string;
+  }> | null | undefined;
+  readonly tasksSpaces?: ReadonlyArray<{
+    readonly key: string;
+    readonly pages: ReadonlyArray<{
+      readonly id: string;
+      readonly path: string;
+      readonly status: TasksPageStatus;
+      readonly title: string;
+    }>;
   }> | null | undefined;
 };
 export type CommandPaletteQuery = {
@@ -66,20 +77,66 @@ v3 = {
   "name": "packages"
 },
 v4 = {
+  "defaultValue": null,
+  "kind": "LocalArgument",
+  "name": "pages"
+},
+v5 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "key",
+  "storageKey": null
+},
+v6 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "id",
   "storageKey": null
 },
-v5 = {
+v7 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "path",
+  "storageKey": null
+},
+v8 = {
+  "alias": null,
+  "args": null,
+  "concreteType": "TasksPage",
+  "kind": "LinkedField",
+  "name": "pages",
+  "plural": true,
+  "selections": [
+    (v6/*:: as any*/),
+    (v7/*:: as any*/),
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "title",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "status",
+      "storageKey": null
+    }
+  ],
+  "storageKey": null
+},
+v9 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "name",
   "storageKey": null
 },
-v6 = {
+v10 = {
   "condition": "apps",
   "kind": "Condition",
   "passingValue": true,
@@ -92,8 +149,8 @@ v6 = {
       "name": "fluxApps",
       "plural": true,
       "selections": [
-        (v4/*:: as any*/),
-        (v5/*:: as any*/),
+        (v6/*:: as any*/),
+        (v9/*:: as any*/),
         {
           "alias": null,
           "args": null,
@@ -123,13 +180,7 @@ v6 = {
           "name": "source",
           "plural": false,
           "selections": [
-            {
-              "alias": null,
-              "args": null,
-              "kind": "ScalarField",
-              "name": "path",
-              "storageKey": null
-            }
+            (v7/*:: as any*/)
           ],
           "storageKey": null
         }
@@ -138,14 +189,14 @@ v6 = {
     }
   ]
 },
-v7 = {
+v11 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "roles",
   "storageKey": null
 },
-v8 = {
+v12 = {
   "condition": "flags",
   "kind": "Condition",
   "passingValue": true,
@@ -164,20 +215,14 @@ v8 = {
       "name": "featureFlags",
       "plural": true,
       "selections": [
-        (v4/*:: as any*/),
-        {
-          "alias": null,
-          "args": null,
-          "kind": "ScalarField",
-          "name": "key",
-          "storageKey": null
-        }
+        (v6/*:: as any*/),
+        (v5/*:: as any*/)
       ],
       "storageKey": "featureFlags(includeArchived:false)"
     }
   ]
 },
-v9 = {
+v13 = {
   "condition": "packages",
   "kind": "Condition",
   "passingValue": true,
@@ -190,8 +235,8 @@ v9 = {
       "name": "registryPackages",
       "plural": true,
       "selections": [
-        (v4/*:: as any*/),
-        (v5/*:: as any*/),
+        (v6/*:: as any*/),
+        (v9/*:: as any*/),
         {
           "alias": null,
           "args": null,
@@ -210,13 +255,34 @@ return {
       (v0/*:: as any*/),
       (v1/*:: as any*/),
       (v2/*:: as any*/),
-      (v3/*:: as any*/)
+      (v3/*:: as any*/),
+      (v4/*:: as any*/)
     ],
     "kind": "Fragment",
     "metadata": null,
     "name": "CommandPaletteQuery",
     "selections": [
-      (v6/*:: as any*/),
+      {
+        "condition": "pages",
+        "kind": "Condition",
+        "passingValue": true,
+        "selections": [
+          {
+            "alias": null,
+            "args": null,
+            "concreteType": "TasksSpace",
+            "kind": "LinkedField",
+            "name": "tasksSpaces",
+            "plural": true,
+            "selections": [
+              (v5/*:: as any*/),
+              (v8/*:: as any*/)
+            ],
+            "storageKey": null
+          }
+        ]
+      },
+      (v10/*:: as any*/),
       {
         "condition": "nodes",
         "kind": "Condition",
@@ -230,15 +296,15 @@ return {
             "name": "kubernetesNodes",
             "plural": true,
             "selections": [
-              (v5/*:: as any*/),
-              (v7/*:: as any*/)
+              (v9/*:: as any*/),
+              (v11/*:: as any*/)
             ],
             "storageKey": null
           }
         ]
       },
-      (v8/*:: as any*/),
-      (v9/*:: as any*/)
+      (v12/*:: as any*/),
+      (v13/*:: as any*/)
     ],
     "type": "Query",
     "abstractKey": null
@@ -249,12 +315,34 @@ return {
       (v0/*:: as any*/),
       (v2/*:: as any*/),
       (v1/*:: as any*/),
-      (v3/*:: as any*/)
+      (v3/*:: as any*/),
+      (v4/*:: as any*/)
     ],
     "kind": "Operation",
     "name": "CommandPaletteQuery",
     "selections": [
-      (v6/*:: as any*/),
+      {
+        "condition": "pages",
+        "kind": "Condition",
+        "passingValue": true,
+        "selections": [
+          {
+            "alias": null,
+            "args": null,
+            "concreteType": "TasksSpace",
+            "kind": "LinkedField",
+            "name": "tasksSpaces",
+            "plural": true,
+            "selections": [
+              (v5/*:: as any*/),
+              (v8/*:: as any*/),
+              (v6/*:: as any*/)
+            ],
+            "storageKey": null
+          }
+        ]
+      },
+      (v10/*:: as any*/),
       {
         "condition": "nodes",
         "kind": "Condition",
@@ -268,29 +356,29 @@ return {
             "name": "kubernetesNodes",
             "plural": true,
             "selections": [
-              (v5/*:: as any*/),
-              (v7/*:: as any*/),
-              (v4/*:: as any*/)
+              (v9/*:: as any*/),
+              (v11/*:: as any*/),
+              (v6/*:: as any*/)
             ],
             "storageKey": null
           }
         ]
       },
-      (v8/*:: as any*/),
-      (v9/*:: as any*/)
+      (v12/*:: as any*/),
+      (v13/*:: as any*/)
     ]
   },
   "params": {
-    "cacheID": "274e121a5ca239f7558354ef95057b7b",
+    "cacheID": "4427f678594bfcd2392a058148ade076",
     "id": null,
     "metadata": {},
     "name": "CommandPaletteQuery",
     "operationKind": "query",
-    "text": "query CommandPaletteQuery(\n  $apps: Boolean!\n  $nodes: Boolean!\n  $flags: Boolean!\n  $packages: Boolean!\n) {\n  fluxApps @include(if: $apps) {\n    id\n    name\n    ready\n    reconciling\n    suspended\n    source {\n      path\n    }\n  }\n  kubernetesNodes @include(if: $nodes) {\n    name\n    roles\n    id\n  }\n  featureFlags(includeArchived: false) @include(if: $flags) {\n    id\n    key\n  }\n  registryPackages @include(if: $packages) {\n    id\n    name\n    description\n  }\n}\n"
+    "text": "query CommandPaletteQuery(\n  $apps: Boolean!\n  $nodes: Boolean!\n  $flags: Boolean!\n  $packages: Boolean!\n  $pages: Boolean!\n) {\n  tasksSpaces @include(if: $pages) {\n    key\n    pages {\n      id\n      path\n      title\n      status\n    }\n    id\n  }\n  fluxApps @include(if: $apps) {\n    id\n    name\n    ready\n    reconciling\n    suspended\n    source {\n      path\n    }\n  }\n  kubernetesNodes @include(if: $nodes) {\n    name\n    roles\n    id\n  }\n  featureFlags(includeArchived: false) @include(if: $flags) {\n    id\n    key\n  }\n  registryPackages @include(if: $packages) {\n    id\n    name\n    description\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "5fed6fad948dd8d7856dc95322e5b717";
+(node as any).hash = "83196561f65d69cfb1e0cceafc576c4c";
 
 export default node;

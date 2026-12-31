@@ -35,7 +35,6 @@ import {
   TYPES,
   type TaskType,
   useBoardEvents,
-  WORK_TYPES,
   WRITE,
 } from './task';
 import { PeopleTab } from './PeopleTab';
@@ -111,7 +110,7 @@ function filterOf(filters: Filters, tab: string) {
   return {
     search: filters.search.trim() || null,
     label: filters.label || null,
-    type: filters.type ? [filters.type] : WORK_TYPES.filter((t) => t !== 'EPIC'),
+    type: filters.type ? [filters.type] : TYPES.filter((t) => t !== 'EPIC'),
     assignee: filters.assignee
       ? { kind: kind as 'USER' | 'AGENT' | 'AUTOMATION', name: name.join(':') }
       : null,
@@ -670,7 +669,7 @@ function Board({
               className={inputClass}
             >
               <option value="">All but epics</option>
-              {WORK_TYPES.map((t) => (
+              {TYPES.map((t) => (
                 <option key={t} value={t}>
                   {TYPE_META[t]!.label}
                 </option>
@@ -940,7 +939,7 @@ function NewTask({
                 title,
                 body,
                 type,
-                status: type === 'REFERENCE' ? 'ACTIVE' : status,
+                status,
                 priority,
                 parent: parent || null,
                 dueDate: dueDate || null,
@@ -988,21 +987,19 @@ function NewTask({
           className={cn(inputClass, 'h-auto py-1.5 font-mono text-xs')}
         />
         <div className="flex flex-wrap items-end gap-3">
-          {type !== 'REFERENCE' ? (
-            <Labeled label="Status">
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as Status)}
-                className={inputClass}
-              >
-                {STATUSES.filter((s) => s !== 'CANCELLED').map((s) => (
-                  <option key={s} value={s}>
-                    {STATUS_LABEL[s]}
-                  </option>
-                ))}
-              </select>
-            </Labeled>
-          ) : null}
+          <Labeled label="Status">
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value as Status)}
+              className={inputClass}
+            >
+              {STATUSES.filter((s) => s !== 'CANCELLED').map((s) => (
+                <option key={s} value={s}>
+                  {STATUS_LABEL[s]}
+                </option>
+              ))}
+            </select>
+          </Labeled>
           <Labeled label="Priority">
             <select
               value={priority}

@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Bot,
   Database,
   GitBranch,
@@ -42,6 +43,7 @@ export const SECTIONS: { title: string; items: NavItem[] }[] = [
     title: 'Services',
     items: [
       { label: 'Tasks', to: '/tasks', icon: SquareKanban, scope: 'tasks:task:read' },
+      { label: 'Pages', to: '/pages', icon: BookOpen, scope: 'tasks:task:read' },
       { label: 'WAF', to: '/waf', icon: Shield, scope: 'waf:block:read' },
       { label: 'Feature flags', to: '/flags', icon: ToggleRight, scope: 'feature-flags:flag:read' },
       { label: 'AI Gateway', to: '/ai', icon: Sparkles, scope: 'ai-gateway:usage:read' },

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<8ddbaad5d6b09f2fd355e3aa2ee9d5d1>>
+ * @generated SignedSource<<19fe3e45c197deab0d092f41006f732d>>
  * @lightSyntaxTransform
  */
 
@@ -11,9 +11,10 @@ import { ReaderFragment } from 'relay-runtime';
 export type TasksAssigneeKind = "AGENT" | "AUTOMATION" | "USER" | "%future added value";
 export type TasksEventKind = "ASSIGNED" | "CREATED" | "DEPENDENCY" | "EDITED" | "LINK" | "PARENT" | "STATUS" | "UNASSIGNED" | "%future added value";
 export type TasksLinkKind = "BRANCH" | "COMMIT" | "PR" | "REPO" | "RUN" | "URL" | "%future added value";
+export type TasksPageStatus = "ACTIVE" | "OBSOLETE" | "OUTDATED" | "%future added value";
 export type TasksPriority = "CRITICAL" | "HIGH" | "LOW" | "MEDIUM" | "%future added value";
-export type TasksStatus = "ACTIVE" | "BACKLOG" | "CANCELLED" | "DONE" | "IN_PROGRESS" | "OBSOLETE" | "OUTDATED" | "REVIEW" | "TODO" | "%future added value";
-export type TasksType = "BUG" | "EPIC" | "REFERENCE" | "STORY" | "TASK" | "UPGRADE" | "%future added value";
+export type TasksStatus = "BACKLOG" | "CANCELLED" | "DONE" | "IN_PROGRESS" | "REVIEW" | "TODO" | "%future added value";
+export type TasksType = "BUG" | "EPIC" | "STORY" | "TASK" | "UPGRADE" | "%future added value";
 import { FragmentRefs } from "relay-runtime";
 export type TaskPage_detail$data = {
   readonly applications: ReadonlyArray<{
@@ -86,6 +87,12 @@ export type TaskPage_detail$data = {
     readonly title: string | null | undefined;
     readonly url: string | null | undefined;
   }>;
+  readonly pages: ReadonlyArray<{
+    readonly id: string;
+    readonly path: string;
+    readonly status: TasksPageStatus;
+    readonly title: string;
+  }>;
   readonly parent: {
     readonly ref: string;
     readonly status: TasksStatus;
@@ -134,28 +141,28 @@ v2 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "type",
+  "name": "title",
   "storageKey": null
 },
 v3 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "title",
+  "name": "status",
   "storageKey": null
 },
 v4 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "body",
+  "name": "type",
   "storageKey": null
 },
 v5 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "status",
+  "name": "body",
   "storageKey": null
 },
 v6 = {
@@ -203,8 +210,8 @@ v11 = {
 v12 = [
   (v0/*:: as any*/),
   (v1/*:: as any*/),
-  (v3/*:: as any*/),
-  (v5/*:: as any*/)
+  (v2/*:: as any*/),
+  (v3/*:: as any*/)
 ],
 v13 = {
   "alias": null,
@@ -221,10 +228,31 @@ return {
   "selections": [
     (v0/*:: as any*/),
     (v1/*:: as any*/),
-    (v2/*:: as any*/),
-    (v3/*:: as any*/),
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "TasksPage",
+      "kind": "LinkedField",
+      "name": "pages",
+      "plural": true,
+      "selections": [
+        (v0/*:: as any*/),
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "path",
+          "storageKey": null
+        },
+        (v2/*:: as any*/),
+        (v3/*:: as any*/)
+      ],
+      "storageKey": null
+    },
     (v4/*:: as any*/),
+    (v2/*:: as any*/),
     (v5/*:: as any*/),
+    (v3/*:: as any*/),
     (v6/*:: as any*/),
     {
       "alias": null,
@@ -304,9 +332,9 @@ return {
       "plural": false,
       "selections": [
         (v1/*:: as any*/),
-        (v3/*:: as any*/),
         (v2/*:: as any*/),
-        (v5/*:: as any*/)
+        (v4/*:: as any*/),
+        (v3/*:: as any*/)
       ],
       "storageKey": null
     },
@@ -320,9 +348,9 @@ return {
       "selections": [
         (v0/*:: as any*/),
         (v1/*:: as any*/),
+        (v4/*:: as any*/),
         (v2/*:: as any*/),
         (v3/*:: as any*/),
-        (v5/*:: as any*/),
         (v6/*:: as any*/),
         (v8/*:: as any*/),
         {
@@ -400,7 +428,7 @@ return {
         (v11/*:: as any*/),
         (v1/*:: as any*/),
         (v13/*:: as any*/),
-        (v3/*:: as any*/)
+        (v2/*:: as any*/)
       ],
       "storageKey": null
     },
@@ -427,7 +455,7 @@ return {
           "name": "workflow",
           "storageKey": null
         },
-        (v3/*:: as any*/),
+        (v2/*:: as any*/),
         {
           "alias": null,
           "args": null,
@@ -435,7 +463,7 @@ return {
           "name": "sha",
           "storageKey": null
         },
-        (v5/*:: as any*/),
+        (v3/*:: as any*/),
         {
           "alias": null,
           "args": null,
@@ -470,7 +498,7 @@ return {
           "name": "agent",
           "storageKey": null
         },
-        (v4/*:: as any*/),
+        (v5/*:: as any*/),
         {
           "alias": null,
           "args": null,
@@ -523,6 +551,6 @@ return {
 };
 })();
 
-(node as any).hash = "311604e141472f0a6808c0e96a646c99";
+(node as any).hash = "68c84a0b19098d356d3ac8dc63a08e22";
 
 export default node;

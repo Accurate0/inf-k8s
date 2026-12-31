@@ -25,6 +25,7 @@ import { JanitorPage } from './pages/janitor/JanitorPage';
 import { PackagePage } from './pages/registry/PackagePage';
 import { RegistryPage } from './pages/registry/RegistryPage';
 import { FlagsPage } from './pages/flags/FlagsPage';
+import { PagesPage } from './pages/docs/PagesPage';
 import { isTaskRef } from './pages/tasks/task';
 import type { PopupState } from './pages/tasks/parts';
 import { TaskModal } from './pages/tasks/TaskModal';
@@ -83,9 +84,10 @@ function Pages() {
   const location = useLocation();
   const background = (location.state as PopupState | null)?.background;
   const { pathname } = background ?? location;
-  const section = pathname.startsWith('/apps/')
-    ? pathname.split('/').slice(0, 3).join('/')
-    : pathname;
+  const section =
+    pathname.startsWith('/apps/') || pathname.startsWith('/pages/')
+      ? pathname.split('/').slice(0, 3).join('/')
+      : pathname;
   return (
     <>
       <ErrorBoundary key={section}>
@@ -109,6 +111,7 @@ function Pages() {
             <Route path="/flags/-/:tab" element={<FlagsPage />} />
             <Route path="/flags/:key" element={<FlagRoute />} />
             <Route path="/tasks/:key?" element={<TasksRoute />} />
+            <Route path="/pages/:space?/:slug?/:view?" element={<PagesPage />} />
             <Route path="/waf/:tab?" element={<WafPage />} />
             <Route path="/graph/:tab?" element={<GraphPage />} />
             <Route path="/edge/:tab?" element={<EdgePage />} />

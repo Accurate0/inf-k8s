@@ -1,5 +1,4 @@
 import {
-  BookOpen,
   Bookmark,
   Bug,
   ChevronDown,
@@ -20,13 +19,9 @@ import type { taskBoardEventsSubscription } from './__generated__/taskBoardEvent
 export const READ = 'tasks:task:read';
 export const WRITE = 'tasks:task:write';
 
-const WORK_STATUSES = ['BACKLOG', 'TODO', 'IN_PROGRESS', 'REVIEW', 'DONE', 'CANCELLED'] as const;
+export const STATUSES = ['BACKLOG', 'TODO', 'IN_PROGRESS', 'REVIEW', 'DONE', 'CANCELLED'] as const;
 
-export const REFERENCE_STATUSES = ['ACTIVE', 'OUTDATED', 'OBSOLETE'] as const;
-
-export type Status = (typeof WORK_STATUSES)[number] | (typeof REFERENCE_STATUSES)[number];
-
-export const STATUSES: readonly Status[] = WORK_STATUSES;
+export type Status = (typeof STATUSES)[number];
 
 export const STATUS_LABEL: Record<string, string> = {
   BACKLOG: 'Backlog',
@@ -35,9 +30,6 @@ export const STATUS_LABEL: Record<string, string> = {
   REVIEW: 'Review',
   DONE: 'Done',
   CANCELLED: 'Cancelled',
-  ACTIVE: 'Active',
-  OUTDATED: 'Outdated',
-  OBSOLETE: 'Obsolete',
 };
 
 export const STATUS_DOT: Record<string, string> = {
@@ -47,9 +39,6 @@ export const STATUS_DOT: Record<string, string> = {
   REVIEW: 'bg-warn',
   DONE: 'bg-ok',
   CANCELLED: 'bg-idle/40',
-  ACTIVE: 'bg-ok',
-  OUTDATED: 'bg-warn',
-  OBSOLETE: 'bg-idle/40',
 };
 
 export const STATUS_LOZENGE: Record<string, string> = {
@@ -59,30 +48,12 @@ export const STATUS_LOZENGE: Record<string, string> = {
   REVIEW: 'bg-warn/15 text-warn',
   DONE: 'bg-ok/15 text-ok',
   CANCELLED: 'bg-subtle text-muted line-through',
-  ACTIVE: 'bg-ok/15 text-ok',
-  OUTDATED: 'bg-warn/15 text-warn',
-  OBSOLETE: 'bg-subtle text-muted line-through',
 };
 
-export const isClosed = (status: string) =>
-  status === 'DONE' || status === 'CANCELLED' || status === 'OBSOLETE';
+export const isClosed = (status: string) => status === 'DONE' || status === 'CANCELLED';
 
-export const TYPES = ['TASK', 'BUG', 'STORY', 'EPIC', 'UPGRADE', 'REFERENCE'] as const;
+export const TYPES = ['TASK', 'BUG', 'STORY', 'EPIC', 'UPGRADE'] as const;
 export type TaskType = (typeof TYPES)[number];
-
-export const WORK_TYPES = TYPES.filter((t) => t !== 'REFERENCE');
-
-export const STATUSES_BY_TYPE: Record<TaskType, readonly Status[]> = {
-  TASK: STATUSES,
-  BUG: STATUSES,
-  STORY: STATUSES,
-  EPIC: STATUSES,
-  UPGRADE: STATUSES,
-  REFERENCE: REFERENCE_STATUSES,
-};
-
-export const statusesOf = (type: string): readonly Status[] =>
-  STATUSES_BY_TYPE[type as TaskType] ?? STATUSES;
 
 export const TYPE_META: Record<string, { label: string; icon: LucideIcon; className: string }> = {
   TASK: { label: 'Task', icon: SquareCheck, className: 'bg-sky-500 text-white' },
@@ -90,7 +61,6 @@ export const TYPE_META: Record<string, { label: string; icon: LucideIcon; classN
   STORY: { label: 'Story', icon: Bookmark, className: 'bg-emerald-500 text-white' },
   EPIC: { label: 'Epic', icon: Zap, className: 'bg-violet-500 text-white' },
   UPGRADE: { label: 'Upgrade', icon: CircleArrowUp, className: 'bg-amber-500 text-white' },
-  REFERENCE: { label: 'Reference', icon: BookOpen, className: 'bg-slate-500 text-white' },
 };
 
 export const PRIORITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;

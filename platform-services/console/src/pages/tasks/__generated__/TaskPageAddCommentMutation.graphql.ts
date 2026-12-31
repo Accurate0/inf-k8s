@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<1269fc08776adb79d30b4d73ab5b94ef>>
+ * @generated SignedSource<<eec22f89365855cc398b7c6d27830e7b>>
  * @lightSyntaxTransform
  */
 
@@ -64,28 +64,28 @@ v5 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "type",
+  "name": "title",
   "storageKey": null
 },
 v6 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "title",
+  "name": "status",
   "storageKey": null
 },
 v7 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "body",
+  "name": "type",
   "storageKey": null
 },
 v8 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "status",
+  "name": "body",
   "storageKey": null
 },
 v9 = {
@@ -133,8 +133,8 @@ v14 = {
 v15 = [
   (v3/*:: as any*/),
   (v4/*:: as any*/),
-  (v6/*:: as any*/),
-  (v8/*:: as any*/)
+  (v5/*:: as any*/),
+  (v6/*:: as any*/)
 ],
 v16 = {
   "alias": null,
@@ -192,10 +192,31 @@ return {
         "selections": [
           (v3/*:: as any*/),
           (v4/*:: as any*/),
-          (v5/*:: as any*/),
-          (v6/*:: as any*/),
+          {
+            "alias": null,
+            "args": null,
+            "concreteType": "TasksPage",
+            "kind": "LinkedField",
+            "name": "pages",
+            "plural": true,
+            "selections": [
+              (v3/*:: as any*/),
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "path",
+                "storageKey": null
+              },
+              (v5/*:: as any*/),
+              (v6/*:: as any*/)
+            ],
+            "storageKey": null
+          },
           (v7/*:: as any*/),
+          (v5/*:: as any*/),
           (v8/*:: as any*/),
+          (v6/*:: as any*/),
           (v9/*:: as any*/),
           {
             "alias": null,
@@ -276,9 +297,9 @@ return {
             "plural": false,
             "selections": [
               (v4/*:: as any*/),
-              (v6/*:: as any*/),
               (v5/*:: as any*/),
-              (v8/*:: as any*/),
+              (v7/*:: as any*/),
+              (v6/*:: as any*/),
               (v3/*:: as any*/)
             ],
             "storageKey": null
@@ -293,9 +314,9 @@ return {
             "selections": [
               (v3/*:: as any*/),
               (v4/*:: as any*/),
+              (v7/*:: as any*/),
               (v5/*:: as any*/),
               (v6/*:: as any*/),
-              (v8/*:: as any*/),
               (v9/*:: as any*/),
               (v11/*:: as any*/),
               {
@@ -373,7 +394,7 @@ return {
               (v14/*:: as any*/),
               (v4/*:: as any*/),
               (v16/*:: as any*/),
-              (v6/*:: as any*/)
+              (v5/*:: as any*/)
             ],
             "storageKey": null
           },
@@ -400,7 +421,7 @@ return {
                 "name": "workflow",
                 "storageKey": null
               },
-              (v6/*:: as any*/),
+              (v5/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -408,7 +429,7 @@ return {
                 "name": "sha",
                 "storageKey": null
               },
-              (v8/*:: as any*/),
+              (v6/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -443,7 +464,7 @@ return {
                 "name": "agent",
                 "storageKey": null
               },
-              (v7/*:: as any*/),
+              (v8/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -496,12 +517,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "9892b38e3df1bf605ae14380817a98dd",
+    "cacheID": "680007e68628a89fa24af7dd2ed5d32e",
     "id": null,
     "metadata": {},
     "name": "TaskPageAddCommentMutation",
     "operationKind": "mutation",
-    "text": "mutation TaskPageAddCommentMutation(\n  $ref: String!\n  $body: String!\n) {\n  tasksAddComment(ref: $ref, body: $body) {\n    ...TaskPage_detail\n    id\n  }\n}\n\nfragment TaskPage_detail on TasksTask {\n  id\n  ref\n  type\n  title\n  body\n  status\n  priority\n  labels\n  applications {\n    name\n    deleted\n  }\n  blocked\n  dueDate\n  estimate\n  createdBy\n  createdAt\n  updatedAt\n  board {\n    key\n    name\n    id\n  }\n  parent {\n    ref\n    title\n    type\n    status\n    id\n  }\n  children {\n    id\n    ref\n    type\n    title\n    status\n    priority\n    estimate\n    assignees {\n      kind\n      name\n    }\n  }\n  assignees {\n    kind\n    name\n    assignedBy\n    assignedAt\n  }\n  blockedBy {\n    id\n    ref\n    title\n    status\n  }\n  blocking {\n    id\n    ref\n    title\n    status\n  }\n  links {\n    id\n    kind\n    ref\n    url\n    title\n  }\n  workflowRuns {\n    id\n    number\n    workflow\n    title\n    sha\n    status\n    startedAt\n    url\n  }\n  comments {\n    id\n    author\n    agent\n    body\n    editable\n    createdAt\n    updatedAt\n  }\n  events(first: 100) {\n    id\n    kind\n    actor\n    detail\n    createdAt\n  }\n}\n"
+    "text": "mutation TaskPageAddCommentMutation(\n  $ref: String!\n  $body: String!\n) {\n  tasksAddComment(ref: $ref, body: $body) {\n    ...TaskPage_detail\n    id\n  }\n}\n\nfragment TaskPage_detail on TasksTask {\n  id\n  ref\n  pages {\n    id\n    path\n    title\n    status\n  }\n  type\n  title\n  body\n  status\n  priority\n  labels\n  applications {\n    name\n    deleted\n  }\n  blocked\n  dueDate\n  estimate\n  createdBy\n  createdAt\n  updatedAt\n  board {\n    key\n    name\n    id\n  }\n  parent {\n    ref\n    title\n    type\n    status\n    id\n  }\n  children {\n    id\n    ref\n    type\n    title\n    status\n    priority\n    estimate\n    assignees {\n      kind\n      name\n    }\n  }\n  assignees {\n    kind\n    name\n    assignedBy\n    assignedAt\n  }\n  blockedBy {\n    id\n    ref\n    title\n    status\n  }\n  blocking {\n    id\n    ref\n    title\n    status\n  }\n  links {\n    id\n    kind\n    ref\n    url\n    title\n  }\n  workflowRuns {\n    id\n    number\n    workflow\n    title\n    sha\n    status\n    startedAt\n    url\n  }\n  comments {\n    id\n    author\n    agent\n    body\n    editable\n    createdAt\n    updatedAt\n  }\n  events(first: 100) {\n    id\n    kind\n    actor\n    detail\n    createdAt\n  }\n}\n"
   }
 };
 })();

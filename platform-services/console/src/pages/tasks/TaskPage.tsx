@@ -1,9 +1,9 @@
 import { Bot, ChevronRight, Link2, Lock, Pencil, Trash2, User, X, Zap } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useState } from 'react';
-import Markdown from 'react-markdown';
 import { graphql, useFragment, useLazyLoadQuery } from 'react-relay';
-import { NavLink } from 'react-router';
+import { Navigate, NavLink } from 'react-router';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { Prose } from '@/components/Prose';
 import { Button, Card, Empty, External, Pill, Tag } from '@/components/ui';
 import { useAction } from '@/lib/action';
 import { cn } from '@/lib/cn';
@@ -43,6 +43,8 @@ import {
   TaskLink,
   TypeIcon,
 } from './parts';
+import { LinkedPages } from '../docs/LinkedPages';
+import { pagePath } from '../docs/page';
 import { AppPicker } from './AppPicker';
 import { TaskPicker } from './TaskPicker';
 import {
@@ -53,8 +55,8 @@ import {
   type Priority,
   PRIORITY_META,
   STATUS_LABEL,
+  STATUSES,
   type Status,
-  statusesOf,
   TYPE_META,
   TYPES,
   type TaskType,
@@ -66,6 +68,12 @@ const detailFragment = graphql`
   fragment TaskPage_detail on TasksTask {
     id
     ref
+    pages {
+      id
+      path
+      title
+      status
+    }
     type
     title
     body
@@ -281,6 +289,9 @@ export function TaskPage({ taskRef, actions }: { taskRef: string; actions?: Reac
           }
           ...TaskPage_detail
         }
+        legacyPage: tasksPage(page: $ref) {
+          path
+        }
       }
     `,
     { ref: taskRef },
@@ -289,6 +300,9 @@ export function TaskPage({ taskRef, actions }: { taskRef: string; actions?: Reac
 
   if (!data.tasksBoards) {
     return <NoAccess />;
+  }
+  if (!data.tasksTask && data.legacyPage) {
+    return <Navigate replace to={pagePath(data.legacyPage.path)} />;
   }
   if (!data.tasksTask) {
     return (
@@ -418,6 +432,12 @@ function DetailView({
             blocking={task.blocking}
           />
           <Links taskRef={task.ref} links={task.links} />
+          <LinkedPages
+            taskRef={task.ref}
+            space={task.board.key}
+            pages={task.pages}
+            onChange={refresh}
+          />
           {task.workflowRuns?.length ? <Runs runs={task.workflowRuns} /> : null}
         </aside>
       </div>
@@ -442,7 +462,7 @@ function StatusPicker({ task }: { task: Detail }) {
           }
           className={cn(inputClass, 'font-medium')}
         >
-          {statusesOf(task.type).map((status) => (
+          {STATUSES.map((status) => (
             <option key={status} value={status}>
               {STATUS_LABEL[status]}
             </option>
@@ -517,22 +537,6 @@ function Body({ taskRef, body }: { taskRef: string; body: string }) {
     </section>
   );
 }
-
-const Prose = ({ text, className }: { text: string; className?: string }) => (
-  <div
-    className={cn(
-      'space-y-2 text-sm leading-relaxed break-words',
-      '[&_a]:text-accent [&_a]:underline [&_code]:rounded [&_code]:bg-subtle [&_code]:px-1 [&_code]:font-mono [&_code]:text-xs',
-      '[&_h1]:text-base [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-medium',
-      '[&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5',
-      '[&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-subtle [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:p-0',
-      '[&_blockquote]:border-l-2 [&_blockquote]:border-line [&_blockquote]:pl-3 [&_blockquote]:text-muted',
-      className,
-    )}
-  >
-    <Markdown>{text}</Markdown>
-  </div>
-);
 
 function Children({ task }: { task: Detail }) {
   const done = task.children.filter((child) => isClosed(child.status)).length;
@@ -1036,7 +1040,7 @@ function ParentField({
   );
 }
 
-function Labels({
+export function Labels({
   labels,
   disabled,
   onChange,
@@ -1093,7 +1097,7 @@ function Labels({
   );
 }
 
-function Applications({
+export function Applications({
   applications,
   disabled,
   onChange,

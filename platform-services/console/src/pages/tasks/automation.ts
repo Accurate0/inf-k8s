@@ -66,19 +66,9 @@ export const actionFits = (type: string, trigger: string) =>
 
 export const ACTION_TYPES = Object.keys(ACTION_LABEL);
 
-export const STATUS_VALUES = [
-  'BACKLOG',
-  'TODO',
-  'IN_PROGRESS',
-  'REVIEW',
-  'DONE',
-  'CANCELLED',
-  'ACTIVE',
-  'OUTDATED',
-  'OBSOLETE',
-];
+export const STATUS_VALUES = ['BACKLOG', 'TODO', 'IN_PROGRESS', 'REVIEW', 'DONE', 'CANCELLED'];
 export const PRIORITY_VALUES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
-export const TYPE_VALUES = ['TASK', 'BUG', 'STORY', 'EPIC', 'UPGRADE', 'REFERENCE'];
+export const TYPE_VALUES = ['TASK', 'BUG', 'STORY', 'EPIC', 'UPGRADE'];
 
 export const splitList = (text: string) =>
   text

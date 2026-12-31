@@ -1,15 +1,16 @@
-import { Search } from 'lucide-react';
+import { BookOpen, Search } from 'lucide-react';
 import { Suspense, useDeferredValue, useEffect, useState } from 'react';
 import { graphql, useLazyLoadQuery } from 'react-relay';
-import { useSearchParams } from 'react-router';
+import { NavLink, useSearchParams } from 'react-router';
 import { Card, Empty, Spinner } from '@/components/ui';
 import { ago } from '@/lib/format';
 import { inputClass } from '../flags/flags';
 import type { SearchTabQuery, TasksStatus } from './__generated__/SearchTabQuery.graphql';
+import { PageStatusLozenge } from '../docs/status';
 import { StatusLozenge, TaskLink, TypeIcon } from './parts';
 import { TYPE_META, TYPES, type TaskType } from './task';
 
-const OPEN: TasksStatus[] = ['BACKLOG', 'TODO', 'IN_PROGRESS', 'REVIEW', 'ACTIVE', 'OUTDATED'];
+const OPEN: TasksStatus[] = ['BACKLOG', 'TODO', 'IN_PROGRESS', 'REVIEW'];
 
 const FIELD_LABEL: Record<string, string> = {
   REF: 'ref',
@@ -56,7 +57,7 @@ export function SearchTab({ board }: { board: string }) {
             autoFocus
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder='Search tasks, comments and references: "phrase", -exclude, or'
+            placeholder='Search tasks, comments and pages: "phrase", -exclude, or'
             className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
           />
         </label>
@@ -98,7 +99,7 @@ export function SearchTab({ board }: { board: string }) {
       ) : (
         <Card>
           <Empty>
-            Search every task on the board, done ones, comments and reference pages included.
+            Search every task on the board, done ones and comments included, and the board's pages.
           </Empty>
         </Card>
       )}
@@ -143,12 +144,22 @@ function Results({
               }
             }
             node {
-              id
-              ref
-              type
-              title
-              status
-              updatedAt
+              __typename
+              ... on TasksTask {
+                id
+                ref
+                type
+                title
+                status
+                updatedAt
+              }
+              ... on TasksPage {
+                id
+                path
+                title
+                pageStatus: status
+                updatedAt
+              }
             }
           }
         }
@@ -174,42 +185,77 @@ function Results({
         {data.tasksSearch!.totalCount > edges.length ? `, showing the best ${edges.length}` : ''}
       </p>
       <ul className="divide-y divide-line rounded-md border border-line bg-panel">
-        {edges.map(({ node, matches }) => (
-          <li key={node.id}>
-            <TaskLink
-              to={`/tasks/${node.ref}`}
-              className="block space-y-1.5 px-4 py-3 hover:bg-subtle/60"
-            >
-              <div className="flex items-center gap-2 text-sm">
-                <TypeIcon type={node.type} />
-                <span className="font-mono text-xs text-muted">{node.ref}</span>
-                <span className="truncate font-medium">
-                  <Highlighted match={matches.find((m) => m.field === 'TITLE')} text={node.title} />
+        {edges.map(({ node, matches }) => {
+          if (node.__typename === '%other') {
+            return null;
+          }
+
+          const snippets = matches
+            .filter((match) => match.field === 'BODY' || match.field === 'COMMENT')
+            .map((match) => (
+              <p key={match.field} className="text-xs text-muted">
+                <span className="mr-1.5 font-medium text-fg/70">
+                  {match.comment
+                    ? `comment by ${match.comment.agent ? `${match.comment.author}/${match.comment.agent}` : match.comment.author}`
+                    : node.__typename === 'TasksPage'
+                      ? 'page'
+                      : FIELD_LABEL[match.field]}
                 </span>
-                <StatusLozenge status={node.status} />
-                <span className="ml-auto shrink-0 text-xs text-muted">{ago(node.updatedAt)}</span>
-              </div>
-              {matches
-                .filter((match) => match.field === 'BODY' || match.field === 'COMMENT')
-                .map((match) => (
-                  <p key={match.field} className="text-xs text-muted">
-                    <span className="mr-1.5 font-medium text-fg/70">
-                      {match.comment
-                        ? `comment by ${match.comment.agent ? `${match.comment.author}/${match.comment.agent}` : match.comment.author}`
-                        : FIELD_LABEL[match.field]}
+                <Highlighted match={match} text={match.snippet} />
+              </p>
+            ));
+          const title = matches.find((m) => m.field === 'TITLE');
+
+          if (node.__typename === 'TasksPage') {
+            return (
+              <li key={node.id}>
+                <NavLink
+                  to={`/pages/${node.path}`}
+                  className="block space-y-1.5 px-4 py-3 hover:bg-subtle/60"
+                >
+                  <div className="flex items-center gap-2 text-sm">
+                    <BookOpen className="size-4 text-muted" />
+                    <span className="font-mono text-xs text-muted">{node.path}</span>
+                    <span className="truncate font-medium">
+                      <Highlighted match={title} text={node.title} />
                     </span>
-                    <Highlighted match={match} text={match.snippet} />
-                  </p>
-                ))}
-            </TaskLink>
-          </li>
-        ))}
+                    <PageStatusLozenge status={node.pageStatus} />
+                    <span className="ml-auto shrink-0 text-xs text-muted">
+                      {ago(node.updatedAt)}
+                    </span>
+                  </div>
+                  {snippets}
+                </NavLink>
+              </li>
+            );
+          }
+
+          return (
+            <li key={node.id}>
+              <TaskLink
+                to={`/tasks/${node.ref}`}
+                className="block space-y-1.5 px-4 py-3 hover:bg-subtle/60"
+              >
+                <div className="flex items-center gap-2 text-sm">
+                  <TypeIcon type={node.type} />
+                  <span className="font-mono text-xs text-muted">{node.ref}</span>
+                  <span className="truncate font-medium">
+                    <Highlighted match={title} text={node.title} />
+                  </span>
+                  <StatusLozenge status={node.status} />
+                  <span className="ml-auto shrink-0 text-xs text-muted">{ago(node.updatedAt)}</span>
+                </div>
+                {snippets}
+              </TaskLink>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
 }
 
-function Highlighted({
+export function Highlighted({
   match,
   text,
 }: {

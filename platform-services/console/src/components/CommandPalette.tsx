@@ -1,5 +1,6 @@
 import {
   AppWindow,
+  FileText,
   CornerDownLeft,
   ExternalLink,
   LayoutGrid,
@@ -161,7 +162,17 @@ function Remote({
         $nodes: Boolean!
         $flags: Boolean!
         $packages: Boolean!
+        $pages: Boolean!
       ) {
+        tasksSpaces @include(if: $pages) {
+          key
+          pages {
+            id
+            path
+            title
+            status
+          }
+        }
         fluxApps @include(if: $apps) {
           id
           name
@@ -192,6 +203,7 @@ function Remote({
       nodes: scopes.has('kubernetes:node:read'),
       flags: scopes.has('feature-flags:flag:read'),
       packages: scopes.has('registry:package:read'),
+      pages: scopes.has('tasks:task:read'),
     },
     { fetchPolicy: 'store-and-network' },
   );
@@ -244,7 +256,21 @@ function Remote({
       to: `/registry/${pkg.name}`,
     }));
 
-    return [...apps, ...staticItems, ...nodes, ...flags, ...packages, ...appTabs];
+    const pages = (data.tasksSpaces ?? []).flatMap((space) =>
+      space.pages
+        .filter((page) => page.status !== 'OBSOLETE')
+        .map((page) => ({
+          id: `doc:${page.id}`,
+          label: page.title,
+          hint: page.path,
+          group: 'Docs',
+          icon: FileText,
+          to: `/pages/${page.path}`,
+          keywords: page.path,
+        })),
+    );
+
+    return [...apps, ...staticItems, ...nodes, ...flags, ...packages, ...pages, ...appTabs];
   }, [data, staticItems]);
 
   return <Results query={query} items={items} close={close} />;
