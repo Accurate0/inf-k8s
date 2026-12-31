@@ -6,9 +6,11 @@ import {
   desc,
   eq,
   exists,
+  getTableColumns,
   notExists,
   ilike,
   inArray,
+  lte,
   ne,
   notInArray,
   or,
@@ -215,6 +217,13 @@ export interface NewLink {
   ref: string;
   url?: string | null;
   title?: string | null;
+}
+
+export interface TaskPage {
+  tasks: TaskView[];
+  offset: number;
+  total: number;
+  more: boolean;
 }
 
 export interface UserChanges {
@@ -754,18 +763,13 @@ export class Store {
     return conditions;
   }
 
-  async list(
+  async #listing(
     filter: Filter,
     caller: Caller,
-    first: number,
-    after?: string | null,
-  ): Promise<{ tasks: TaskView[]; offset: number; total: number; more: boolean }> {
-    const limit = Math.min(Math.max(first, 1), MAX_PAGE);
-    const offset = decodeCursor(after);
-
+  ): Promise<{ where: SQL | undefined; order: SQL[] } | undefined> {
     const conditions = await this.#conditions(filter, caller);
     if (!conditions) {
-      return { tasks: [], offset, total: 0, more: false };
+      return undefined;
     }
     if (!filter.type?.length) {
       conditions.push(ne(tasks.type, 'reference'));
@@ -783,14 +787,34 @@ export class Store {
       conditions.push(or(...matches));
     }
 
-    const where = and(...conditions);
     const order = [asc(tasks.rank), asc(tasks.createdAt), asc(tasks.id)];
+    return {
+      where: and(...conditions),
+      order: exact ? [desc(sql`${exact}`), ...order] : order,
+    };
+  }
+
+  async list(
+    filter: Filter,
+    caller: Caller,
+    first: number,
+    after?: string | null,
+  ): Promise<TaskPage> {
+    const limit = Math.min(Math.max(first, 1), MAX_PAGE);
+    const offset = decodeCursor(after);
+
+    const listing = await this.#listing(filter, caller);
+    if (!listing) {
+      return { tasks: [], offset, total: 0, more: false };
+    }
+
+    const { where, order } = listing;
     const [rows, [total]] = await Promise.all([
       this.#db
         .select()
         .from(tasks)
         .where(where)
-        .orderBy(...(exact ? [desc(sql`${exact}`), ...order] : order))
+        .orderBy(...order)
         .limit(limit + 1)
         .offset(offset),
       this.#db.select({ count: count() }).from(tasks).where(where),
@@ -802,6 +826,50 @@ export class Store {
       total: total?.count ?? 0,
       more: rows.length > limit,
     };
+  }
+
+  async listByStatus(
+    filter: Omit<Filter, 'status'>,
+    statuses: Status[],
+    caller: Caller,
+    first: number,
+  ): Promise<Map<Status, TaskPage>> {
+    const limit = Math.min(Math.max(first, 1), MAX_PAGE);
+    const pages = new Map<Status, TaskPage>(
+      statuses.map((status) => [status, { tasks: [], offset: 0, total: 0, more: false }]),
+    );
+
+    const listing = await this.#listing({ ...filter, status: statuses }, caller);
+    if (!listing) {
+      return pages;
+    }
+
+    const ranked = this.#db
+      .select({
+        ...getTableColumns(tasks),
+        position:
+          sql<number>`(row_number() over (partition by ${tasks.status} order by ${sql.join(listing.order, sql`, `)}))::int`.as(
+            'position',
+          ),
+        total: sql<number>`(count(*) over (partition by ${tasks.status}))::int`.as('total'),
+      })
+      .from(tasks)
+      .where(listing.where)
+      .as('ranked');
+    const rows = await this.#db
+      .select()
+      .from(ranked)
+      .where(lte(ranked.position, limit))
+      .orderBy(asc(ranked.position));
+
+    const views = await this.#hydrate(rows.map(({ position: _, total: __, ...row }) => row));
+    for (const [index, view] of views.entries()) {
+      const page = pages.get(view.status)!;
+      page.tasks.push(view);
+      page.total = rows[index]!.total;
+      page.more = page.total > limit;
+    }
+    return pages;
   }
 
   async search(

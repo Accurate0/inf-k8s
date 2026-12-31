@@ -388,3 +388,55 @@ test('board subscriptions push each committed change', { skip }, async () => {
 
   await stream.return!();
 });
+
+test('status columns of one request load in a single call', { skip }, async (t) => {
+  for (const [title, status] of [
+    ['one', 'TODO'],
+    ['two', 'TODO'],
+    ['three', 'IN_PROGRESS'],
+  ]) {
+    await graphql(CREATE, { input: { board: 'k8s', title, status } });
+  }
+
+  const calls = t.mock.method(env.store, 'listByStatus');
+  const found = await graphql(`
+    fragment column on TasksTaskConnection {
+      totalCount
+      edges {
+        node {
+          title
+        }
+      }
+      pageInfo {
+        hasNextPage
+      }
+    }
+    {
+      todo: tasksTasks(filter: { board: "k8s", status: [TODO] }, first: 1) {
+        ...column
+      }
+      inProgress: tasksTasks(filter: { board: "k8s", status: [IN_PROGRESS] }, first: 1) {
+        ...column
+      }
+      done: tasksTasks(filter: { board: "k8s", status: [DONE] }, first: 1) {
+        ...column
+      }
+      searched: tasksTasks(filter: { board: "k8s", status: [TODO], search: "two" }, first: 1) {
+        ...column
+      }
+    }
+  `);
+
+  const column = (title: string | null, totalCount: number, hasNextPage: boolean) => ({
+    totalCount,
+    edges: title ? [{ node: { title } }] : [],
+    pageInfo: { hasNextPage },
+  });
+  assert.deepEqual(found.body.data, {
+    todo: column('one', 2, true),
+    inProgress: column('three', 1, false),
+    done: column(null, 0, false),
+    searched: column('two', 1, false),
+  });
+  assert.equal(calls.mock.callCount(), 2);
+});

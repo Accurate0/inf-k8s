@@ -263,6 +263,31 @@ test('search matches refs first, and filters by application', { skip }, async ()
   );
 });
 
+test('listing by status gives each status its own page', { skip }, async () => {
+  for (const title of ['a', 'b', 'c']) {
+    await add(title);
+  }
+  await add('mentions 5');
+  await add('newest', { status: 'in_progress' });
+  await add('manual', { type: 'reference' });
+
+  const capped = await env.store.list({ board: 'k8s' }, me, 2);
+  assert.ok(capped.tasks.every((task) => task.status === 'todo'));
+
+  const statuses = ['todo', 'in_progress', 'review'] as const;
+  for (const filter of [{ board: 'k8s' }, { board: 'k8s', search: '5' }, { board: 'nope' }]) {
+    for (const first of [1, 2, 50]) {
+      const pages = await env.store.listByStatus(filter, [...statuses], me, first);
+      for (const status of statuses) {
+        assert.deepEqual(
+          pages.get(status),
+          await env.store.list({ ...filter, status: [status] }, me, first),
+        );
+      }
+    }
+  }
+});
+
 test('moving ranks between neighbours without logging history', { skip }, async () => {
   const titles = async () =>
     (await env.store.list({ board: 'k8s' }, me, 50)).tasks.map((task) => task.title);

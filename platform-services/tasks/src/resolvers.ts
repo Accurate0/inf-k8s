@@ -3,6 +3,7 @@ import type { Engine } from './automations/engine.ts';
 import type { AutomationInput, Automations } from './automations/repo.ts';
 import { checkDefinition, TRIGGERS, type Trigger } from './automations/rules.ts';
 import type { BoardEvent, Bus } from './bus.ts';
+import { taskLists } from './loaders.ts';
 import type { Context, Resolvers } from './schema.ts';
 import { forgejoTarget } from './links.ts';
 import {
@@ -229,6 +230,13 @@ export function resolvers(store: Store, bus: Bus, services?: AutomationServices)
     }
   };
 
+  const loaders = new WeakMap<Context, ReturnType<typeof taskLists>>();
+  const lists = (context: Context) => {
+    const loader = loaders.get(context) ?? taskLists(store, caller(context));
+    loaders.set(context, loader);
+    return loader;
+  };
+
   return {
     Query: {
       tasksBoards: async () => (await store.boards()).map(board),
@@ -257,7 +265,10 @@ export function resolvers(store: Store, bus: Bus, services?: AutomationServices)
           type: args.filter.type?.map((type) => lower<TaskType>(type)),
           assignee: assigneeRef(args.filter.assignee),
         };
-        const page = await store.list(filter, caller(context), args.first, args.after);
+        const page =
+          filter.status?.length === 1 && !args.after
+            ? await lists(context).load({ filter, first: args.first })
+            : await store.list(filter, caller(context), args.first, args.after);
         return {
           edges: page.tasks.map((view, index) => ({
             cursor: store.cursor(page.offset + index + 1),
