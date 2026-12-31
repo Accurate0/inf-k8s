@@ -175,6 +175,38 @@ export const taskCardFragment = graphql`
   }
 `;
 
+export const taskColumnFragment = graphql`
+  fragment task_column on TasksTaskConnection {
+    totalCount
+    edges {
+      node {
+        id
+        ref
+        type
+        title
+        status
+        priority
+        labels
+        rank
+        estimate
+        dueDate
+        updatedAt
+        blocked
+        parent {
+          ref
+          title
+          type
+        }
+        assignees {
+          kind
+          name
+        }
+        ...task_card
+      }
+    }
+  }
+`;
+
 export function useBoardEvents(board: string | undefined, onStructure: () => void) {
   const config = useMemo<GraphQLSubscriptionConfig<taskBoardEventsSubscription>>(
     () => ({

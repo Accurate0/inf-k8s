@@ -102,14 +102,13 @@ export interface Filters {
 
 const NO_FILTERS: Filters = { search: '', assignee: '', label: '', type: '' };
 
-function filterOf(board: string, filters: Filters, tab: string) {
+function filterOf(filters: Filters, tab: string) {
   if (tab !== 'board') {
-    return { board };
+    return { search: null, label: null, type: null, assignee: null };
   }
 
   const [kind, ...name] = filters.assignee.split(':');
   return {
-    board,
     search: filters.search.trim() || null,
     label: filters.label || null,
     type: filters.type ? [filters.type] : WORK_TYPES.filter((t) => t !== 'EPIC'),
@@ -146,7 +145,7 @@ export function TasksPage({ board }: { board?: string }) {
     () => ({
       board: board ?? '',
       hasBoard: Boolean(board),
-      filter: filterOf(board ?? '', filters, tab),
+      ...filterOf(filters, tab),
     }),
     [board, filters, tab],
   );
@@ -154,7 +153,14 @@ export function TasksPage({ board }: { board?: string }) {
 
   const data = useLazyLoadQuery<TasksPageQuery>(
     graphql`
-      query TasksPageQuery($board: String!, $hasBoard: Boolean!, $filter: TasksFilter!) {
+      query TasksPageQuery(
+        $board: String!
+        $hasBoard: Boolean!
+        $search: String
+        $label: String
+        $type: [TasksType!]
+        $assignee: TasksAssigneeInput
+      ) {
         tasksUsers(includeDisabled: true) {
           kind
           name
@@ -175,7 +181,7 @@ export function TasksPage({ board }: { board?: string }) {
             name
           }
         }
-        epics: tasksTasks(filter: { board: $board, type: [EPIC] }, first: 500)
+        epics: tasksTasks(filter: { board: $board, type: [EPIC] }, first: 200)
           @include(if: $hasBoard) {
           edges {
             node {
@@ -185,34 +191,83 @@ export function TasksPage({ board }: { board?: string }) {
             }
           }
         }
-        tasksTasks(filter: $filter, first: 500) @include(if: $hasBoard) {
-          totalCount
-          edges {
-            node {
-              id
-              ref
-              type
-              title
-              status
-              priority
-              labels
-              rank
-              estimate
-              dueDate
-              updatedAt
-              blocked
-              parent {
-                ref
-                title
-                type
-              }
-              assignees {
-                kind
-                name
-              }
-              ...task_card
-            }
+        backlog: tasksTasks(
+          filter: {
+            board: $board
+            status: [BACKLOG]
+            search: $search
+            label: $label
+            type: $type
+            assignee: $assignee
           }
+          first: 200
+        ) @include(if: $hasBoard) {
+          ...task_column @relay(mask: false)
+        }
+        todo: tasksTasks(
+          filter: {
+            board: $board
+            status: [TODO]
+            search: $search
+            label: $label
+            type: $type
+            assignee: $assignee
+          }
+          first: 200
+        ) @include(if: $hasBoard) {
+          ...task_column @relay(mask: false)
+        }
+        inProgress: tasksTasks(
+          filter: {
+            board: $board
+            status: [IN_PROGRESS]
+            search: $search
+            label: $label
+            type: $type
+            assignee: $assignee
+          }
+          first: 200
+        ) @include(if: $hasBoard) {
+          ...task_column @relay(mask: false)
+        }
+        review: tasksTasks(
+          filter: {
+            board: $board
+            status: [REVIEW]
+            search: $search
+            label: $label
+            type: $type
+            assignee: $assignee
+          }
+          first: 200
+        ) @include(if: $hasBoard) {
+          ...task_column @relay(mask: false)
+        }
+        done: tasksTasks(
+          filter: {
+            board: $board
+            status: [DONE]
+            search: $search
+            label: $label
+            type: $type
+            assignee: $assignee
+          }
+          first: 200
+        ) @include(if: $hasBoard) {
+          ...task_column @relay(mask: false)
+        }
+        cancelled: tasksTasks(
+          filter: {
+            board: $board
+            status: [CANCELLED]
+            search: $search
+            label: $label
+            type: $type
+            assignee: $assignee
+          }
+          first: 200
+        ) @include(if: $hasBoard) {
+          ...task_column @relay(mask: false)
         }
       }
     `,
@@ -250,13 +305,29 @@ export function TasksPage({ board }: { board?: string }) {
     );
   }
 
+  const loaded = {
+    BACKLOG: data.backlog,
+    TODO: data.todo,
+    IN_PROGRESS: data.inProgress,
+    REVIEW: data.review,
+    DONE: data.done,
+    CANCELLED: data.cancelled,
+  };
+  const pages = Object.entries(loaded);
+  const tasks = new Map(
+    pages.flatMap(([, page]) => page?.edges.map(({ node }) => [node.id, node] as const) ?? []),
+  );
+  const hidden = Object.fromEntries(
+    pages.map(([status, page]) => [status, page ? page.totalCount - page.edges.length : 0]),
+  );
+
   return (
     <Board
       board={current}
       boards={data.tasksBoards}
       users={data.tasksUsers ?? []}
-      tasks={data.tasksTasks?.edges.map((edge) => edge.node) ?? []}
-      total={data.tasksTasks?.totalCount ?? 0}
+      tasks={[...tasks.values()]}
+      hidden={hidden}
       epics={data.epics?.edges.map((edge) => edge.node) ?? []}
       labels={data.tasksBoard?.labels ?? []}
       assigned={data.tasksBoard?.assignees ?? []}
@@ -273,7 +344,7 @@ export function TasksPage({ board }: { board?: string }) {
 
 type BoardUser = NonNullable<TasksPageQuery['response']['tasksUsers']>[number];
 
-type BoardTask = NonNullable<TasksPageQuery['response']['tasksTasks']>['edges'][number]['node'];
+type BoardTask = NonNullable<TasksPageQuery['response']['todo']>['edges'][number]['node'];
 
 type Epic = NonNullable<TasksPageQuery['response']['epics']>['edges'][number]['node'];
 
@@ -361,7 +432,7 @@ function Board({
   boards,
   users,
   tasks,
-  total,
+  hidden,
   epics,
   labels,
   assigned,
@@ -377,7 +448,7 @@ function Board({
   boards: readonly { key: string; name: string }[];
   users: readonly BoardUser[];
   tasks: readonly BoardTask[];
-  total: number;
+  hidden: Partial<Record<string, number>>;
   epics: readonly Epic[];
   labels: readonly string[];
   assigned: readonly { kind: string; name: string }[];
@@ -410,6 +481,8 @@ function Board({
   }, [users, assigned]);
   const columns = STATUSES.filter((status) => cancelled || status !== 'CANCELLED');
   const lanes = lanesOf(group, shown, epics);
+  const visible = shown.filter((task) => columns.includes(task.status as Status)).length;
+  const missing = columns.reduce((sum, status) => sum + (hidden[status] ?? 0), 0);
 
   const endDrag = () => {
     setDragging(null);
@@ -654,9 +727,9 @@ function Board({
               />
               Cancelled
             </label>
-            {total > tasks.length ? (
+            {missing ? (
               <span className="text-sm text-muted">
-                showing {tasks.length} of {total}
+                showing {visible} of {visible + missing}
               </span>
             ) : null}
           </div>
@@ -708,7 +781,7 @@ function Board({
                     >
                       <StatusDot status={status} />
                       {STATUS_LABEL[status]}
-                      <span className="font-mono">{list.length}</span>
+                      <span className="font-mono">{list.length + (hidden[status] ?? 0)}</span>
                       {total ? (
                         <span className="ml-auto font-mono normal-case" title="story points">
                           {total} pts
@@ -812,6 +885,11 @@ function Board({
                                   }
                                 />
                               ))}
+                              {single && hidden[status] ? (
+                                <p className="px-2 py-1 text-center text-xs text-muted">
+                                  {hidden[status]} more not shown
+                                </p>
+                              ) : null}
                             </section>
                           );
                         })}
