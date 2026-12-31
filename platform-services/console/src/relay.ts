@@ -30,7 +30,7 @@ const CLIENT_HEADERS = {
 interface GraphQLError {
   message: string;
   path?: readonly (string | number)[];
-  extensions?: { affectedPath?: string };
+  extensions?: { affectedPath?: string; code?: string; [key: string]: unknown };
 }
 
 interface GraphQLResponse {
@@ -54,6 +54,26 @@ interface Subsequent {
 // the legacy defer format carries label and path on each entry, which is what relay reads
 const ACCEPT = 'multipart/mixed;deferSpec=20220824, application/json';
 
+export class RequestError extends Error {
+  readonly codes: string[];
+  readonly extensions: Record<string, unknown>[];
+
+  constructor(errors: GraphQLError[]) {
+    super(
+      errors
+        .map((error) => {
+          const code = error.extensions?.code;
+          return typeof code === 'string' ? `${code}: ${error.message}` : error.message;
+        })
+        .join('\n'),
+    );
+    this.codes = errors.flatMap((error) =>
+      typeof error.extensions?.code === 'string' ? [error.extensions.code] : [],
+    );
+    this.extensions = errors.map((error) => error.extensions ?? {});
+  }
+}
+
 const errorPath = (error: GraphQLError) =>
   error.path?.join('.') ?? error.extensions?.affectedPath ?? '';
 
@@ -76,7 +96,7 @@ function surfaceErrors(body: GraphQLResponse): GraphQLResponse {
     return !body.data || !root || body.data[root] == null;
   });
   if (fatal.length) {
-    throw new Error(fatal.map((error) => error.message).join('\n'));
+    throw new RequestError(fatal);
   }
 
   toastErrors(errors);

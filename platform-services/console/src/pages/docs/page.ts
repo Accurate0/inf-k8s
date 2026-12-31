@@ -1,3 +1,5 @@
+import { RequestError } from '@/relay';
+
 export const PAGE_STATUSES = ['ACTIVE', 'OUTDATED', 'OBSOLETE'] as const;
 
 export type PageStatus = (typeof PAGE_STATUSES)[number];
@@ -29,4 +31,5 @@ export function readDraft(id: string): Draft | null {
 }
 
 export const isConflict = (error: unknown) =>
-  error instanceof Error && /now at version \d+/.test(error.message);
+  (error instanceof RequestError && error.codes.includes('CONFLICT')) ||
+  (error instanceof Error && /^CONFLICT:|now at version \d+/m.test(error.message));
