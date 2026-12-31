@@ -1,4 +1,4 @@
 images:
   registry.anurag.sh/containers/console:
-    tag: v1.0.124-505029f # {"$imagepolicy": "flux-system:console-console:tag"}
-    digest: sha256:24738f4979dddbd4861599b54a35d18938462e70f2e1c804047df29da2a98d47 # {"$imagepolicy": "flux-system:console-console:digest"}
+    tag: v1.0.126-4f04441 # {"$imagepolicy": "flux-system:console-console:tag"}
+    digest: sha256:a3c6efdbe63be0456fd303f52ba1fc665c312c8b9927c56c0f544d5db69809b3 # {"$imagepolicy": "flux-system:console-console:digest"}
