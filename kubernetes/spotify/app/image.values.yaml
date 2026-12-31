@@ -1,7 +1,7 @@
 images:
   registry.anurag.sh/containers/spotify:
-    tag: v1.0.129-9f28dea # {"$imagepolicy": "flux-system:spotify-spotify:tag"}
-    digest: sha256:17dfbc786f2644555bf1344b1cb04fb913456a89b6ffbe6ccf5d6abbd731ef4f # {"$imagepolicy": "flux-system:spotify-spotify:digest"}
+    tag: v1.0.130-7ddb32c # {"$imagepolicy": "flux-system:spotify-spotify:tag"}
+    digest: sha256:b0695beb40840c8aaa76a8b858cc7ad638f2aa0fa3ccc3da70c39b82b9e25d7b # {"$imagepolicy": "flux-system:spotify-spotify:digest"}
   registry.anurag.sh/containers/spotify-web:
     tag: v1.0.127-ae55f66 # {"$imagepolicy": "flux-system:spotify-spotify-web:tag"}
     digest: sha256:a74303a01ccc542b0ae1d4f0ef559852e431df18490da93725e72943e322ad78 # {"$imagepolicy": "flux-system:spotify-spotify-web:digest"}
