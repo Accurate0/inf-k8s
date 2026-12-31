@@ -5,7 +5,8 @@
 All agent work is tracked on the task board through the graph MCP tools (`mcp__graph__tasks_*`), board `k8s` (refs like `k8s-42`, repo `anurag/k8s`). The board is the record of all agent work and future work, not the conversation. This applies every session, to every task, including small ones.
 
 - Before starting, run `tasks_search` on the topic to find earlier tasks, fixes and reference pages, and check `tasks_list` for an existing task covering the work; otherwise create one with `tasks_create`. Always set `agent` (e.g. `claude-code`) on create, move and comment.
-- Durable how-tos, runbooks and decisions go on the board as `REFERENCE` tasks (current or retired, no workflow); update the existing reference with `tasks_update` rather than creating a duplicate.
+- Durable how-tos, runbooks and decisions go on the board as `REFERENCE` tasks, with document statuses ACTIVE, OUTDATED or OBSOLETE instead of the work workflow; update the existing reference with `tasks_update` rather than creating a duplicate.
+- Every Flux app, shared crate/package/chart and piece of infra has one reference page (children of k8s-214). Read it before working on that component, and update it in the same session when a change alters what it says; move a page you can't fix right away to OUTDATED, and a retired component's page to OBSOLETE.
 - Assign every task you work on to yourself: `assignees: [{kind: AGENT, name: claude-code}]` on create, or `tasks_assign` for an existing task, before moving it to IN_PROGRESS.
 - Move it as work progresses: IN_PROGRESS when starting, REVIEW when it waits on the user (plan/apply, push approval, live-host ops), DONE only once the change is live in the cluster (the new image rolled out and the page or API serving it), never just on push; pushed but still deploying stays in REVIEW. CANCELLED if dropped.
 - Record commits and PRs with `tasks_link`, and notable findings with `tasks_comment`.
