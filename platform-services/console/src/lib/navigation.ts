@@ -10,6 +10,7 @@ import {
   LineChart,
   Network,
   Package,
+  Rocket,
   Server,
   ServerCog,
   Shield,
@@ -44,6 +45,7 @@ export const SECTIONS: { title: string; items: NavItem[] }[] = [
     items: [
       { label: 'Tasks', to: '/tasks', icon: SquareKanban, scope: 'tasks:task:read' },
       { label: 'Pages', to: '/pages', icon: BookOpen, scope: 'tasks:task:read' },
+      { label: 'Releases', to: '/releases', icon: Rocket, scope: 'tasks:task:read' },
       { label: 'WAF', to: '/waf', icon: Shield, scope: 'waf:block:read' },
       { label: 'Feature flags', to: '/flags', icon: ToggleRight, scope: 'feature-flags:flag:read' },
       { label: 'AI Gateway', to: '/ai', icon: Sparkles, scope: 'ai-gateway:usage:read' },
@@ -74,6 +76,7 @@ export const APP_TABS = [
   { id: 'secrets', label: 'Secrets' },
   { id: 'pulls', label: 'Pull requests' },
   { id: 'tasks', label: 'Tasks' },
+  { id: 'releases', label: 'Releases' },
   { id: 'spec', label: 'app.yaml' },
   { id: 'history', label: 'History' },
 ] as const;

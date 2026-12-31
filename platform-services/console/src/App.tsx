@@ -26,6 +26,7 @@ import { PackagePage } from './pages/registry/PackagePage';
 import { RegistryPage } from './pages/registry/RegistryPage';
 import { FlagsPage } from './pages/flags/FlagsPage';
 import { PagesPage } from './pages/docs/PagesPage';
+import { ReleasesPage } from './pages/releases/ReleasesPage';
 import { isTaskRef } from './pages/tasks/task';
 import type { PopupState } from './pages/tasks/parts';
 import { TaskModal } from './pages/tasks/TaskModal';
@@ -112,6 +113,7 @@ function Pages() {
             <Route path="/flags/:key" element={<FlagRoute />} />
             <Route path="/tasks/:key?" element={<TasksRoute />} />
             <Route path="/pages/:space?/:slug?/:view?" element={<PagesPage />} />
+            <Route path="/releases/:id?" element={<ReleasesPage />} />
             <Route path="/waf/:tab?" element={<WafPage />} />
             <Route path="/graph/:tab?" element={<GraphPage />} />
             <Route path="/edge/:tab?" element={<EdgePage />} />

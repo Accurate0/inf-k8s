@@ -15,6 +15,7 @@ export const TRIGGER_LABEL: Record<string, string> = {
   ALERT_RESOLVED: 'Alert resolved',
   COMMIT_PUSHED: 'Commit pushed',
   APP_LIVE: 'App live',
+  RELEASE_CREATED: 'Release created',
   PR_OPENED: 'Pull request opened',
   PR_CLOSED: 'Pull request closed',
 };

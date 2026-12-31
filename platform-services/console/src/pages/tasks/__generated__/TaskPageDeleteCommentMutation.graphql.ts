@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<7d25bc7de4174656874154def8825fe6>>
+ * @generated SignedSource<<01c7f76e09f06fb3397270134997e3ea>>
  * @lightSyntaxTransform
  */
 
@@ -517,6 +517,20 @@ return {
               (v11/*:: as any*/)
             ],
             "storageKey": "events(first:100)"
+          },
+          {
+            "alias": null,
+            "args": null,
+            "concreteType": "TasksRelease",
+            "kind": "LinkedField",
+            "name": "releases",
+            "plural": true,
+            "selections": [
+              (v2/*:: as any*/),
+              (v9/*:: as any*/),
+              (v11/*:: as any*/)
+            ],
+            "storageKey": null
           }
         ],
         "storageKey": null
@@ -524,12 +538,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "3c4f26cfd8cbc7ae0b8696380f230de7",
+    "cacheID": "e09913b18289613262218fbe21093f9d",
     "id": null,
     "metadata": {},
     "name": "TaskPageDeleteCommentMutation",
     "operationKind": "mutation",
-    "text": "mutation TaskPageDeleteCommentMutation(\n  $id: ID!\n) {\n  tasksDeleteComment(id: $id) {\n    ...TaskPage_detail\n    id\n  }\n}\n\nfragment TaskPage_detail on TasksTask {\n  id\n  ref\n  pages {\n    id\n    path\n    title\n    status\n  }\n  type\n  title\n  body\n  status\n  priority\n  labels\n  applications {\n    name\n    deleted\n  }\n  blocked\n  dueDate\n  estimate\n  createdBy\n  createdAt\n  updatedAt\n  board {\n    key\n    name\n    id\n  }\n  parent {\n    ref\n    title\n    type\n    status\n    id\n  }\n  children {\n    id\n    ref\n    type\n    title\n    status\n    priority\n    estimate\n    assignees {\n      kind\n      name\n    }\n  }\n  assignees {\n    kind\n    name\n    assignedBy\n    assignedAt\n  }\n  relations {\n    kind\n    direction\n    label\n    task {\n      id\n      ref\n      title\n      status\n    }\n  }\n  links {\n    id\n    kind\n    role\n    ref\n    url\n    title\n  }\n  workflowRuns {\n    id\n    number\n    workflow\n    title\n    sha\n    status\n    startedAt\n    url\n  }\n  comments {\n    id\n    author\n    agent\n    body\n    editable\n    createdAt\n    updatedAt\n  }\n  events(first: 100) {\n    id\n    kind\n    actor\n    detail\n    createdAt\n  }\n}\n"
+    "text": "mutation TaskPageDeleteCommentMutation(\n  $id: ID!\n) {\n  tasksDeleteComment(id: $id) {\n    ...TaskPage_detail\n    id\n  }\n}\n\nfragment TaskPage_detail on TasksTask {\n  id\n  ref\n  pages {\n    id\n    path\n    title\n    status\n  }\n  type\n  title\n  body\n  status\n  priority\n  labels\n  applications {\n    name\n    deleted\n  }\n  blocked\n  dueDate\n  estimate\n  createdBy\n  createdAt\n  updatedAt\n  board {\n    key\n    name\n    id\n  }\n  parent {\n    ref\n    title\n    type\n    status\n    id\n  }\n  children {\n    id\n    ref\n    type\n    title\n    status\n    priority\n    estimate\n    assignees {\n      kind\n      name\n    }\n  }\n  assignees {\n    kind\n    name\n    assignedBy\n    assignedAt\n  }\n  relations {\n    kind\n    direction\n    label\n    task {\n      id\n      ref\n      title\n      status\n    }\n  }\n  links {\n    id\n    kind\n    role\n    ref\n    url\n    title\n  }\n  workflowRuns {\n    id\n    number\n    workflow\n    title\n    sha\n    status\n    startedAt\n    url\n  }\n  comments {\n    id\n    author\n    agent\n    body\n    editable\n    createdAt\n    updatedAt\n  }\n  events(first: 100) {\n    id\n    kind\n    actor\n    detail\n    createdAt\n  }\n  releases {\n    id\n    name\n    createdAt\n  }\n}\n"
   }
 };
 })();

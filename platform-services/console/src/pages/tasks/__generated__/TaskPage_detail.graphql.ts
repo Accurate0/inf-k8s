@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<d58e3e95109d2c69340ba9990fe89226>>
+ * @generated SignedSource<<765fd4f7e17df7d79e3a4ae75ef25d0b>>
  * @lightSyntaxTransform
  */
 
@@ -103,6 +103,11 @@ export type TaskPage_detail$data = {
       readonly status: TasksStatus;
       readonly title: string;
     };
+  }>;
+  readonly releases: ReadonlyArray<{
+    readonly createdAt: string;
+    readonly id: string;
+    readonly name: string;
   }>;
   readonly status: TasksStatus;
   readonly title: string;
@@ -569,6 +574,20 @@ return {
         (v9/*:: as any*/)
       ],
       "storageKey": "events(first:100)"
+    },
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "TasksRelease",
+      "kind": "LinkedField",
+      "name": "releases",
+      "plural": true,
+      "selections": [
+        (v0/*:: as any*/),
+        (v7/*:: as any*/),
+        (v9/*:: as any*/)
+      ],
+      "storageKey": null
     }
   ],
   "type": "TasksTask",
@@ -576,6 +595,6 @@ return {
 };
 })();
 
-(node as any).hash = "35a313b658214fc3aa44247a567cd258";
+(node as any).hash = "213d60e5cf26df278b6ec9a3c736736c";
 
 export default node;

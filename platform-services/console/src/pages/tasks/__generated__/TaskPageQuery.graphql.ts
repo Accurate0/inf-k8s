@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<91630f21afd61abb2815db1e2ccbbad9>>
+ * @generated SignedSource<<65a2b3b12c7149717a5886a8fbcda11f>>
  * @lightSyntaxTransform
  */
 
@@ -583,6 +583,20 @@ return {
               (v15/*:: as any*/)
             ],
             "storageKey": "events(first:100)"
+          },
+          {
+            "alias": null,
+            "args": null,
+            "concreteType": "TasksRelease",
+            "kind": "LinkedField",
+            "name": "releases",
+            "plural": true,
+            "selections": [
+              (v6/*:: as any*/),
+              (v7/*:: as any*/),
+              (v15/*:: as any*/)
+            ],
+            "storageKey": null
           }
         ],
         "storageKey": null
@@ -603,12 +617,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "d8d2719f899c57913fb65ee67362d7e2",
+    "cacheID": "2fc62ebdab20502a6eca6cafffb45b53",
     "id": null,
     "metadata": {},
     "name": "TaskPageQuery",
     "operationKind": "query",
-    "text": "query TaskPageQuery(\n  $ref: String!\n) {\n  tasksBoards {\n    key\n    id\n  }\n  tasksTask(ref: $ref) {\n    board {\n      key\n      id\n    }\n    ...TaskPage_detail\n    id\n  }\n  legacyPage: tasksPage(page: $ref) {\n    path\n    id\n  }\n}\n\nfragment TaskPage_detail on TasksTask {\n  id\n  ref\n  pages {\n    id\n    path\n    title\n    status\n  }\n  type\n  title\n  body\n  status\n  priority\n  labels\n  applications {\n    name\n    deleted\n  }\n  blocked\n  dueDate\n  estimate\n  createdBy\n  createdAt\n  updatedAt\n  board {\n    key\n    name\n    id\n  }\n  parent {\n    ref\n    title\n    type\n    status\n    id\n  }\n  children {\n    id\n    ref\n    type\n    title\n    status\n    priority\n    estimate\n    assignees {\n      kind\n      name\n    }\n  }\n  assignees {\n    kind\n    name\n    assignedBy\n    assignedAt\n  }\n  relations {\n    kind\n    direction\n    label\n    task {\n      id\n      ref\n      title\n      status\n    }\n  }\n  links {\n    id\n    kind\n    role\n    ref\n    url\n    title\n  }\n  workflowRuns {\n    id\n    number\n    workflow\n    title\n    sha\n    status\n    startedAt\n    url\n  }\n  comments {\n    id\n    author\n    agent\n    body\n    editable\n    createdAt\n    updatedAt\n  }\n  events(first: 100) {\n    id\n    kind\n    actor\n    detail\n    createdAt\n  }\n}\n"
+    "text": "query TaskPageQuery(\n  $ref: String!\n) {\n  tasksBoards {\n    key\n    id\n  }\n  tasksTask(ref: $ref) {\n    board {\n      key\n      id\n    }\n    ...TaskPage_detail\n    id\n  }\n  legacyPage: tasksPage(page: $ref) {\n    path\n    id\n  }\n}\n\nfragment TaskPage_detail on TasksTask {\n  id\n  ref\n  pages {\n    id\n    path\n    title\n    status\n  }\n  type\n  title\n  body\n  status\n  priority\n  labels\n  applications {\n    name\n    deleted\n  }\n  blocked\n  dueDate\n  estimate\n  createdBy\n  createdAt\n  updatedAt\n  board {\n    key\n    name\n    id\n  }\n  parent {\n    ref\n    title\n    type\n    status\n    id\n  }\n  children {\n    id\n    ref\n    type\n    title\n    status\n    priority\n    estimate\n    assignees {\n      kind\n      name\n    }\n  }\n  assignees {\n    kind\n    name\n    assignedBy\n    assignedAt\n  }\n  relations {\n    kind\n    direction\n    label\n    task {\n      id\n      ref\n      title\n      status\n    }\n  }\n  links {\n    id\n    kind\n    role\n    ref\n    url\n    title\n  }\n  workflowRuns {\n    id\n    number\n    workflow\n    title\n    sha\n    status\n    startedAt\n    url\n  }\n  comments {\n    id\n    author\n    agent\n    body\n    editable\n    createdAt\n    updatedAt\n  }\n  events(first: 100) {\n    id\n    kind\n    actor\n    detail\n    createdAt\n  }\n  releases {\n    id\n    name\n    createdAt\n  }\n}\n"
   }
 };
 })();

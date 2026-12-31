@@ -48,6 +48,7 @@ import {
   TypeIcon,
 } from './parts';
 import { LinkedPages } from '../docs/LinkedPages';
+import { releasePath } from '../releases/release';
 import { pagePath } from '../docs/page';
 import { AppPicker } from './AppPicker';
 import { TaskPicker } from './TaskPicker';
@@ -167,6 +168,11 @@ const detailFragment = graphql`
       kind
       actor
       detail
+      createdAt
+    }
+    releases {
+      id
+      name
       createdAt
     }
   }
@@ -996,6 +1002,22 @@ function Details({ task }: { task: Detail }) {
             className={cn(inputClass, 'w-full')}
           />
         </Row>
+        {task.releases.length ? (
+          <Row label="Released in">
+            <ul className="space-y-1 pt-1">
+              {task.releases.map((release) => (
+                <li key={release.id} className="flex items-baseline justify-between gap-2">
+                  <NavLink to={releasePath(release.id)} className="truncate hover:underline">
+                    {release.name}
+                  </NavLink>
+                  <span className="shrink-0 text-xs text-muted" title={absolute(release.createdAt)}>
+                    {ago(release.createdAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Row>
+        ) : null}
         <div className="space-y-1 border-t border-line pt-3 text-xs text-muted">
           <p title={absolute(task.createdAt)}>
             Created {ago(task.createdAt)} by {task.createdBy}
