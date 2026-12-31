@@ -49,3 +49,75 @@ test('qualified links name their forgejo object', () => {
   assert.equal(forgejoTarget({ kind: 'commit', ref: '8a712501' }), null);
   assert.equal(forgejoTarget({ kind: 'url', ref: 'https://example.com' }), null);
 });
+
+test('a forgejo url names the repo of a bare ref', () => {
+  assert.deepEqual(
+    resolveLink(
+      'commit',
+      '58bfa973',
+      'https://git.anurag.sh/anurag/maccas-api/commit/58bfa973',
+      'anurag/k8s',
+      FORGEJO,
+    ),
+    {
+      ref: 'anurag/maccas-api@58bfa973',
+      url: 'https://git.anurag.sh/anurag/maccas-api/commit/58bfa973',
+    },
+  );
+  assert.equal(
+    resolveLink('pr', '#3', 'https://git.anurag.sh/anurag/web/pulls/3', 'anurag/k8s', FORGEJO).ref,
+    'anurag/web#3',
+  );
+  assert.equal(
+    resolveLink('run', '9', 'https://git.anurag.sh/anurag/web/actions/runs/9', null, FORGEJO).ref,
+    'anurag/web@9',
+  );
+  assert.equal(
+    resolveLink(
+      'branch',
+      'main',
+      'https://git.anurag.sh/anurag/web/src/branch/main',
+      'anurag/k8s',
+      FORGEJO,
+    ).ref,
+    'anurag/web:main',
+  );
+  assert.equal(
+    resolveLink('repo', 'web', 'https://git.anurag.sh/anurag/web', 'anurag/k8s', FORGEJO).ref,
+    'anurag/web',
+  );
+  assert.equal(
+    resolveLink(
+      'commit',
+      'anurag/k8s@abcdef1',
+      'https://git.anurag.sh/anurag/k8s/commit/abcdef1',
+      'anurag/k8s',
+      FORGEJO,
+    ).ref,
+    'anurag/k8s@abcdef1',
+  );
+});
+
+test('a url off forgejo keeps the ref as given', () => {
+  assert.deepEqual(
+    resolveLink(
+      'commit',
+      '58bfa973',
+      'https://github.com/Accurate0/maccas-api/commit/58bfa973',
+      'anurag/k8s',
+      FORGEJO,
+    ),
+    { ref: '58bfa973', url: 'https://github.com/Accurate0/maccas-api/commit/58bfa973' },
+  );
+  assert.equal(
+    resolveLink(
+      'commit',
+      '58bfa973',
+      'https://git.anurag.sh.evil/a/b/commit/58bfa973',
+      null,
+      FORGEJO,
+    ).ref,
+    '58bfa973',
+  );
+  assert.equal(resolveLink('repo', 'web', null, 'anurag/k8s', FORGEJO).url, null);
+});

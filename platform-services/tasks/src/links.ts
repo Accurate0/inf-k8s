@@ -4,21 +4,29 @@ const REPO = /^[\w.-]+\/[\w.-]+$/;
 
 export const isRepo = (value: string) => REPO.test(value);
 
-export function resolveLink(
-  kind: LinkKind,
-  ref: string,
-  url: string | null | undefined,
-  repo: string | null,
-  forgejo: string,
-): { ref: string; url: string | null } {
-  if (url) {
-    return { ref, url };
+export function repoOfURL(url: string, forgejo: string): string | null {
+  const base = forgejo.replace(/\/+$/, '');
+  if (!url.startsWith(`${base}/`)) {
+    return null;
   }
 
-  const base = forgejo.replace(/\/+$/, '');
+  const [owner, name] = url.slice(base.length + 1).split(/[/?#]/);
+  const repo = `${owner}/${name}`;
+  return owner && name && isRepo(repo) ? repo : null;
+}
+
+function qualify(
+  kind: LinkKind,
+  ref: string,
+  repo: string | null,
+  board: string | null,
+  base: string,
+): { ref: string; url: string | null } {
   switch (kind) {
-    case 'repo':
-      return { ref, url: isRepo(ref) ? `${base}/${ref}` : null };
+    case 'repo': {
+      const name = isRepo(ref) ? ref : repo;
+      return { ref: name ?? ref, url: name ? `${base}/${name}` : null };
+    }
     case 'commit': {
       const sha = /^(?:([\w.-]+\/[\w.-]+)@)?([0-9a-f]{7,40})$/i.exec(ref);
       const owner = sha?.[1] ?? repo;
@@ -43,16 +51,38 @@ export function resolveLink(
     case 'branch': {
       const branch = /^(?:([\w.-]+\/[\w.-]+):)?(.+)$/.exec(ref);
       const owner = branch?.[1] ?? repo;
-      return branch && owner
-        ? {
-            ref: branch[1] ? ref : branch[2]!,
-            url: `${base}/${owner}/src/branch/${branch[2]!.split('/').map(encodeURIComponent).join('/')}`,
-          }
-        : { ref, url: null };
+      if (!branch || !owner) {
+        return { ref, url: null };
+      }
+
+      return {
+        ref: branch[1] || owner !== board ? `${owner}:${branch[2]}` : branch[2]!,
+        url: `${base}/${owner}/src/branch/${branch[2]!.split('/').map(encodeURIComponent).join('/')}`,
+      };
     }
     default:
       return { ref, url: null };
   }
+}
+
+export function resolveLink(
+  kind: LinkKind,
+  ref: string,
+  url: string | null | undefined,
+  repo: string | null,
+  forgejo: string,
+): { ref: string; url: string | null } {
+  const base = forgejo.replace(/\/+$/, '');
+  if (!url) {
+    return qualify(kind, ref, kind === 'repo' ? null : repo, repo, base);
+  }
+
+  const owner = repoOfURL(url, base);
+  if (!owner) {
+    return { ref, url };
+  }
+
+  return { ref: qualify(kind, ref, owner, repo, base).ref, url };
 }
 
 export function forgejoTarget(link: {

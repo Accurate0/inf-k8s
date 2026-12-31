@@ -230,7 +230,7 @@ mutation McpTasksLink($ref: String!, $link: TasksLinkInput!, $agent: String)
 @mcpTool(
   name: "tasks_link"
   title: "Link a task"
-  description: "Links a commit, pull request, branch, run, repository or url to a task. Bare commit shas, #12 pull requests and run numbers resolve against the board's repository."
+  description: "Links a commit, pull request, branch, run, repository or url to a task. Bare commit shas, #12 pull requests and run numbers resolve against the board's repository; for another repository, qualify the ref (owner/name@sha, owner/name#12, owner/name@run, owner/name:branch) or give its forgejo url."
   path: "tasksAddLink"
   idempotent: true
   args: {agent: {description: "Your agent name, recorded as acting for the user."}}
