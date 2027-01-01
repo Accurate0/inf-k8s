@@ -96,13 +96,50 @@ const firing = (startsAt: string, status = 'firing') =>
     ],
   });
 
+const alertRules = async () => {
+  const key = 'alert:{{alert.labels.alertname}}:{{alert.app}}';
+  await automations.create(
+    'k8s',
+    {
+      name: 'Bug from an alert',
+      trigger: 'alert.firing',
+      key,
+      conditions: {
+        mode: 'all',
+        rules: [{ field: 'alert.labels.severity', op: 'in', value: ['critical', 'warning'] }],
+      },
+      actions: [
+        {
+          type: 'create_task',
+          title: '{{alert.labels.alertname}} · {{alert.app}}',
+          taskType: 'BUG',
+          priority: '{{alert.priority}}',
+          labels: ['alert'],
+          applications: ['{{alert.app}}'],
+          duplicateComment: 'Fired again at {{alert.startsAt}}: {{alert.annotations.summary}}',
+        },
+      ],
+    },
+    me,
+  );
+  await automations.create(
+    'k8s',
+    {
+      name: 'Note a resolved alert',
+      trigger: 'alert.resolved',
+      key,
+      conditions: { mode: 'all', rules: [] },
+      actions: [{ type: 'comment', body: 'Resolved at {{alert.endsAt}}.' }],
+    },
+    me,
+  );
+};
+
 const all = async () => (await env.store.list({ board: 'k8s' }, me, 200)).tasks;
 
 test('every board gets the default rules once', { skip }, async () => {
   const rules = await automations.list('k8s');
   assert.deepEqual(rules.map((rule) => rule.trigger).sort(), [
-    'alert.firing',
-    'alert.resolved',
     'commit.pushed',
     'pr.closed',
     'pr.closed',
@@ -116,7 +153,7 @@ test('every board gets the default rules once', { skip }, async () => {
 
   await automations.delete(rules[0]!.id);
   await engine.tick();
-  assert.equal((await automations.list('k8s')).length, 10);
+  assert.equal((await automations.list('k8s')).length, 8);
 });
 
 test('boards seeded before a default existed get only the new ones', { skip }, async () => {
@@ -216,6 +253,7 @@ test(
   'an alert for an app that is not in the catalog opens a bug without it',
   { skip },
   async () => {
+    await alertRules();
     await env.store.syncApplications(['console']);
     await engine.ingest(firing('2026-12-30T10:00:00Z'));
     await engine.tick();
@@ -227,6 +265,7 @@ test(
 );
 
 test('a firing alert opens one bug, then comments on it', { skip }, async () => {
+  await alertRules();
   await engine.ingest(firing('2026-12-30T10:00:00Z'));
   await engine.tick();
 
@@ -237,7 +276,7 @@ test('a firing alert opens one bug, then comments on it', { skip }, async () => 
   assert.deepEqual(bug.labels, ['alert']);
   assert.deepEqual(bug.applications, ['tasks']);
   assert.equal(bug.title, 'TasksDown · tasks');
-  assert.equal(bug.createdBy, 'automation/bug-from-a-firing-alert');
+  assert.equal(bug.createdBy, 'automation/bug-from-an-alert');
 
   assert.equal(await engine.ingest(firing('2026-12-30T10:00:00Z')), 0);
   await engine.ingest(firing('2026-12-30T12:00:00Z'));
@@ -257,7 +296,8 @@ test('a firing alert opens one bug, then comments on it', { skip }, async () => 
   assert.equal((await all()).length, 2);
 });
 
-test('info alerts open nothing', { skip }, async () => {
+test('alerts that fail the conditions open nothing', { skip }, async () => {
+  await alertRules();
   await engine.ingest(
     alertmanagerEvents({
       alerts: [
@@ -270,6 +310,12 @@ test('info alerts open nothing', { skip }, async () => {
       ],
     }),
   );
+  await engine.tick();
+  assert.equal((await all()).length, 0);
+});
+
+test('no alert opens a task by default', { skip }, async () => {
+  await engine.ingest(firing('2026-12-30T10:00:00Z'));
   await engine.tick();
   assert.equal((await all()).length, 0);
 });
@@ -482,6 +528,7 @@ test('task rules act on the task, and never re-trigger themselves', { skip }, as
 });
 
 test('a dry run says what would happen and changes nothing', { skip }, async () => {
+  await alertRules();
   await engine.ingest(firing('2026-12-30T10:00:00Z'));
   const [event] = await automations.events('alert.firing', 1);
   const [rule] = (await automations.list('k8s')).filter((row) => row.trigger === 'alert.firing');
@@ -697,6 +744,7 @@ test(
       /cannot be renamed/,
     );
 
+    await alertRules();
     await env.store.updateUser('automation', 'automation', { disabled: true });
     await engine.ingest(firing('2026-12-30T10:00:00Z'));
     await engine.tick();
@@ -721,7 +769,6 @@ test(
     const rules = await automations.list('k8s');
     assert.deepEqual(rules.map((rule) => rule.slug).sort(), [
       'assign-whoever-starts-a-task',
-      'bug-from-a-firing-alert',
       'cancel-duplicates',
       'cancel-when-a-renovate-pr-closes',
       'done-only-when-live',
@@ -729,7 +776,6 @@ test(
       'done-when-live',
       'evidence-before-review',
       'link-commits-that-mention-a-task',
-      'note-a-resolved-alert',
       'task-from-a-renovate-pr',
     ]);
 

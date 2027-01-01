@@ -9,7 +9,6 @@ export interface DefaultRule {
   legacy?: boolean;
 }
 
-const ALERT_KEY = 'alert:{{alert.labels.alertname}}:{{alert.app}}';
 const PR_KEY = 'pr:{{pr.ref}}';
 const RENOVATE = { field: 'pr.branch', op: 'matches', value: '^renovate/' } as const;
 
@@ -32,45 +31,6 @@ export const DEFAULT_RULES: DefaultRule[] = [
       { type: 'move', status: 'DONE' },
       { type: 'comment', body: 'Live in {{app}}: {{heads}}' },
     ],
-  },
-  {
-    name: 'Bug from a firing alert',
-    legacy: true,
-    trigger: 'alert.firing',
-    key: ALERT_KEY,
-    conditions: {
-      mode: 'all',
-      rules: [{ field: 'alert.labels.severity', op: 'in', value: ['critical', 'warning'] }],
-    },
-    actions: [
-      {
-        type: 'create_task',
-        title: '{{alert.labels.alertname}} · {{alert.app}}',
-        body: [
-          '**{{alert.annotations.summary}}**',
-          '',
-          '{{alert.annotations.description}}',
-          '',
-          'Severity `{{alert.labels.severity}}`, firing since {{alert.startsAt}}.',
-          '',
-          '[Query]({{alert.generatorURL}}) · [Console]({{alert.consoleURL}})',
-        ].join('\n'),
-        taskType: 'BUG',
-        status: 'TODO',
-        priority: '{{alert.priority}}',
-        labels: ['alert'],
-        applications: ['{{alert.app}}'],
-        duplicateComment: 'Fired again at {{alert.startsAt}}: {{alert.annotations.summary}}',
-      },
-    ],
-  },
-  {
-    name: 'Note a resolved alert',
-    legacy: true,
-    trigger: 'alert.resolved',
-    key: ALERT_KEY,
-    conditions: { mode: 'all', rules: [] },
-    actions: [{ type: 'comment', body: 'Resolved at {{alert.endsAt}}.' }],
   },
   {
     name: 'Task from a Renovate PR',

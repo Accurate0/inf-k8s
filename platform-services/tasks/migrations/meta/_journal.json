@@ -134,6 +134,13 @@
       "when": 1798747637317,
       "tag": "0018_assign_starter",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798826510742,
+      "tag": "0019_remove_alert_tasks",
+      "breakpoints": true
     }
   ]
 }
