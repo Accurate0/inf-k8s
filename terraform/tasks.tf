@@ -1,5 +1,14 @@
 locals {
-  tasks_push_repos = toset(["k8s"])
+  tasks_app_repos = toset([
+    "anurag.sh",
+    "bom",
+    "home-gateway",
+    "maccas-api",
+    "ozb",
+    "spotify",
+    "tldr-bot",
+  ])
+  tasks_push_repos = setunion(["k8s"], local.tasks_app_repos)
 }
 
 data "forgejo_repository" "tasks-push" {
@@ -45,7 +54,7 @@ resource "forgejo_repository_webhook" "tasks-push" {
   repository_id = data.forgejo_repository.tasks-push[each.key].id
   type          = "forgejo"
   active        = true
-  events = [
+  events = contains(local.tasks_app_repos, each.key) ? ["push"] : [
     "push",
     "pull_request",
     "pull_request_assign",
