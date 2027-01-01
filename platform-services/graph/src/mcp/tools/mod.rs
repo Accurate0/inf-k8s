@@ -1,3 +1,4 @@
+pub mod catalog;
 mod directive;
 mod operation;
 mod schema;
@@ -340,7 +341,7 @@ mod tests {
     use hive_router::graphql_tools::parser::schema::parse_schema;
     use serde_json::json;
 
-    use super::load;
+    use super::{catalog::Catalog, load};
 
     fn supergraph(sdl: &str) -> hive_router::graphql_tools::static_graphql::schema::Document {
         parse_schema::<String>(sdl).unwrap().into_static()
@@ -362,7 +363,17 @@ mod tests {
         let sdl = std::fs::read_to_string(format!("{root}/supergraph/supergraph.graphql")).unwrap();
 
         let tools = load(&operations, &supergraph(&sdl)).unwrap();
-        assert!(tools.iter().any(|tool| tool.name == "tasks_list"));
+        let config =
+            std::fs::read_to_string(format!("{root}/supergraph/router.base.yaml")).unwrap();
+        let config: serde_yaml::Value = serde_yaml::from_str(&config).unwrap();
+        let top_level: Vec<String> =
+            serde_yaml::from_value(config["plugins"]["mcp"]["config"]["top_level"].clone())
+                .unwrap();
+
+        let catalog = Catalog::new(tools, &top_level).unwrap();
+        assert!(!catalog.listed().is_empty());
+        assert!(!catalog.hidden().is_empty());
+        assert!(catalog.missing().is_empty(), "{:?}", catalog.missing());
     }
 
     #[test]

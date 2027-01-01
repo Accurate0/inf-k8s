@@ -112,5 +112,15 @@ plugins:
       authorization_servers: ["https://idm.anurag.sh/oauth2/openid/graph"]
       scopes: [openid, email, profile, groups]
       operations: /etc/graph/supergraph/mcp.graphql
+      instructions: Common task tools are listed. Find the rest (pages, Forgejo workflows, task relations, releases) with search, then run them with execute.
+      top_level:
+        - tasks_search
+        - tasks_brief
+        - tasks_get
+        - tasks_list
+        - tasks_create
+        - tasks_move
+        - tasks_comment
+        - pages_get
 laboratory:
   enabled: false

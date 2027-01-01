@@ -524,6 +524,15 @@ impl Stack {
         body
     }
 
+    pub async fn execute(&self, token: &str, tool: &str, arguments: Value) -> Value {
+        self.call(
+            token,
+            "execute",
+            json!({ "name": tool, "arguments": arguments }),
+        )
+        .await
+    }
+
     pub async fn get_text(&self, path: &str) -> (u16, String) {
         let response = reqwest::get(format!("http://{}{path}", self.url))
             .await

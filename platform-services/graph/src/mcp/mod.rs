@@ -25,7 +25,10 @@ use moka::future::Cache;
 use serde::Deserialize;
 use serde_json::{Map, Value as Json, json};
 
-use tools::Tool;
+use tools::{
+    Tool,
+    catalog::{Catalog, EXECUTE, SEARCH},
+};
 
 const PROTOCOL_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26"];
 const METADATA_PATH: &str = "/.well-known/oauth-protected-resource";
@@ -48,6 +51,8 @@ pub struct McpConfig {
     name: String,
     #[serde(default)]
     instructions: Option<String>,
+    #[serde(default)]
+    top_level: Vec<String>,
 }
 
 fn default_path() -> String {
@@ -62,7 +67,7 @@ pub struct McpPlugin {
     config: McpConfig,
     operations: String,
     endpoint: String,
-    tools: ArcSwap<Vec<Tool>>,
+    catalog: ArcSwap<Catalog>,
     verified: Cache<String, ()>,
     client: reqwest::Client,
 }
@@ -88,7 +93,7 @@ impl RouterPlugin for McpPlugin {
             config,
             operations,
             endpoint,
-            tools: ArcSwap::default(),
+            catalog: ArcSwap::default(),
             verified: Cache::builder()
                 .max_capacity(1_000)
                 .time_to_live(Duration::from_secs(60))
@@ -104,10 +109,19 @@ impl RouterPlugin for McpPlugin {
         &'exec self,
         payload: OnSupergraphLoadStartHookPayload,
     ) -> OnSupergraphLoadStartHookResult<'exec> {
-        match tools::load(&self.operations, &payload.new_ast) {
-            Ok(tools) => {
-                tracing::info!(count = tools.len(), "mcp tools loaded");
-                self.tools.store(Arc::new(tools));
+        let catalog = tools::load(&self.operations, &payload.new_ast)
+            .and_then(|tools| Catalog::new(tools, &self.config.top_level));
+        match catalog {
+            Ok(catalog) => {
+                if !catalog.missing().is_empty() {
+                    tracing::warn!(missing = ?catalog.missing(), "mcp top_level names unknown tools");
+                }
+                tracing::info!(
+                    listed = catalog.listed().len(),
+                    hidden = catalog.hidden().len(),
+                    "mcp tools loaded"
+                );
+                self.catalog.store(Arc::new(catalog));
             }
             Err(error) => {
                 tracing::error!(%error, "mcp tools do not fit the new supergraph; keeping the old ones");
@@ -338,7 +352,7 @@ impl McpPlugin {
         let result = match method {
             "initialize" => Ok(self.initialize(&params)),
             "ping" => Ok(json!({})),
-            "tools/list" => Ok(self.list()),
+            "tools/list" => Ok(self.catalog.load().list()),
             "tools/call" => match self.call(caller, &params).await {
                 Ok(Some(result)) => Ok(result),
                 Ok(None) => return Reply::Unauthenticated,
@@ -371,46 +385,69 @@ impl McpPlugin {
         result
     }
 
-    fn list(&self) -> Json {
-        let tools: Vec<Json> = self
-            .tools
-            .load()
-            .iter()
-            .map(|tool| {
-                let mut entry = json!({
-                    "name": tool.name,
-                    "description": tool.description,
-                    "inputSchema": tool.input_schema,
-                    "annotations": tool.annotations,
-                });
-                if let Some(title) = &tool.title {
-                    entry["title"] = json!(title);
-                }
-                entry
-            })
-            .collect();
-        json!({ "tools": tools })
-    }
-
     async fn call(&self, caller: &Caller, params: &Json) -> Result<Option<Json>, (i64, String)> {
         let name = params["name"]
             .as_str()
             .ok_or((-32602, "tools/call needs a name".to_owned()))?;
-        let tools = self.tools.load();
-        let tool = tools
-            .iter()
-            .find(|tool| tool.name == name)
-            .ok_or_else(|| (-32602, format!("unknown tool {name}")))?;
-
         let empty = Map::new();
         let arguments = match &params["arguments"] {
             Json::Null => &empty,
             Json::Object(arguments) => arguments,
             _ => return Err((-32602, "arguments must be an object".to_owned())),
         };
+
+        let catalog = self.catalog.load_full();
+        if let Some(tool) = catalog.listed().iter().find(|tool| tool.name == name) {
+            return Ok(self.run(caller, tool, arguments).await);
+        }
+        if catalog.hidden().is_empty() {
+            return Err((-32602, format!("unknown tool {name}")));
+        }
+
+        match name {
+            SEARCH => Ok(Some(match catalog.search(arguments) {
+                Ok(found) => tool_result(found, &[], false),
+                Err(error) => tool_error(&error),
+            })),
+            EXECUTE => {
+                if let Some(unknown) = arguments
+                    .keys()
+                    .find(|key| !["name", "arguments"].contains(&key.as_str()))
+                {
+                    return Ok(Some(tool_error(&format!(
+                        "unknown argument {unknown}; the tool's own arguments go in arguments"
+                    ))));
+                }
+                let Some(target) = arguments.get("name").and_then(Json::as_str) else {
+                    return Ok(Some(tool_error("execute needs the name of a tool")));
+                };
+                let inner = match arguments.get("arguments") {
+                    None | Some(Json::Null) => &empty,
+                    Some(Json::Object(inner)) => inner,
+                    Some(_) => return Ok(Some(tool_error("arguments must be an object"))),
+                };
+                match catalog.executable(target) {
+                    Ok(tool) => Ok(self.run(caller, tool, inner).await),
+                    Err(error) => Ok(Some(tool_error(&error))),
+                }
+            }
+            _ if catalog.hidden().iter().any(|tool| tool.name == name) => Err((
+                -32602,
+                format!("{name} is not a top-level tool; run it with {EXECUTE}"),
+            )),
+            _ => Err((-32602, format!("unknown tool {name}"))),
+        }
+    }
+
+    async fn run(
+        &self,
+        caller: &Caller,
+        tool: &Tool,
+        arguments: &Map<String, Json>,
+    ) -> Option<Json> {
         let variables = match tool.variables(arguments) {
             Ok(variables) => variables,
-            Err(error) => return Ok(Some(tool_error(&error))),
+            Err(error) => return Some(tool_error(&error)),
         };
 
         let (status, body) = match self
@@ -419,14 +456,12 @@ impl McpPlugin {
         {
             Ok(response) => response,
             Err(error) => {
-                return Ok(Some(tool_error(&format!(
-                    "the graph did not answer: {error}"
-                ))));
+                return Some(tool_error(&format!("the graph did not answer: {error}")));
             }
         };
         if status == 401 || unauthenticated(&body) {
             self.verified.invalidate(&caller.token).await;
-            return Ok(None);
+            return None;
         }
 
         let errors: Vec<String> = body["errors"]
@@ -451,26 +486,30 @@ impl McpPlugin {
             } else {
                 errors.join("\n")
             };
-            return Ok(Some(tool_error(&message)));
+            return Some(tool_error(&message));
         }
 
         let narrowed = tool.narrow(data);
         let failed = !errors.is_empty() && only_nulls(&narrowed);
-        let structured = match narrowed {
-            Json::Object(_) => narrowed,
-            other => json!({ "result": other }),
-        };
-        let mut text = serde_json::to_string_pretty(&structured).unwrap_or_default();
-        if !errors.is_empty() {
-            text.push_str("\n\nerrors:\n");
-            text.push_str(&errors.join("\n"));
-        }
-        Ok(Some(json!({
-            "content": [{ "type": "text", "text": text }],
-            "structuredContent": structured,
-            "isError": failed,
-        })))
+        Some(tool_result(narrowed, &errors, failed))
     }
+}
+
+fn tool_result(value: Json, errors: &[String], failed: bool) -> Json {
+    let structured = match value {
+        Json::Object(_) => value,
+        other => json!({ "result": other }),
+    };
+    let mut text = serde_json::to_string_pretty(&structured).unwrap_or_default();
+    if !errors.is_empty() {
+        text.push_str("\n\nerrors:\n");
+        text.push_str(&errors.join("\n"));
+    }
+    json!({
+        "content": [{ "type": "text", "text": text }],
+        "structuredContent": structured,
+        "isError": failed,
+    })
 }
 
 fn only_nulls(value: &Json) -> bool {

@@ -95,6 +95,7 @@ plugins:
       authorization_servers: ["{issuer}"]
       scopes: [openid, email, profile, groups]
       operations: ./mcp.graphql
+      top_level: [whoami]
   access:
     enabled: true
     config:

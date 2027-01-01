@@ -48,7 +48,7 @@ async fn callers_without_a_valid_token_are_challenged() {
 }
 
 #[tokio::test]
-async fn only_tagged_operations_are_listed() {
+async fn only_top_level_tools_are_listed() {
     let stack = Stack::spawn().await;
     let token = stack.user();
 
@@ -80,9 +80,30 @@ async fn only_tagged_operations_are_listed() {
         .iter()
         .map(|tool| tool["name"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ["whoami", "wait", "secret"]);
+    assert_eq!(names, ["whoami", "search", "execute"]);
+    assert_eq!(tools[1]["annotations"]["readOnlyHint"], true);
+    assert_eq!(tools[2]["annotations"]["readOnlyHint"], false);
+}
 
-    let wait = &tools[1];
+#[tokio::test]
+async fn search_finds_the_tools_that_are_not_listed() {
+    let stack = Stack::spawn().await;
+    let token = stack.user();
+
+    let all = stack.call(&token, "search", json!({})).await;
+    assert_eq!(
+        all["result"]["structuredContent"],
+        json!({
+            "total": 2,
+            "tools": [{ "name": "wait", "title": null }, { "name": "secret", "title": null }],
+        })
+    );
+
+    let found = stack
+        .call(&token, "search", json!({ "query": "waits" }))
+        .await;
+    let wait = &found["result"]["structuredContent"]["tools"][0];
+    assert_eq!(wait["name"], "wait");
     assert_eq!(wait["annotations"]["readOnlyHint"], true);
     assert_eq!(
         wait["inputSchema"],
@@ -107,7 +128,7 @@ async fn tools_run_their_operation_as_the_caller() {
         json!({ "result": "tester" })
     );
 
-    let wait = stack.call(&token, "wait", json!({ "millis": 1 })).await;
+    let wait = stack.execute(&token, "wait", json!({ "millis": 1 })).await;
     assert_eq!(wait["result"]["structuredContent"], json!({ "slow": true }));
 }
 
@@ -115,10 +136,10 @@ async fn tools_run_their_operation_as_the_caller() {
 async fn the_graph_still_decides_what_a_caller_may_see() {
     let stack = Stack::spawn().await;
 
-    let user = stack.call(&stack.user(), "secret", json!({})).await;
+    let user = stack.execute(&stack.user(), "secret", json!({})).await;
     assert_eq!(user["result"]["isError"], true, "{user}");
 
-    let tester = stack.call(&stack.tester(), "secret", json!({})).await;
+    let tester = stack.execute(&stack.tester(), "secret", json!({})).await;
     assert_eq!(
         tester["result"]["structuredContent"],
         json!({ "secret": "hunter2" })
@@ -136,11 +157,24 @@ async fn unknown_tools_and_arguments_are_refused() {
         "{unknown}"
     );
 
-    let renamed = stack.call(&token, "wait", json!({ "ms": 1 })).await;
+    let hidden = stack.call(&token, "wait", json!({ "millis": 1 })).await;
+    assert_eq!(hidden["error"]["code"], -32602, "{hidden}");
     assert!(
-        renamed["error"].is_object() || renamed["result"]["isError"] == true,
-        "{renamed}"
+        hidden["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("execute")
     );
+
+    for (tool, arguments) in [
+        ("wait", json!({ "ms": 1 })),
+        ("wait", json!("1")),
+        ("whoami", json!({})),
+        ("NotATool", json!({})),
+    ] {
+        let refused = stack.execute(&token, tool, arguments).await;
+        assert_eq!(refused["result"]["isError"], true, "{refused}");
+    }
 
     let (status, _, _) = stack.mcp(Method::GET, Some(&token), json!({})).await;
     assert_eq!(status, 405);
