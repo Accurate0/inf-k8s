@@ -70,19 +70,19 @@ resources:
       - name: web-availability
         target: 99.5
         window: 7d
-        minBadRequests: 5
+        alerts: false
         summary: maccas.one serves without 5xx
         indicator: {source: route, route: maccas-web-route, kind: availability}
       - name: api-availability
         target: 99
         window: 7d
-        minBadRequests: 5
+        alerts: false
         summary: maccas-api server spans succeed
         indicator: {source: traces, service: maccas-api, kind: availability}
       - name: api-latency
         target: 99
         window: 7d
-        minBadRequests: 5
+        alerts: false
         summary: maccas-api server spans finish within 2s
         indicator: {source: traces, service: maccas-api, kind: latency, threshold: 2048ms}
 workloads:

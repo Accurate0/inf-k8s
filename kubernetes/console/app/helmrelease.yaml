@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2027-01-01T17:17:37.889Z
+# generated at 2027-01-01T18:02:51.095Z
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/helm.toolkit.fluxcd.io/helmrelease_v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -339,34 +339,4 @@ spec:
         labels:
           slo: console-availability
           window: 7d
-      - record: slo:sli_bad:increase5m
-        expr: sum(increase(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~"httproute/console/(console)/.*",envoy_response_code_class="5"}[5m]))
-        labels:
-          slo: console-availability
-      - record: slo:sli_bad:increase30m
-        expr: sum(increase(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~"httproute/console/(console)/.*",envoy_response_code_class="5"}[30m]))
-        labels:
-          slo: console-availability
-      - record: slo:sli_bad:increase2h
-        expr: sum(increase(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~"httproute/console/(console)/.*",envoy_response_code_class="5"}[2h]))
-        labels:
-          slo: console-availability
-      - record: slo:sli_bad:increase6h
-        expr: sum(increase(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~"httproute/console/(console)/.*",envoy_response_code_class="5"}[6h]))
-        labels:
-          slo: console-availability
-    alerts:
-      - alert: console-availability-burn-fast
-        expr: (slo:sli_error:ratio_rate1h{app="console",namespace="console",slo="console-availability"} > 0.0144 and slo:sli_error:ratio_rate5m{app="console",namespace="console",slo="console-availability"} > 0.0144 and slo:sli_bad:increase5m{app="console",namespace="console",slo="console-availability"} >= 5) or (slo:sli_error:ratio_rate6h{app="console",namespace="console",slo="console-availability"} > 0.006 and slo:sli_error:ratio_rate30m{app="console",namespace="console",slo="console-availability"} > 0.006 and slo:sli_bad:increase30m{app="console",namespace="console",slo="console-availability"} >= 5)
-        for: 2m
-        severity: critical
-        summary: "console serves without 5xx: error budget burning fast"
-        labels:
-          slo: console-availability
-      - alert: console-availability-burn-slow
-        expr: (slo:sli_error:ratio_rate1d{app="console",namespace="console",slo="console-availability"} > 0.003 and slo:sli_error:ratio_rate2h{app="console",namespace="console",slo="console-availability"} > 0.003 and slo:sli_bad:increase2h{app="console",namespace="console",slo="console-availability"} >= 5) or (slo:sli_error:ratio_rate3d{app="console",namespace="console",slo="console-availability"} > 0.001 and slo:sli_error:ratio_rate6h{app="console",namespace="console",slo="console-availability"} > 0.001 and slo:sli_bad:increase6h{app="console",namespace="console",slo="console-availability"} >= 5)
-        for: 15m
-        severity: warning
-        summary: "console serves without 5xx: error budget burning slow"
-        labels:
-          slo: console-availability
+    alerts: []
