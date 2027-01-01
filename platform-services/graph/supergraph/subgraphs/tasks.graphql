@@ -1231,7 +1231,7 @@ type TasksRelease implements Node @key(fields: "id") {
   """
   heads: [TasksReleaseHead!]! @listSize(assumedSize: 3)
   """
-  The commits after `previousRevision` up to `revision` that touch the app's directory or its manifests, newest first.
+  The commits after `previousRevision` up to `revision` that touch the app's directory or its manifests and, for an app built from its own repository, the commits its images gained there, newest first.
   """
   commits: [TasksReleaseCommit!]! @listSize(assumedSize: 50)
   commitCount: Int!
@@ -1271,6 +1271,15 @@ type TasksReleaseHead {
   sha: String!
   role: TasksReleaseHeadRole!
   url: String
+  """
+  The image built from this commit, like `registry.anurag.sh/containers/tasks`; null for the cluster revision.
+  """
+  image: String
+  """
+  The commit the image ran in the deploy before, when it moved.
+  """
+  previousSha: String
+  previousUrl: String
   commit: ForgejoCommit!
 }
 
