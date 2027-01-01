@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<58f2fc0842d56cec9d06d0e7d6a3db99>>
+ * @generated SignedSource<<c6ac8e150253b9daabd00e30751e85aa>>
  * @lightSyntaxTransform
  */
 
@@ -31,6 +31,9 @@ export type ReleasesPageDetailQuery$data = {
     }>;
     readonly createdAt: string;
     readonly heads: ReadonlyArray<{
+      readonly image: string | null | undefined;
+      readonly previousSha: string | null | undefined;
+      readonly previousUrl: string | null | undefined;
       readonly repository: string;
       readonly role: TasksReleaseHeadRole;
       readonly sha: string;
@@ -195,7 +198,28 @@ v12 = {
       "name": "role",
       "storageKey": null
     },
-    (v9/*:: as any*/)
+    (v9/*:: as any*/),
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "image",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "previousSha",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "previousUrl",
+      "storageKey": null
+    }
   ],
   "storageKey": null
 },
@@ -381,16 +405,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "dff9a4f2ef0994cdae90f9ed84f4c3ad",
+    "cacheID": "28a99f89af21dcc1a8c1d33dccc39284",
     "id": null,
     "metadata": {},
     "name": "ReleasesPageDetailQuery",
     "operationKind": "query",
-    "text": "query ReleasesPageDetailQuery(\n  $id: ID!\n) {\n  tasksRelease(id: $id) {\n    id\n    name\n    createdAt\n    truncated\n    app {\n      name\n      deleted\n    }\n    revision {\n      repository\n      sha\n      url\n    }\n    previousRevision {\n      sha\n      url\n    }\n    heads {\n      repository\n      sha\n      role\n      url\n    }\n    tasks {\n      id\n      ref\n      type\n      title\n      status\n      priority\n    }\n    commits {\n      repository\n      sha\n      title\n      author\n      committedAt\n      url\n    }\n    page {\n      path\n      title\n      body\n      id\n    }\n  }\n}\n"
+    "text": "query ReleasesPageDetailQuery(\n  $id: ID!\n) {\n  tasksRelease(id: $id) {\n    id\n    name\n    createdAt\n    truncated\n    app {\n      name\n      deleted\n    }\n    revision {\n      repository\n      sha\n      url\n    }\n    previousRevision {\n      sha\n      url\n    }\n    heads {\n      repository\n      sha\n      role\n      url\n      image\n      previousSha\n      previousUrl\n    }\n    tasks {\n      id\n      ref\n      type\n      title\n      status\n      priority\n    }\n    commits {\n      repository\n      sha\n      title\n      author\n      committedAt\n      url\n    }\n    page {\n      path\n      title\n      body\n      id\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "1af50da185419fdf66322641fc496f5b";
+(node as any).hash = "96ae3418966153a071506d53be03b03c";
 
 export default node;

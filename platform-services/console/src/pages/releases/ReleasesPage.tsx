@@ -49,7 +49,7 @@ export function ReleasesPage() {
         <h1 className="text-xl font-semibold tracking-tight">Releases</h1>
         <p className="mt-0.5 text-muted">
           Every deploy of a Flux app that brings commits to its directory or manifests: the tasks
-          and commits it shipped, with release notes under{' '}
+          and commits it shipped, from its own repository too, with release notes under{' '}
           <Link to={pagePath('k8s/releases')}>k8s/releases</Link>
         </p>
       </header>
@@ -209,6 +209,9 @@ function ReleaseDetail({ id, app }: { id: string; app: string | null }) {
             sha
             role
             url
+            image
+            previousSha
+            previousUrl
           }
           tasks {
             id
@@ -247,6 +250,8 @@ function ReleaseDetail({ id, app }: { id: string; app: string | null }) {
     );
   }
 
+  const severalRepositories = new Set(release.commits.map((commit) => commit.repository)).size > 1;
+
   return (
     <div className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-start gap-3">
@@ -280,10 +285,18 @@ function ReleaseDetail({ id, app }: { id: string; app: string | null }) {
             .filter((head) => head.role === 'IMAGE')
             .map((head) => (
               <li
-                key={`${head.repository}@${head.sha}`}
+                key={`${head.image}:${head.repository}@${head.sha}`}
                 className="flex flex-wrap items-center gap-2 px-4 py-2"
               >
-                <span className="font-medium">Image</span>
+                <span className="font-medium" title={head.image ?? undefined}>
+                  {head.image?.split('/').pop() ?? 'Image'}
+                </span>
+                {head.previousSha ? (
+                  <>
+                    <Sha sha={head.previousSha} url={head.previousUrl} />
+                    <span className="text-muted">→</span>
+                  </>
+                ) : null}
                 <Sha sha={head.sha} url={head.url} />
                 <span className="text-xs text-muted">built from {head.repository}</span>
               </li>
@@ -336,6 +349,7 @@ function ReleaseDetail({ id, app }: { id: string; app: string | null }) {
             head={
               <>
                 <Th>Commit</Th>
+                {severalRepositories ? <Th>Repository</Th> : null}
                 <Th>Title</Th>
                 <Th>Author</Th>
                 <Th>When</Th>
@@ -347,6 +361,9 @@ function ReleaseDetail({ id, app }: { id: string; app: string | null }) {
                 <Td className="whitespace-nowrap">
                   <Sha sha={commit.sha} url={commit.url} />
                 </Td>
+                {severalRepositories ? (
+                  <Td className="text-xs whitespace-nowrap text-muted">{commit.repository}</Td>
+                ) : null}
                 <Td>
                   <span className="text-sm">{commit.title}</span>
                 </Td>
