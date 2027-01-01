@@ -2185,6 +2185,11 @@
                     "description": {
                       "type": "string"
                     },
+                    "minRequests": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Burn alerts fire only when a burn pair's long window (1h, 6h, 1d or 3d) holds at least this many requests."
+                    },
                     "indicator": {
                       "oneOf": [
                         {

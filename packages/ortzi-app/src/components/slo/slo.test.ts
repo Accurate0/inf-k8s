@@ -113,6 +113,49 @@ test('renders latency and traces indicators against their buckets', () => {
   ]);
 });
 
+test('guards burn alerts with a minimum request count over each long window', () => {
+  const values = releaseValues(render(app([{ ...availability, minRequests: 50 }])), 'k8s-slo');
+  const labels = '{app="foo",namespace="foo",slo="web-availability"}';
+  const s = (w: string) => `slo:sli_error:ratio_rate${w}${labels}`;
+  const n = (w: string) => `slo:sli_total:increase${w}${labels} >= 50`;
+
+  assert.equal(values.records.length, 13);
+  assert.deepEqual(
+    values.alerts.map((a: { expr: string }) => a.expr),
+    [
+      `(${s('1h')} > 0.0144 and ${s('5m')} > 0.0144 and ${n('1h')}) or (${s('6h')} > 0.006 and ${s('30m')} > 0.006 and ${n('6h')})`,
+      `(${s('1d')} > 0.003 and ${s('2h')} > 0.003 and ${n('1d')}) or (${s('3d')} > 0.001 and ${s('6h')} > 0.001 and ${n('3d')})`,
+    ],
+  );
+});
+
+test('counts requests with the total of each indicator', () => {
+  const count = (indicator: Record<string, unknown>) =>
+    record(
+      releaseValues(render(app([{ ...availability, minRequests: 20, indicator }])), 'k8s-slo'),
+      'slo:sli_total:increase6h',
+    );
+  const route = 'envoy_cluster_name=~"httproute/foo/(web)/.*"';
+  const span = 'service="api",span_kind="SPAN_KIND_SERVER"';
+
+  assert.equal(
+    count({ source: 'route', route: 'web', kind: 'availability' }),
+    `sum(increase(envoy_cluster_upstream_rq_total{${route}}[6h]))`,
+  );
+  assert.equal(
+    count({ source: 'route', route: 'web', kind: 'latency', threshold: '1s' }),
+    `sum(increase(envoy_cluster_upstream_rq_time_count{${route}}[6h]))`,
+  );
+  assert.equal(
+    count({ source: 'traces', service: 'api', kind: 'availability' }),
+    `sum(increase(traces_spanmetrics_calls_total{${span}}[6h]))`,
+  );
+  assert.equal(
+    count({ source: 'traces', service: 'api', kind: 'latency', threshold: '512ms' }),
+    `sum(increase(traces_spanmetrics_latency_count{${span}}[6h]))`,
+  );
+});
+
 test('matches every httproute a multi-gateway route expands to', () => {
   const values = releaseValues(
     render(
@@ -159,6 +202,8 @@ test('rejects malformed objectives', () => {
   assert.throws(() => app([{ ...availability, window: '30d' }]));
   assert.throws(() => app([{ ...availability, target: 100 }]));
   assert.throws(() => app([{ ...availability, target: 0 }]));
+  assert.throws(() => app([{ ...availability, minRequests: 0 }]));
+  assert.throws(() => app([{ ...availability, minRequests: 1.5 }]));
   assert.throws(() =>
     app([{ ...availability, indicator: { source: 'route', route: 'web', kind: 'latency' } }]),
   );

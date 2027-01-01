@@ -16,6 +16,7 @@ export interface SloObjective {
   window: '7d' | '14d';
   summary: string;
   description?: string;
+  minRequests?: number;
   indicator: SloIndicator;
 }
 
@@ -118,6 +119,12 @@ const objectiveSchema: Schema = {
     window: { enum: ['7d', '14d'], description: 'At most 14d, the metrics retention.' },
     summary: { type: 'string' },
     description: { type: 'string' },
+    minRequests: {
+      type: 'integer',
+      minimum: 1,
+      description:
+        "Burn alerts fire only when a burn pair's long window (1h, 6h, 1d or 3d) holds at least this many requests.",
+    },
     indicator: {
       oneOf: [route('availability'), route('latency'), traces('availability'), traces('latency')],
     },
@@ -150,37 +157,72 @@ export const routeNames = (app: App, name: string) => {
 
 const ratio = (bad: string, total: string) => `(${bad}) / (${total} > 0)`;
 
-export function errorRatio(app: App, indicator: SloIndicator, window: string): string {
+const routeSelector = (app: App, route: string) =>
+  `envoy_cluster_name=~"httproute/${appNamespace(app)}/(${routeNames(app, route).join('|')})/.*"`;
+
+const spanSelector = (service: string) => `service="${service}",span_kind="SPAN_KIND_SERVER"`;
+
+const totalSeries = (app: App, indicator: SloIndicator) => {
   if (indicator.source === 'route') {
-    const names = routeNames(app, indicator.route).join('|');
-    const selector = `envoy_cluster_name=~"httproute/${appNamespace(app)}/(${names})/.*"`;
+    const metric =
+      indicator.kind === 'availability'
+        ? 'envoy_cluster_upstream_rq_total'
+        : 'envoy_cluster_upstream_rq_time_count';
+    return `${metric}{${routeSelector(app, indicator.route)}}`;
+  }
+
+  const metric =
+    indicator.kind === 'availability'
+      ? 'traces_spanmetrics_calls_total'
+      : 'traces_spanmetrics_latency_count';
+  return `${metric}{${spanSelector(indicator.service)}}`;
+};
+
+export const totalRequests = (app: App, indicator: SloIndicator, window: string) =>
+  `sum(increase(${totalSeries(app, indicator)}[${window}]))`;
+
+export function errorRatio(app: App, indicator: SloIndicator, window: string): string {
+  const total = `sum(rate(${totalSeries(app, indicator)}[${window}]))`;
+
+  if (indicator.source === 'route') {
+    const selector = routeSelector(app, indicator.route);
 
     if (indicator.kind === 'availability') {
       return ratio(
         `sum(rate(envoy_cluster_upstream_rq_xx{${selector},envoy_response_code_class="5"}[${window}])) or vector(0)`,
-        `sum(rate(envoy_cluster_upstream_rq_total{${selector}}[${window}]))`,
+        total,
       );
     }
 
     const le = String(thresholdMs(indicator.threshold));
-    return `1 - (sum(rate(envoy_cluster_upstream_rq_time_bucket{${selector},le="${le}"}[${window}])) / (sum(rate(envoy_cluster_upstream_rq_time_count{${selector}}[${window}])) > 0))`;
+    return `1 - (sum(rate(envoy_cluster_upstream_rq_time_bucket{${selector},le="${le}"}[${window}])) / (${total} > 0))`;
   }
 
-  const selector = `service="${indicator.service}",span_kind="SPAN_KIND_SERVER"`;
+  const selector = spanSelector(indicator.service);
 
   if (indicator.kind === 'availability') {
     return ratio(
       `sum(rate(traces_spanmetrics_calls_total{${selector},status_code="STATUS_CODE_ERROR"}[${window}])) or vector(0)`,
-      `sum(rate(traces_spanmetrics_calls_total{${selector}}[${window}]))`,
+      total,
     );
   }
 
   const le = String(round(thresholdMs(indicator.threshold) / 1000));
-  return `1 - (sum(rate(traces_spanmetrics_latency_bucket{${selector},le="${le}"}[${window}])) / (sum(rate(traces_spanmetrics_latency_count{${selector}}[${window}])) > 0))`;
+  return `1 - (sum(rate(traces_spanmetrics_latency_bucket{${selector},le="${le}"}[${window}])) / (${total} > 0))`;
 }
 
+const labelled = (app: App, objective: SloObjective, record: string) =>
+  `${record}{app="${app.name}",namespace="${appNamespace(app)}",slo="${objective.name}"}`;
+
 const series = (app: App, objective: SloObjective, window: string) =>
-  `slo:sli_error:ratio_rate${window}{app="${app.name}",namespace="${appNamespace(app)}",slo="${objective.name}"}`;
+  labelled(app, objective, `slo:sli_error:ratio_rate${window}`);
+
+const LONG_WINDOWS = Object.values(BURNS).flatMap(({ pairs }) => pairs.map(({ long }) => long));
+
+const guard = (app: App, objective: SloObjective, window: string) =>
+  objective.minRequests === undefined
+    ? ''
+    : ` and ${labelled(app, objective, `slo:sli_total:increase${window}`)} >= ${objective.minRequests}`;
 
 export function burnExpr(app: App, objective: SloObjective, speed: keyof typeof BURNS): string {
   const budget = 1 - objective.target / 100;
@@ -188,7 +230,7 @@ export function burnExpr(app: App, objective: SloObjective, speed: keyof typeof 
   return BURNS[speed].pairs
     .map(({ factor, long, short }) => {
       const limit = round(factor * budget);
-      return `(${series(app, objective, long)} > ${limit} and ${series(app, objective, short)} > ${limit})`;
+      return `(${series(app, objective, long)} > ${limit} and ${series(app, objective, short)} > ${limit}${guard(app, objective, long)})`;
     })
     .join(' or ');
 }
@@ -212,6 +254,13 @@ const records = (app: App, objective: SloObjective) => {
       expr: `vector(${round(objective.target / 100)})`,
       labels: { ...labels, window: objective.window },
     },
+    ...(objective.minRequests === undefined
+      ? []
+      : LONG_WINDOWS.map((window) => ({
+          record: `slo:sli_total:increase${window}`,
+          expr: totalRequests(app, objective.indicator, window),
+          labels,
+        }))),
   ];
 };
 
