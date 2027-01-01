@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-12-07T13:43:15.599Z
+# generated at 2027-01-01T10:32:53.466Z
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/helm.toolkit.fluxcd.io/helmrelease_v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -255,7 +255,7 @@ spec:
         host: cloudnative-pg-cluster-pooler-rw.cnpg-system
         annotations:
           inf-k8s.net/app: bom
-          inf-k8s.net/repository: https://github.com/Accurate0/bom
+          inf-k8s.net/repository: https://git.anurag.sh/anurag/bom
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -294,7 +294,7 @@ spec:
       resyncInterval: 900
       annotations:
         inf-k8s.net/app: bom
-        inf-k8s.net/repository: https://github.com/Accurate0/bom
+        inf-k8s.net/repository: https://git.anurag.sh/anurag/bom
     secrets:
       - name: bom
         managedSecrets:

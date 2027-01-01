@@ -6,6 +6,7 @@ import { sourceProvider } from '../components/registry.ts';
 import {
   APP_ANNOTATION,
   APP_PATH_ANNOTATION,
+  APP_REPOSITORY_ANNOTATION,
   appPath,
   chartRepository,
   FLUX_NAMESPACE,
@@ -154,6 +155,7 @@ export function renderFlux(plan: Plan, overrides: FluxOverrides = {}): Map<strin
       annotations: {
         [APP_ANNOTATION]: plan.name,
         [APP_PATH_ANNOTATION]: `${plan.location}/${plan.name}/app.yaml`,
+        ...(plan.repository ? { [APP_REPOSITORY_ANNOTATION]: plan.repository } : {}),
         ...PRUNE_DISABLED,
       },
     },

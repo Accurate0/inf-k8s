@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/app.json
 name: maccas-api
-repository: https://github.com/Accurate0/maccas-api
+repository: https://git.anurag.sh/anurag/maccas-api
 namespace:
   labels:
     internal-gateway-access: "true"

@@ -7,6 +7,7 @@ export const FLUX_NAMESPACE = 'flux-system';
 export const APP_ANNOTATION = 'event.toolkit.fluxcd.io/app';
 export const COMMIT_ANNOTATION = 'event.toolkit.fluxcd.io/commit';
 export const APP_PATH_ANNOTATION = 'app.ortzi.cloud/path';
+export const APP_REPOSITORY_ANNOTATION = 'app.ortzi.cloud/repository';
 
 export const CLUSTER_ROOT = 'kubernetes';
 export const IMAGE_VALUES = 'image.values.yaml';

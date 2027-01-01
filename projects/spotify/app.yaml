@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/app.json
 name: spotify
-repository: https://github.com/Accurate0/spotify
+repository: https://git.anurag.sh/anurag/spotify
 network:
   ingress: []
 resources:

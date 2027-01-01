@@ -32,6 +32,7 @@ export interface Plan {
   namespace: string;
   location: string;
   directory: string;
+  repository?: string;
   namespaceLabels?: Record<string, string>;
   ownsNamespace: boolean;
   sources: PlanSource[];

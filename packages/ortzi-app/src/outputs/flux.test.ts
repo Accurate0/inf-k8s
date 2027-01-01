@@ -47,6 +47,15 @@ test('flux renders an app kustomization over the cluster artifact', () => {
   assert.equal(ks.spec.wait, true);
 });
 
+test('an app built in its own repository names it on the kustomization', () => {
+  const repository = 'https://git.anurag.sh/anurag/foo';
+  const [own] = flux({ ...workload, repository })('ks.yaml');
+  const [inRepo] = flux(workload)('ks.yaml');
+
+  assert.equal(own.metadata.annotations['app.ortzi.cloud/repository'], 'anurag/foo');
+  assert.equal(inRepo.metadata.annotations['app.ortzi.cloud/repository'], undefined);
+});
+
 test('flux renders a helm release per platform chart into the app namespace', () => {
   const files = flux(workload);
   const releases = files('app/helmrelease.yaml');

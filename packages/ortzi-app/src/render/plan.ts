@@ -153,6 +153,7 @@ export function planApp(app: App, versions: Versions, target: Target, world: Wor
     namespace,
     location: target.location,
     directory,
+    ...(app.repository ? { repository: repositoryPath(app.repository) } : {}),
     ...(app.namespace?.labels ? { namespaceLabels: app.namespace.labels } : {}),
     ownsNamespace: (app.workloads ?? []).length > 0,
     sources,
@@ -161,6 +162,9 @@ export function planApp(app: App, versions: Versions, target: Target, world: Wor
     ...(Object.keys(tracked).length ? { tracked } : {}),
   };
 }
+
+const repositoryPath = (url: string) =>
+  new URL(url).pathname.replace(/^\/+|\/+$/g, '').replace(/\.git$/, '');
 
 const RETAIN = { 'helm.sh/resource-policy': 'keep' };
 
