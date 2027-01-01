@@ -16,6 +16,7 @@ export interface SloObjective {
   window: '7d' | '14d';
   summary: string;
   description?: string;
+  alerts: boolean;
   minBadRequests?: number;
   indicator: SloIndicator;
 }
@@ -107,7 +108,7 @@ const traces = (kind: 'availability' | 'latency'): Schema => ({
 const objectiveSchema: Schema = {
   type: 'object',
   additionalProperties: false,
-  required: ['name', 'target', 'window', 'summary', 'indicator'],
+  required: ['name', 'target', 'window', 'summary', 'alerts', 'indicator'],
   properties: {
     name: { type: 'string', pattern: '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$' },
     target: {
@@ -119,6 +120,11 @@ const objectiveSchema: Schema = {
     window: { enum: ['7d', '14d'], description: 'At most 14d, the metrics retention.' },
     summary: { type: 'string' },
     description: { type: 'string' },
+    alerts: {
+      type: 'boolean',
+      description:
+        'Whether to add burn-rate alerts; false records the objective for dashboards only.',
+    },
     minBadRequests: {
       type: 'integer',
       minimum: 1,
@@ -308,7 +314,11 @@ export const slo: ResourceProvider<'slo'> = {
         fail(`slo: objective ${name} is defined twice`);
       }
 
-      for (const speed of Object.keys(BURNS)) {
+      if (!objective.alerts && objective.minBadRequests !== undefined) {
+        fail(`slo: objective ${name}: minBadRequests needs alerts: true`);
+      }
+
+      for (const speed of objective.alerts ? Object.keys(BURNS) : []) {
         if (alertNames.has(`${name}-burn-${speed}`)) {
           fail(`slo: objective ${name} clashes with alert rule ${name}-burn-${speed}`);
         }
@@ -349,7 +359,9 @@ export const slo: ResourceProvider<'slo'> = {
           name: app.name,
           namespace,
           records: objectives.flatMap((objective) => records(app, objective)),
-          alerts: objectives.flatMap((objective) => alerts(app, objective)),
+          alerts: objectives
+            .filter((objective) => objective.alerts)
+            .flatMap((objective) => alerts(app, objective)),
         }),
       ],
     };

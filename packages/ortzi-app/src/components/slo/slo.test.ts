@@ -26,6 +26,7 @@ const availability = {
   target: 99.9,
   window: '7d',
   summary: 'web serves without 5xx',
+  alerts: true,
   indicator: { source: 'route', route: 'web', kind: 'availability' },
 };
 
@@ -129,6 +130,14 @@ test('guards burn alerts with a minimum bad request count over each short window
   );
 });
 
+test('keeps the records and drops the burn alerts when alerts are off', () => {
+  const on = releaseValues(render(app([availability])), 'k8s-slo');
+  const off = releaseValues(render(app([{ ...availability, alerts: false }])), 'k8s-slo');
+
+  assert.deepEqual(off.records, on.records);
+  assert.deepEqual(off.alerts, []);
+});
+
 test('counts the bad requests of each indicator', () => {
   const count = (indicator: Record<string, unknown>) =>
     record(
@@ -204,6 +213,11 @@ test('rejects malformed objectives', () => {
   assert.throws(() => app([{ ...availability, target: 0 }]));
   assert.throws(() => app([{ ...availability, minBadRequests: 0 }]));
   assert.throws(() => app([{ ...availability, minBadRequests: 1.5 }]));
+  assert.throws(() => app([{ ...availability, alerts: undefined }]));
+  assert.throws(
+    () => app([{ ...availability, alerts: false, minBadRequests: 5 }]),
+    /minBadRequests needs alerts: true/,
+  );
   assert.throws(() =>
     app([{ ...availability, indicator: { source: 'route', route: 'web', kind: 'latency' } }]),
   );
