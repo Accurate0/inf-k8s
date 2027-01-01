@@ -92,7 +92,7 @@ export const ROUTER_POD = {
   },
 };
 
-const lists = () => ({
+const lists = (annotations: Record<string, string> = {}) => ({
   [PATHS.kustomizations]: [
     {
       metadata: {
@@ -101,6 +101,7 @@ const lists = () => ({
         annotations: {
           ...APP.annotations,
           'app.ortzi.cloud/path': 'platform-services/graph/app.yaml',
+          ...annotations,
         },
       },
       spec: {},
@@ -1324,9 +1325,9 @@ export const READ =
   'flux:app:read forgejo:run:read forgejo:log:read kubernetes:workload:read kubernetes:log:read';
 export const WRITE = 'flux:app:write kubernetes:workload:write forgejo:run:write';
 
-export async function stack() {
+export async function stack(annotations?: Record<string, string>) {
   const key = keypair('graph-1');
-  const kube = new FakeKube(lists(), texts);
+  const kube = new FakeKube(lists(annotations), texts);
   const forgejoCalls: { method: string; url: string }[] = [];
   const forgejoFetch = fetcher(FORGEJO_ROUTES);
   const kubernetes = new Kubernetes({

@@ -142,6 +142,26 @@ test('a flux app shows each image from build to pods, and where it is stuck', as
   }
 });
 
+test('an app built in its own repository reads its image commits there', async () => {
+  const query = `{ fluxApp(name: "graph") { buildRepository images { repository commit { sha } } } }`;
+  for (const [annotations, repository] of [
+    [{}, 'anurag/k8s'],
+    [{ 'app.ortzi.cloud/repository': 'anurag/spotify' }, 'anurag/spotify'],
+  ] as const) {
+    const s = await stack(annotations);
+    try {
+      const { body } = await s.post(ALL, query);
+      assert.equal(body.errors, undefined, JSON.stringify(body.errors));
+      assert.equal(body.data.fluxApp.buildRepository, repository);
+      assert.ok(
+        s.forgejoCalls.some((call) => call.url.includes(`/repos/${repository}/git/commits/20740f6`)),
+      );
+    } finally {
+      await s.close();
+    }
+  }
+});
+
 test('a flux app shows the app.yaml it was applied from, and whether main has moved on', async () => {
   const s = await stack();
   try {

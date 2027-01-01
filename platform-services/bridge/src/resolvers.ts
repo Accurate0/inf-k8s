@@ -31,6 +31,7 @@ import {
   revision,
   sameRepository,
   setterTags,
+  sourceRepository,
   splitImage,
   tagSha,
   type Workload,
@@ -612,6 +613,8 @@ export function resolvers(sources: Sources): Resolvers {
     }
     return result;
   };
+
+  const buildRepositoryOf = (target: App) => sourceRepository(target) ?? sources.buildRepository;
 
   const app = (value: App): AppModel => ({ __typename: 'FluxApp', app: value });
 
@@ -1202,6 +1205,7 @@ export function resolvers(sources: Sources): Resolvers {
       },
       suspended: ({ app }: AppModel) => app.kustomization.spec.suspend === true,
       revision: ({ app }: AppModel) => revision(app) ?? null,
+      buildRepository: ({ app }: AppModel) => buildRepositoryOf(app),
       paths: ({ app }: AppModel) => {
         const { own, manifests } = appDirs(app);
         return [...new Set([own, manifests].filter((path): path is string => Boolean(path)))];
@@ -1280,9 +1284,9 @@ export function resolvers(sources: Sources): Resolvers {
       selectedTag: ({ image }: ImageModel) => image.policy?.status?.latestRef?.tag ?? null,
       lastScanAt: ({ image }: ImageModel) => image.scan?.status?.lastScanResult?.scanTime ?? null,
       runningTags: (model: ImageModel) => runningTags(model),
-      commit: async ({ image }: ImageModel) => {
+      commit: async ({ app, image }: ImageModel) => {
         const sha = tagSha(image.policy?.status?.latestRef?.tag);
-        return sha ? ((await commit(sources.buildRepository, sha)) ?? null) : null;
+        return sha ? ((await commit(buildRepositoryOf(app), sha)) ?? null) : null;
       },
       latestBuild: async ({ app, image }: ImageModel) =>
         image.policy ? ((await latestBuild(app)) ?? null) : null,

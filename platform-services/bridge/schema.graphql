@@ -219,6 +219,10 @@ type FluxApp implements Node
 	Repository-relative directories whose commits change the app: its own directory and `kubernetes/<manifests>`.
 	"""
 	paths: [String!]! @listSize(assumedSize: 2)
+	"""
+	The Forgejo repository its images are built from, like `anurag/spotify`.
+	"""
+	buildRepository: String!
 	lastDeployedAt: DateTime
 	helmReleases: [FluxHelmRelease!]! @listSize(assumedSize: 2)
 	images: [FluxImage!]! @listSize(assumedSize: 3)

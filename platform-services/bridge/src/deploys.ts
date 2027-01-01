@@ -11,6 +11,7 @@ export interface AppState {
   suspended: boolean;
   revision: string | null;
   paths: string[];
+  buildRepository: string;
   images: {
     repository: string;
     selectedTag: string | null;
@@ -22,6 +23,7 @@ export interface AppState {
 export interface Head {
   repository: string;
   sha: string;
+  image?: string;
 }
 
 export interface LiveState {
@@ -51,6 +53,7 @@ const QUERY = parse(`{
     suspended
     revision
     paths
+    buildRepository
     images { repository selectedTag runningTags stage }
   }
 }`);
@@ -111,7 +114,7 @@ export function schemaApps(schema: GraphQLSchema): () => Promise<AppState[]> {
   };
 }
 
-export function liveHeads(app: AppState, buildRepository: string): Head[] | undefined {
+export function liveHeads(app: AppState, clusterRepository: string): Head[] | undefined {
   if (!app.ready || app.reconciling || app.suspended) {
     return undefined;
   }
@@ -122,24 +125,30 @@ export function liveHeads(app: AppState, buildRepository: string): Head[] | unde
   const heads = new Map<string, Head>();
   const revision = commitOf(app.revision ?? undefined);
   if (revision) {
-    heads.set(`${buildRepository}@${revision}`, { repository: buildRepository, sha: revision });
+    heads.set(revision, { repository: clusterRepository, sha: revision });
   }
 
   for (const image of app.images.filter((entry) => entry.selectedTag)) {
     for (const tag of image.runningTags ?? []) {
       const sha = tagSha(tag);
       if (sha) {
-        heads.set(`${buildRepository}@${sha}`, { repository: buildRepository, sha });
+        heads.set(`${image.repository}@${sha}`, {
+          repository: app.buildRepository,
+          sha,
+          image: image.repository,
+        });
       }
     }
   }
 
-  const list = [...heads.values()].sort((a, b) => a.sha.localeCompare(b.sha));
+  const list = [...heads.values()].sort(
+    (a, b) => a.sha.localeCompare(b.sha) || (a.image ?? '').localeCompare(b.image ?? ''),
+  );
   return list.length ? list : undefined;
 }
 
-export function liveState(app: AppState, buildRepository: string): LiveState | undefined {
-  const heads = liveHeads(app, buildRepository);
+export function liveState(app: AppState, clusterRepository: string): LiveState | undefined {
+  const heads = liveHeads(app, clusterRepository);
   if (!heads) {
     return undefined;
   }

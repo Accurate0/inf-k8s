@@ -1,6 +1,7 @@
 export const APP_ANNOTATION = 'event.toolkit.fluxcd.io/app';
 export const COMMIT_ANNOTATION = 'event.toolkit.fluxcd.io/commit';
 export const APP_PATH_ANNOTATION = 'app.ortzi.cloud/path';
+export const APP_REPOSITORY_ANNOTATION = 'app.ortzi.cloud/repository';
 
 export interface Condition {
   type: string;
@@ -221,6 +222,9 @@ export const revision = (app: App) =>
   app.kustomization.status?.lastAppliedRevision;
 
 export const appPath = (app: App) => app.kustomization.metadata.annotations?.[APP_PATH_ANNOTATION];
+
+export const sourceRepository = (app: App) =>
+  app.kustomization.metadata.annotations?.[APP_REPOSITORY_ANNOTATION];
 
 export const appDirs = (app: App) => {
   const own = appPath(app)?.replace(/\/[^/]+$/, '');
