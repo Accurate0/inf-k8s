@@ -16,7 +16,7 @@ export interface SloObjective {
   window: '7d' | '14d';
   summary: string;
   description?: string;
-  minRequests?: number;
+  minBadRequests?: number;
   indicator: SloIndicator;
 }
 
@@ -119,11 +119,11 @@ const objectiveSchema: Schema = {
     window: { enum: ['7d', '14d'], description: 'At most 14d, the metrics retention.' },
     summary: { type: 'string' },
     description: { type: 'string' },
-    minRequests: {
+    minBadRequests: {
       type: 'integer',
       minimum: 1,
       description:
-        "Burn alerts fire only when a burn pair's long window (1h, 6h, 1d or 3d) holds at least this many requests.",
+        "Burn alerts fire only when a burn pair's short window (5m, 30m, 2h or 6h) holds at least this many bad requests.",
     },
     indicator: {
       oneOf: [route('availability'), route('latency'), traces('availability'), traces('latency')],
@@ -178,8 +178,21 @@ const totalSeries = (app: App, indicator: SloIndicator) => {
   return `${metric}{${spanSelector(indicator.service)}}`;
 };
 
-export const totalRequests = (app: App, indicator: SloIndicator, window: string) =>
-  `sum(increase(${totalSeries(app, indicator)}[${window}]))`;
+export function badRequests(app: App, indicator: SloIndicator, window: string): string {
+  if (indicator.kind === 'availability') {
+    const errors =
+      indicator.source === 'route'
+        ? `envoy_cluster_upstream_rq_xx{${routeSelector(app, indicator.route)},envoy_response_code_class="5"}`
+        : `traces_spanmetrics_calls_total{${spanSelector(indicator.service)},status_code="STATUS_CODE_ERROR"}`;
+    return `sum(increase(${errors}[${window}]))`;
+  }
+
+  const good =
+    indicator.source === 'route'
+      ? `envoy_cluster_upstream_rq_time_bucket{${routeSelector(app, indicator.route)},le="${thresholdMs(indicator.threshold)}"}`
+      : `traces_spanmetrics_latency_bucket{${spanSelector(indicator.service)},le="${round(thresholdMs(indicator.threshold) / 1000)}"}`;
+  return `sum(increase(${totalSeries(app, indicator)}[${window}])) - sum(increase(${good}[${window}]))`;
+}
 
 export function errorRatio(app: App, indicator: SloIndicator, window: string): string {
   const total = `sum(rate(${totalSeries(app, indicator)}[${window}]))`;
@@ -217,12 +230,12 @@ const labelled = (app: App, objective: SloObjective, record: string) =>
 const series = (app: App, objective: SloObjective, window: string) =>
   labelled(app, objective, `slo:sli_error:ratio_rate${window}`);
 
-const LONG_WINDOWS = Object.values(BURNS).flatMap(({ pairs }) => pairs.map(({ long }) => long));
+const GUARD_WINDOWS = Object.values(BURNS).flatMap(({ pairs }) => pairs.map(({ short }) => short));
 
 const guard = (app: App, objective: SloObjective, window: string) =>
-  objective.minRequests === undefined
+  objective.minBadRequests === undefined
     ? ''
-    : ` and ${labelled(app, objective, `slo:sli_total:increase${window}`)} >= ${objective.minRequests}`;
+    : ` and ${labelled(app, objective, `slo:sli_bad:increase${window}`)} >= ${objective.minBadRequests}`;
 
 export function burnExpr(app: App, objective: SloObjective, speed: keyof typeof BURNS): string {
   const budget = 1 - objective.target / 100;
@@ -230,7 +243,7 @@ export function burnExpr(app: App, objective: SloObjective, speed: keyof typeof 
   return BURNS[speed].pairs
     .map(({ factor, long, short }) => {
       const limit = round(factor * budget);
-      return `(${series(app, objective, long)} > ${limit} and ${series(app, objective, short)} > ${limit}${guard(app, objective, long)})`;
+      return `(${series(app, objective, long)} > ${limit} and ${series(app, objective, short)} > ${limit}${guard(app, objective, short)})`;
     })
     .join(' or ');
 }
@@ -254,11 +267,11 @@ const records = (app: App, objective: SloObjective) => {
       expr: `vector(${round(objective.target / 100)})`,
       labels: { ...labels, window: objective.window },
     },
-    ...(objective.minRequests === undefined
+    ...(objective.minBadRequests === undefined
       ? []
-      : LONG_WINDOWS.map((window) => ({
-          record: `slo:sli_total:increase${window}`,
-          expr: totalRequests(app, objective.indicator, window),
+      : GUARD_WINDOWS.map((window) => ({
+          record: `slo:sli_bad:increase${window}`,
+          expr: badRequests(app, objective.indicator, window),
           labels,
         }))),
   ];
