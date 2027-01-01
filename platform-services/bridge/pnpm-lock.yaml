@@ -37,10 +37,10 @@ importers:
         version: 17.1.0
       graphql-ws:
         specifier: ^6.4.3
-        version: 6.4.3(graphql@17.1.0)(ws@8.23.2)
+        version: 6.4.3(graphql@17.1.0)(ws@8.23.4)
       ws:
         specifier: ^8.23.0
-        version: 8.23.2
+        version: 8.23.4
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
@@ -467,8 +467,8 @@ packages:
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
-  ws@8.23.2:
-    resolution: {integrity: sha512-k8Zc7HsqpROHbKpQHKLrwhmxCjtQjinQaM0+9KTmMvwl+kKvLKS3DZWvJYcBVcc1bRX0lo9T0zgVwmmclQ9V7g==}
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -749,11 +749,11 @@ snapshots:
       fast-querystring: 1.1.2
       safe-regex2: 5.1.2
 
-  graphql-ws@6.4.3(graphql@17.1.0)(ws@8.23.2):
+  graphql-ws@6.4.3(graphql@17.1.0)(ws@8.23.4):
     dependencies:
       graphql: 17.1.0
     optionalDependencies:
-      ws: 8.23.2
+      ws: 8.23.4
 
   graphql@17.1.0: {}
 
@@ -857,6 +857,6 @@ snapshots:
 
   undici-types@8.9.0: {}
 
-  ws@8.23.2: {}
+  ws@8.23.4: {}
 
   yaml@2.9.1: {}
