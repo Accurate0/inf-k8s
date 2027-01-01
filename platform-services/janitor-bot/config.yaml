@@ -50,6 +50,7 @@ rules:
   - !include rules/mirror-commit-status.yaml
   - !include rules/flux-sync-status.yaml
   - !include rules/cleanup-on-merge.yaml
+  - !include rules/cleanup-image-update-branch.yaml
   - !include rules/merge-on-label.yaml
   - !include rules/clear-queued-on-unmergeable.yaml
   - !include rules/label-eink-firmware-update.yaml

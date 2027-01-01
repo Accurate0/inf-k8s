@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=./rule.schema.json
+name: cleanup-image-update-branch
+when:
+  all:
+    - type: event
+      kind: pr
+      source: forgejo
+    - type: repository
+      value: anurag/k8s
+    - type: target_branch
+      value: main
+    - type: action
+      value: closed
+    - type: is_merged
+    - type: title_matches
+      value: "update "
+      mode: starts_with
+    - type: title_matches
+      value: " images"
+      mode: ends_with
+actions:
+  - run:
+      - type: delete_branch
+        from_topic:
+          topic_prefix: image-updates-
+          branch_prefix: image-updates/

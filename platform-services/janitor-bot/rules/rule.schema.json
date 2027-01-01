@@ -228,6 +228,16 @@
           "description": "Delete the PR's source (head) branch. Used to tidy up branches after a\nPR is closed or merged.",
           "type": "object",
           "properties": {
+            "from_topic": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/TopicBranch"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "type": {
               "type": "string",
               "const": "delete_branch"
@@ -1550,6 +1560,21 @@
         "equals_ignore_case",
         "starts_with",
         "ends_with"
+      ]
+    },
+    "TopicBranch": {
+      "type": "object",
+      "properties": {
+        "branch_prefix": {
+          "type": "string"
+        },
+        "topic_prefix": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "topic_prefix",
+        "branch_prefix"
       ]
     }
   }

@@ -1,0 +1,36 @@
+---
+source: tests/integration.rs
+expression: snapshot
+---
+response:
+  - actions:
+      - action: remove_labels
+        ran: true
+      - action: delete_branch
+        ran: true
+    dry_run: false
+    name: cleanup-on-merge
+  - actions:
+      - action: delete_branch
+        ran: true
+    dry_run: false
+    name: cleanup-image-update-branch
+external_requests:
+  - method: GET
+    path: /api/v1/repos/anurag/k8s/pulls/2593/files
+    service: forgejo
+  - method: GET
+    path: /api/v1/repos/anurag/k8s/pulls/2593
+    service: forgejo
+  - method: GET
+    path: /api/v1/repos/anurag/k8s/pulls/2593/reviews
+    service: forgejo
+  - method: GET
+    path: /api/v1/repos/anurag/k8s/branches/refs%2Fpull%2F2593%2Fhead
+    service: forgejo
+  - method: GET
+    path: /api/v1/repos/anurag/k8s/branches/image-updates%2Ffirefly
+    service: forgejo
+  - method: DELETE
+    path: /api/v1/repos/anurag/k8s/branches/image-updates%2Ffirefly
+    service: forgejo

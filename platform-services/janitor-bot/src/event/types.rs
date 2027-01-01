@@ -4,6 +4,8 @@ use serde::Deserialize;
 pub struct PrBase {
     #[serde(rename = "ref")]
     pub r#ref: Option<String>,
+    #[serde(default)]
+    pub label: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -98,6 +100,7 @@ pub struct PrEvent {
     pub body: String,
     pub target_branch: String,
     pub source_branch: String,
+    pub agit_topic: Option<String>,
     pub labels: Vec<Label>,
     pub merged: bool,
     pub merge_commit_sha: Option<String>,

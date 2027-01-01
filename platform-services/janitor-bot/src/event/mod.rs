@@ -303,6 +303,16 @@ where
     result
 }
 
+fn agit_topic(head_ref: Option<&str>, head_label: Option<&str>) -> Option<String> {
+    if !head_ref?.starts_with("refs/pull/") {
+        return None;
+    }
+
+    let (_, topic) = head_label?.split_once('/')?;
+
+    Some(topic.to_owned())
+}
+
 impl PrEvent {
     pub fn from_api_pr(
         pr: &forgejo_api::structs::PullRequest,
@@ -323,6 +333,10 @@ impl PrEvent {
                 .as_ref()
                 .and_then(|h| h.r#ref.clone())
                 .unwrap_or_default(),
+            agit_topic: pr
+                .head
+                .as_ref()
+                .and_then(|h| agit_topic(h.r#ref.as_deref(), h.label.as_deref())),
             labels: pr
                 .labels
                 .as_ref()
@@ -361,6 +375,10 @@ impl WebhookEvent {
             title: pr.title,
             body: pr.body,
             target_branch: pr.base.and_then(|b| b.r#ref).unwrap_or_default(),
+            agit_topic: pr
+                .head
+                .as_ref()
+                .and_then(|h| agit_topic(h.r#ref.as_deref(), h.label.as_deref())),
             source_branch: pr.head.and_then(|h| h.r#ref).unwrap_or_default(),
             labels: pr.labels,
             merged: pr.merged,
@@ -424,6 +442,7 @@ mod tests {
             body: String::new(),
             target_branch: "main".to_string(),
             source_branch: "renovate/foo".to_string(),
+            agit_topic: None,
             labels: vec![],
             merged: false,
             merge_commit_sha: None,
@@ -527,6 +546,7 @@ mod tests {
                 labels: vec![],
                 base: Some(PrBase {
                     r#ref: Some("main".to_string()),
+                    label: None,
                 }),
                 head: None,
                 merged: false,

@@ -143,6 +143,22 @@ pub struct IssueTarget {
     pub repo: String,
 }
 
+#[derive(Debug, Deserialize, JsonSchema, Clone)]
+pub struct TopicBranch {
+    pub topic_prefix: String,
+    pub branch_prefix: String,
+}
+
+impl TopicBranch {
+    pub fn resolve(&self, topic: &str) -> Option<String> {
+        let name = topic
+            .strip_prefix(&self.topic_prefix)
+            .filter(|name| !name.is_empty())?;
+
+        Some(format!("{}{name}", self.branch_prefix))
+    }
+}
+
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(tag = "type")]
 pub enum ActionDef {
@@ -196,7 +212,10 @@ pub enum ActionDef {
     /// Delete the PR's source (head) branch. Used to tidy up branches after a
     /// PR is closed or merged.
     #[serde(rename = "delete_branch")]
-    DeleteBranch,
+    DeleteBranch {
+        #[serde(default)]
+        from_topic: Option<TopicBranch>,
+    },
     #[serde(rename = "retry_workflow")]
     RetryWorkflow {
         target: RetryWorkflowTargetDef,
@@ -351,7 +370,9 @@ impl ActionDef {
                 title: title.clone(),
                 comment: comment.clone(),
             },
-            ActionDef::DeleteBranch => Action::DeleteBranch,
+            ActionDef::DeleteBranch { from_topic } => Action::DeleteBranch {
+                from_topic: from_topic.clone(),
+            },
             ActionDef::RetryWorkflow {
                 target,
                 repository,

@@ -18,6 +18,7 @@ resources:
       - rules/mirror-commit-status.yaml
       - rules/flux-sync-status.yaml
       - rules/cleanup-on-merge.yaml
+      - rules/cleanup-image-update-branch.yaml
       - rules/merge-on-label.yaml
       - rules/clear-queued-on-unmergeable.yaml
       - rules/label-eink-firmware-update.yaml

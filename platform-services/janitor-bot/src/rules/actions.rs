@@ -8,7 +8,7 @@ use crate::forgejo::CommitStatusParams;
 use crate::rules::matchers::ResourceCache;
 use crate::rules::matchers::cache::pr_image_committed_at;
 use crate::rules::matchers::{metadata_order_key, parse_pr_metadata};
-use crate::rules::schema::{CloseOtherPrsCriteria, LabelSpec, TemplateString};
+use crate::rules::schema::{CloseOtherPrsCriteria, LabelSpec, TemplateString, TopicBranch};
 use forgejo_api::structs::MergePullRequestOptionDo;
 
 pub enum RetryWorkflowTarget {
@@ -51,7 +51,9 @@ pub enum Action {
         title: TemplateString,
         comment: Option<TemplateString>,
     },
-    DeleteBranch,
+    DeleteBranch {
+        from_topic: Option<TopicBranch>,
+    },
     RetryWorkflow {
         target: RetryWorkflowTarget,
         repository: TemplateString,
@@ -98,7 +100,7 @@ impl Action {
             Action::RemoveLabels { .. } => "remove_labels",
             Action::CreateIssue { .. } => "create_issue",
             Action::CloseIssue { .. } => "close_issue",
-            Action::DeleteBranch => "delete_branch",
+            Action::DeleteBranch { .. } => "delete_branch",
             Action::RetryWorkflow { .. } => "retry_workflow",
             Action::SetCommitStatus { .. } => "set_commit_status",
             Action::WaitForGithubSync { .. } => "wait_for_github_sync",
@@ -652,28 +654,29 @@ impl Action {
                 }
                 .await
             }
-            Action::DeleteBranch => {
+            Action::DeleteBranch { from_topic } => {
                 let BotEvent::ForgejoPr(pr) = event else {
                     return;
                 };
 
-                if pr.source_branch.is_empty() {
+                let branch = match from_topic {
+                    Some(mapping) => pr
+                        .agit_topic
+                        .as_deref()
+                        .and_then(|topic| mapping.resolve(topic)),
+                    None => Some(pr.source_branch.clone()).filter(|b| !b.is_empty()),
+                };
+
+                let Some(branch) = branch else {
                     tracing::warn!(
                         pr = pr.pr_number,
-                        "delete_branch: no source branch on event"
+                        "delete_branch: no branch to delete for event"
                     );
                     return;
-                }
+                };
 
-                if let Err(e) = client
-                    .delete_branch(&pr.owner, &pr.repo, &pr.source_branch)
-                    .await
-                {
-                    tracing::warn!(
-                        branch = pr.source_branch,
-                        pr = pr.pr_number,
-                        "failed to delete branch: {e}"
-                    );
+                if let Err(e) = client.delete_branch(&pr.owner, &pr.repo, &branch).await {
+                    tracing::warn!(branch, pr = pr.pr_number, "failed to delete branch: {e}");
                 }
 
                 return;

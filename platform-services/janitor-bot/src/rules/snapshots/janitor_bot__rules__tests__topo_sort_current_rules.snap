@@ -12,6 +12,7 @@ expression: names
 - mirror-commit-status
 - flux-sync-status
 - cleanup-on-merge
+- cleanup-image-update-branch
 - merge-on-label
 - clear-queued-on-unmergeable
 - label-eink-firmware-update

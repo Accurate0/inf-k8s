@@ -1,0 +1,40 @@
+now: "2026-12-29T10:52:19Z"
+type: pr
+payload:
+  action: closed
+  pull_request:
+    number: 2593
+    title: update firefly images
+    merged: true
+    labels: []
+    base:
+      ref: main
+    head:
+      label: reconciler/image-updates-firefly
+      ref: refs/pull/2593/head
+    diff_url: ""
+    html_url: ""
+    patch_url: ""
+    url: ""
+  sender:
+    login: anurag
+  repository:
+    full_name: anurag/k8s
+mocks:
+  - service: forgejo
+    method: GET
+    path: /api/v1/repos/anurag/k8s/branches/refs%2Fpull%2F2593%2Fhead
+    status: 404
+    body:
+      message: branch does not exist
+      url: ""
+  - service: forgejo
+    method: GET
+    path: /api/v1/repos/anurag/k8s/branches/image-updates%2Ffirefly
+    status: 200
+    body: {}
+  - service: forgejo
+    method: DELETE
+    path: /api/v1/repos/anurag/k8s/branches/image-updates%2Ffirefly
+    status: 204
+    body: {}
