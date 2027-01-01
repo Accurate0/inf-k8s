@@ -558,6 +558,10 @@ query McpTasksReleases($app: String, $first: Int, $after: String)
   title: "List releases"
   description: "Lists releases newest first, of one Flux app when app is given: every deploy that brings commits to the app's directory or manifests is a release, with the tasks whose work commits shipped in it (commits to the app's own repository included) and its release notes page under k8s/releases. Use it to answer what shipped when, or which deploy carried a task."
   path: "tasksReleases"
+  args: {
+    first: {name: "limit", description: "How many releases to return, at most 100.", default: 20}
+    after: {name: "cursor", description: "pageInfo.endCursor from the previous call, to fetch the next page when pageInfo.hasNextPage is true."}
+  }
 ) {
   tasksReleases(app: $app, first: $first, after: $after) {
     totalCount
