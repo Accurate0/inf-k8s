@@ -25,6 +25,7 @@ let unreachable = false;
 
 const ancestry: Ancestry = {
   commits: async () => ({ commits: [], truncated: false }),
+  rebuilds: async () => true,
   contains: async (repository, head, sha) => {
     if (unreachable) {
       throw new Error('forgejo compare: 502');

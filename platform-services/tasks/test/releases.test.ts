@@ -12,6 +12,7 @@ import { Engine } from '../src/automations/engine.ts';
 import {
   type Ancestry,
   type RangeCommit,
+  buildPaths,
   ForgejoAncestry,
   MAX_RANGE,
 } from '../src/automations/forgejo.ts';
@@ -56,6 +57,7 @@ const asked: string[] = [];
 
 const ancestry: Ancestry = {
   contains: async (_repository, head, sha) => behind.has(`${head}:${sha}`),
+  rebuilds: async () => true,
   commits: async (repository, base, head, paths) => {
     asked.push(`${repository}:${base}:${head}:${paths?.join(',') ?? '*'}`);
     if (repository === failingRepository) {
@@ -954,4 +956,42 @@ test('the migration deletes release data but keeps k8s/releases', { skip }, asyn
     rmSync(folder, { recursive: true, force: true });
     await pool.end();
   }
+});
+
+test("forgejo tells whether a commit touches the app's build paths", async () => {
+  const workflow = `on:
+  push:
+    paths:
+      - platform-services/tasks/**
+      - "!platform-services/tasks/app.yaml"
+      - .forgejo/workflows/app-tasks.yaml
+  workflow_dispatch: null
+`;
+  const files: Record<string, string[]> = {
+    [OLD]: ['platform-services/tasks/app.yaml', 'kubernetes/tasks/app/helmrelease.yaml'],
+    [NEW]: ['platform-services/tasks/app.yaml', 'platform-services/tasks/src/.hidden/a.ts'],
+  };
+  let calls = 0;
+  const forgejo = new ForgejoAncestry('https://git.example', undefined, (async (
+    input: string | URL | Request,
+  ) => {
+    calls += 1;
+    const url = new URL(String(input));
+    if (url.pathname.endsWith('/raw/.forgejo/workflows/app-tasks.yaml')) {
+      assert.equal(url.searchParams.get('ref'), NEWER);
+      return new Response(workflow);
+    }
+    const found = files[url.pathname.split('/').at(-1)!];
+    return found
+      ? Response.json({ files: found.map((filename) => ({ filename })) })
+      : new Response('boom', { status: url.pathname.includes('/raw/') ? 404 : 500 });
+  }) as typeof fetch);
+
+  assert.deepEqual(buildPaths(workflow)?.length, 3);
+  assert.equal(await forgejo.rebuilds(REPO, NEWER, 'tasks', OLD), false);
+  assert.equal(await forgejo.rebuilds(REPO, NEWER, 'tasks', OLD), false);
+  assert.equal(calls, 2);
+  assert.equal(await forgejo.rebuilds(REPO, NEWER, 'tasks', NEW), true);
+  assert.equal(await forgejo.rebuilds(REPO, NEWER, 'unknown', OLD), true);
+  await assert.rejects(forgejo.rebuilds(REPO, NEWER, 'tasks', SHA_C), /500/);
 });

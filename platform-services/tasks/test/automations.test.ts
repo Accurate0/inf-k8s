@@ -29,10 +29,12 @@ let engine: Engine;
 let automations: Automations;
 let guards: Guards;
 const ancestors = new Set<string>();
+const configOnly = new Set<string>();
 
 const ancestry: Ancestry = {
   contains: async (repository, head, sha) => ancestors.has(`${repository}:${head}:${sha}`),
   commits: async () => ({ commits: [], truncated: false }),
+  rebuilds: async (_repository, _revision, app, sha) => !configOnly.has(`${app}:${sha}`),
 };
 
 before(async () => {
@@ -51,6 +53,7 @@ beforeEach(async () => {
   if (!skip) {
     await env.reset();
     ancestors.clear();
+    configOnly.clear();
     await engine.tick();
   }
 });
@@ -378,6 +381,31 @@ test('an app-repo commit is live once one image built there has it', { skip }, a
 
   ancestors.add(`anurag/spotify:${HEAD}:${SHA_A}`);
   await live([{ repository: 'anurag/k8s', sha: HEAD }, image('api', HEAD), image('web', SHA_B)]);
+  await engine.tick();
+  assert.equal((await env.store.task(ref))!.status, 'done');
+});
+
+test('a config-only commit is live without an image rebuild', { skip }, async () => {
+  const task = await add('slo config', { applications: ['tasks'] });
+  const ref = `k8s-${task.number}`;
+  await env.store.addLink(ref, { kind: 'commit', ref: `anurag/k8s@${SHA_A}` }, me);
+  await env.store.moveTask(ref, 'review', {}, me);
+  const heads = (revision: string) => [
+    { repository: 'anurag/k8s', sha: revision },
+    { repository: 'anurag/k8s', sha: SHA_B, image: 'registry.anurag.sh/containers/tasks' },
+  ];
+  ancestors.add(`anurag/k8s:${HEAD}:${SHA_A}`);
+
+  await live(heads(HEAD));
+  await engine.tick();
+  assert.equal((await env.store.task(ref))!.status, 'review');
+
+  configOnly.add(`tasks:${SHA_A}`);
+  await live(heads(SHA_B));
+  await engine.tick();
+  assert.equal((await env.store.task(ref))!.status, 'review');
+
+  await live([...heads(HEAD), { ...heads(HEAD)[1]!, sha: 'd'.repeat(40) }]);
   await engine.tick();
   assert.equal((await env.store.task(ref))!.status, 'done');
 });

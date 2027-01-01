@@ -1,8 +1,10 @@
+import { parse } from 'yaml';
 import { type TracedFetch, tracedFetch } from '../tracing.ts';
 
 export interface Ancestry {
   contains(repository: string, head: string, sha: string): Promise<boolean>;
   commits(repository: string, base: string, head: string, paths?: string[]): Promise<CommitRange>;
+  rebuilds(repository: string, revision: string, app: string, sha: string): Promise<boolean>;
 }
 
 export interface RangeCommit {
@@ -29,6 +31,35 @@ interface CompareCommit {
 const MAX_CACHED = 2000;
 const PAGE_SIZE = 50;
 const TIMEOUT_MS = 5000;
+
+const glob = (pattern: string) =>
+  new RegExp(
+    `^${pattern
+      .split(/(\*\*|\*)/)
+      .map((part) =>
+        part === '**' ? '.*' : part === '*' ? '[^/]*' : part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'),
+      )
+      .join('')}$`,
+  );
+
+export function triggers(patterns: string[], file: string): boolean {
+  let matched = false;
+  for (const pattern of patterns) {
+    const excluded = pattern.startsWith('!');
+    if (glob(excluded ? pattern.slice(1) : pattern).test(file)) {
+      matched = !excluded;
+    }
+  }
+  return matched;
+}
+
+export function buildPaths(workflow: string): string[] | undefined {
+  const paths = (parse(workflow) as { on?: { push?: { paths?: unknown } } } | null)?.on?.push
+    ?.paths;
+  return Array.isArray(paths) && paths.every((path) => typeof path === 'string')
+    ? paths
+    : undefined;
+}
 
 export class ForgejoAncestry implements Ancestry {
   readonly #base: string;
@@ -72,11 +103,57 @@ export class ForgejoAncestry implements Ancestry {
 
     const body = (await response.json()) as { total_commits?: number; commits?: unknown[] };
     const contained = (body.total_commits ?? body.commits?.length ?? 1) === 0;
+    this.#remember(key, contained);
+    return contained;
+  }
+
+  async rebuilds(repository: string, revision: string, app: string, sha: string): Promise<boolean> {
+    const key = `rebuilds:${repository}:${revision}:${app}:${sha}`.toLowerCase();
+    const cached = this.#cache.get(key);
+    if (cached !== undefined) {
+      return cached;
+    }
+
+    const [workflow, commit] = await Promise.all([
+      this.#get(
+        `/api/v1/repos/${repository}/raw/.forgejo/workflows/app-${app}.yaml?ref=${revision}`,
+        '/api/v1/repos/{repository}/raw/{filepath}',
+      ),
+      this.#get(
+        `/api/v1/repos/${repository}/git/commits/${sha}?stat=false&verification=false&files=true`,
+        '/api/v1/repos/{repository}/git/commits/{sha}',
+      ),
+    ]);
+    const patterns = workflow && buildPaths(await workflow.text());
+    const files = commit && ((await commit.json()) as { files?: { filename?: string }[] }).files;
+    const rebuilt =
+      !patterns ||
+      !files?.length ||
+      files.some((file) => !file.filename || triggers(patterns, file.filename));
+    this.#remember(key, rebuilt);
+    return rebuilt;
+  }
+
+  async #get(path: string, template: string): Promise<Response | undefined> {
+    const response = await this.#fetch(`${this.#base}${path}`, {
+      headers: this.#token ? { authorization: `token ${this.#token}` } : {},
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      template,
+    });
+    if (response.status === 404) {
+      return undefined;
+    }
+    if (!response.ok) {
+      throw new Error(`forgejo ${path}: ${response.status}`);
+    }
+    return response;
+  }
+
+  #remember(key: string, value: boolean): void {
     if (this.#cache.size >= MAX_CACHED) {
       this.#cache.delete(this.#cache.keys().next().value!);
     }
-    this.#cache.set(key, contained);
-    return contained;
+    this.#cache.set(key, value);
   }
 
   async commits(

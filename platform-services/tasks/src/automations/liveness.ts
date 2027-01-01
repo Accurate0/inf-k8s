@@ -29,15 +29,37 @@ export async function workCommits(store: Store, taskId: string): Promise<Commit[
   });
 }
 
-async function deployed(ancestry: Ancestry, heads: Head[], commit: Commit): Promise<boolean> {
-  const imagesOnly = heads.every((head) => head.image);
-  for (const head of heads) {
-    const contained = await ancestry.contains(commit.repository, head.sha, commit.sha);
-    if (contained === imagesOnly) {
-      return contained;
+async function deployed(
+  ancestry: Ancestry,
+  app: string,
+  heads: Head[],
+  commit: Commit,
+): Promise<boolean> {
+  const contains = (head: Head) => ancestry.contains(commit.repository, head.sha, commit.sha);
+  const images = heads.filter((head) => head.image);
+  const revisions = heads.filter((head) => !head.image);
+
+  if (!revisions.length) {
+    for (const image of images) {
+      if (await contains(image)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  for (const revision of revisions) {
+    if (!(await contains(revision))) {
+      return false;
     }
   }
-  return !imagesOnly;
+
+  for (const image of images) {
+    if (!(await contains(image))) {
+      return !(await ancestry.rebuilds(commit.repository, revisions[0]!.sha, app, commit.sha));
+    }
+  }
+  return true;
 }
 
 export async function liveness(
@@ -70,12 +92,12 @@ export async function liveness(
 
   for (const commit of commits) {
     let covered = false;
-    for (const appHeads of heads.values()) {
+    for (const [app, appHeads] of heads) {
       const own = appHeads.filter((entry) => entry.repository === commit.repository);
       if (!own.length) {
         continue;
       }
-      if (!(await deployed(ancestry, own, commit))) {
+      if (!(await deployed(ancestry, app, own, commit))) {
         return { state: 'pending', commits, heads };
       }
       covered = true;
