@@ -220,6 +220,111 @@ query McpTasksGet($refs: [String!]!)
   }
 }
 
+query McpTasksBrief($ref: String!, $releases: Int!)
+@mcpTool(
+  name: "tasks_brief"
+  title: "Brief on a task"
+  description: "Everything to read before starting a task, in one call: the task with its relations, links, linked pages and latest comments, its parent's description, the component page, latest releases and pending or firing alerts of each affected app, and similar finished tasks with their commits. Call it when you pick up an existing task. Long text is cut: notes says what was cut or missing and how to read the rest. A null fluxApp or alerts on an app that is not deleted means its state could not be read, not that it is healthy. A ref with no task gives null."
+  path: "tasksBrief"
+  args: {
+    ref: {description: "A task reference, like k8s-42."}
+    releases: {hidden: true, default: 3}
+  }
+) {
+  tasksBrief(ref: $ref) {
+    notes
+    task {
+      ...McpTaskSummary
+      body
+      createdBy
+      createdAt
+      children {
+        ref
+        type
+        title
+        status
+      }
+      relations {
+        label
+        task {
+          ref
+          title
+          status
+        }
+      }
+      links {
+        ...McpTaskLink
+      }
+      pages {
+        path
+        title
+        status
+      }
+    }
+    parentBody
+    comments {
+      author
+      agent
+      body
+      createdAt
+    }
+    applications {
+      name
+      deleted
+      page {
+        path
+        title
+        status
+        version
+      }
+      pageBody
+      releases(first: $releases) {
+        name
+        createdAt
+        commitCount
+        page {
+          path
+        }
+        tasks {
+          ref
+          title
+        }
+      }
+      fluxApp {
+        ready
+        message
+        alerts(active: true) {
+          name
+          state
+          severity
+          summary
+          instances {
+            state
+            activeAt
+          }
+        }
+      }
+    }
+    finished {
+      score
+      task {
+        ref
+        type
+        title
+        applications {
+          name
+        }
+        links {
+          kind
+          role
+          ref
+          title
+        }
+      }
+    }
+  }
+}
+
 mutation McpTasksCreate($input: TasksCreateTaskInput!)
 @mcpTool(
   name: "tasks_create"

@@ -3,6 +3,7 @@ import type { Engine } from './automations/engine.ts';
 import type { Guards } from './automations/guards.ts';
 import type { AutomationInput, Automations } from './automations/repo.ts';
 import { checkDefinition, TRANSITION, TRIGGERS, type Trigger } from './automations/rules.ts';
+import { briefOf, type BriefApplication } from './brief.ts';
 import type { BoardEvent, Bus, SpaceEvent } from './bus.ts';
 import { taskLists } from './loaders.ts';
 import type { PageFilter, PageHit, PageStore, PageView } from './pages/store.ts';
@@ -437,6 +438,15 @@ export function resolvers(
           },
           totalCount: found.total + documents.total,
         };
+      },
+      tasksBrief: async (_, args: { ref: string }) => {
+        const view = await store.task(args.ref);
+        if (!view) {
+          return null;
+        }
+
+        const brief = await briefOf(store, pages, view);
+        return { ...brief, task: task(view), finished: similarOf(brief.finished) };
       },
       tasksSimilar: async (
         _,
@@ -1122,6 +1132,15 @@ export function resolvers(
         services?.releases ? (await services.releases.forTask(view.id)).map(release) : [],
       createdAt: (view: TaskView) => view.createdAt.toISOString(),
       updatedAt: (view: TaskView) => view.updatedAt.toISOString(),
+    },
+
+    TasksBriefApplication: {
+      page: (row: BriefApplication) => (row.page ? page(row.page) : null),
+      releases: async (row: BriefApplication, args: { first: number }) =>
+        services?.releases
+          ? (await services.releases.list(row.name, args.first)).releases.map(release)
+          : [],
+      fluxApp: (row: BriefApplication) => (row.deleted ? null : fluxApp(row.name)),
     },
 
     TasksApplication: {

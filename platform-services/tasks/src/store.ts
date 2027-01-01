@@ -1071,6 +1071,7 @@ export class Store {
     body = '',
     exclude: string[] = [],
     first = 5,
+    finished = false,
   ): Promise<SimilarHit[]> {
     const limit = Math.min(Math.max(first, 1), MAX_SIMILAR);
     const needle = title.trim().slice(0, 300);
@@ -1096,7 +1097,9 @@ export class Store {
       .where(
         and(
           eq(tasks.boardId, board.id),
-          or(notInArray(tasks.status, CLOSED), sql`${tasks.updatedAt} > ${recent}`),
+          finished
+            ? eq(tasks.status, 'done')
+            : or(notInArray(tasks.status, CLOSED), sql`${tasks.updatedAt} > ${recent}`),
           exclude.length ? notInArray(tasks.id, exclude) : undefined,
           or(matched, sql`${needle} % ${tasks.title}`, sql`${needle} <% ${tasks.title}`),
         ),

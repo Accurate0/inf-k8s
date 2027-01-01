@@ -250,8 +250,9 @@ type FluxApp implements Node
 		@listSize(assumedSize: 5)
 	"""
 	Alert rules declared by the app's alerts resources, and platform rules with an alert active in its namespaces; firing first.
+	Only those with an alert pending or firing when active is true.
 	"""
-	alerts: [FluxAppAlert!] @cost(weight: 3) @listSize(assumedSize: 5)
+	alerts(active: Boolean! = false): [FluxAppAlert!] @cost(weight: 3) @listSize(assumedSize: 5)
 	"""
 	Objectives declared by the app's slo resources, from their recording rules; empty until the rules first evaluate.
 	"""

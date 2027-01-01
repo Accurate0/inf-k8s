@@ -889,6 +889,7 @@
         "Query.tasksAutomations",
         "Query.tasksBoard",
         "Query.tasksBoards",
+        "Query.tasksBrief",
         "Query.tasksPage",
         "Query.tasksPageSearch",
         "Query.tasksRelease",

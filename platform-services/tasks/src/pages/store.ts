@@ -1,5 +1,20 @@
 import { createHash } from 'node:crypto';
-import { and, asc, desc, eq, ilike, inArray, isNull, or, type SQL, sql } from 'drizzle-orm';
+import {
+  and,
+  arrayContains,
+  arrayOverlaps,
+  asc,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNull,
+  ne,
+  not,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import { generateKeyBetween } from 'fractional-indexing';
 import { GraphQLError } from 'graphql';
 import type { Bus, SpaceEvent, SpaceEventKind } from '../bus.ts';
@@ -97,6 +112,7 @@ const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
 const SPACE_KEY = /^[a-z][a-z0-9]{0,15}$/;
 const LEGACY_REF = /^[a-z][a-z0-9]{0,15}-\d{1,9}$/;
 const MAX_SEARCH = 50;
+const NOT_COMPONENT = ['memory', 'release'];
 const BOOST = 1.5;
 
 export const slugify = (title: string) =>
@@ -322,6 +338,31 @@ export class PageStore {
       .where(eq(pageLinks.taskId, taskId))
       .orderBy(asc(pageLinks.createdAt));
     return this.#hydrate(rows.map((row) => row.page));
+  }
+
+  async componentPage(boardId: string, app: string): Promise<PageView | undefined> {
+    const name = app.toLowerCase();
+    const [row] = await this.#db
+      .select({ page: pages })
+      .from(pages)
+      .innerJoin(spaces, eq(spaces.id, pages.spaceId))
+      .where(
+        and(
+          eq(spaces.boardId, boardId),
+          ne(pages.status, 'obsolete'),
+          or(eq(pages.slug, name), arrayContains(pages.applications, [name])),
+          not(arrayOverlaps(pages.labels, NOT_COMPONENT)),
+        ),
+      )
+      .orderBy(
+        desc(sql`${pages.slug} = ${name}`),
+        desc(sql`${pages.status} = 'active'`),
+        asc(sql`cardinality(${pages.applications})`),
+        asc(pages.createdAt),
+        asc(pages.id),
+      )
+      .limit(1);
+    return row ? (await this.#hydrate([row.page]))[0] : undefined;
   }
 
   async relatedOf(pageId: string): Promise<PageView[]> {

@@ -99,6 +99,8 @@ const byUrgency = (a: AlertRule, b: AlertRule) =>
   (SEVERITY[a.severity ?? ''] ?? 3) - (SEVERITY[b.severity ?? ''] ?? 3) ||
   a.name.localeCompare(b.name);
 
+const isActive = (rule: AlertRule) => rule.instances.some((i) => i.state !== 'INACTIVE');
+
 const toAlert = (
   source: AlertSource,
   rule: RawRule,
@@ -131,6 +133,7 @@ export function appAlerts(
   rules: { source: AlertSource; rules: RawRule[] }[],
   app: string,
   namespaces: Set<string>,
+  active: boolean,
 ): AlertRule[] {
   const found: AlertRule[] = [];
 
@@ -148,7 +151,7 @@ export function appAlerts(
     }
   }
 
-  return found.sort(byUrgency);
+  return found.filter((rule) => !active || isActive(rule)).sort(byUrgency);
 }
 
 // every rule across the cluster, or only those with an alert pending or firing
@@ -160,6 +163,6 @@ export function allAlerts(
     .flatMap(({ source, rules: list }) =>
       list.map((rule) => toAlert(source, rule, rule.alerts ?? [], Boolean(rule.labels?.app))),
     )
-    .filter((rule) => !active || rule.instances.some((i) => i.state !== 'INACTIVE'))
+    .filter((rule) => !active || isActive(rule))
     .sort(byUrgency);
 }

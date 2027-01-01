@@ -768,6 +768,7 @@ test('app alerts list declared rules and platform alerts active in its namespace
           name source declared state severity summary description query forSeconds healthy lastEvaluatedAt
           instances { state activeAt labels { name value } }
         }
+        active: alerts(active: true) { name }
       } }`,
     );
     assert.equal(body.errors, undefined);
@@ -781,6 +782,11 @@ test('app alerts list declared rules and platform alerts active in its namespace
         ['KubeJobFailed', 'PROMETHEUS', false, 'PENDING'],
         ['router-down', 'PROMETHEUS', true, 'INACTIVE'],
       ],
+    );
+
+    assert.deepEqual(
+      body.data.fluxApp.active.map((a: any) => a.name),
+      ['router-panics', 'KubePodCrashLooping', 'KubeJobFailed'],
     );
 
     const crash = alerts[1];

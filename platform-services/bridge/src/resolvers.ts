@@ -1219,8 +1219,8 @@ export function resolvers(sources: Sources): Resolvers {
         appHistory(app, clamp(limit, 1, 100)),
       secrets: ({ app }: AppModel) => appSecrets(app),
       pullRequests: ({ app }: AppModel) => appPulls(app),
-      alerts: async ({ app }: AppModel) =>
-        attribute(appAlerts(await alertRules(), app.name, appNamespaces(app)), [app]),
+      alerts: async ({ app }: AppModel, { active }: { active: boolean }) =>
+        attribute(appAlerts(await alertRules(), app.name, appNamespaces(app), active), [app]),
       slos: ({ app }: AppModel) => prometheus.slos(app.name, appNamespaces(app)),
     },
 

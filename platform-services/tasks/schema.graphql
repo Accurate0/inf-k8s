@@ -80,6 +80,11 @@ type Query {
     @requiresScopes(scopes: [["tasks:task:read"]])
     @listSize(assumedSize: 10)
   """
+  What to read before starting a task, in one response, or null when the ref names no task. Long text is cut, and
+  `notes` says where.
+  """
+  tasksBrief(ref: String!): TasksBrief @requiresScopes(scopes: [["tasks:task:read"]])
+  """
   Likely duplicates of a task with this title and body on the board, best first: open tasks, and tasks
   done or cancelled in the last 30 days, whose titles or text are close.
   """
@@ -448,6 +453,54 @@ type TasksSimilarTask {
   How close it is; higher is closer.
   """
   score: Float!
+}
+
+type TasksBrief {
+  task: TasksTask!
+  """
+  The parent's description, cut when long; null without a parent.
+  """
+  parentBody: String
+  """
+  The latest comments, oldest first.
+  """
+  comments: [TasksComment!]! @listSize(assumedSize: 20)
+  applications: [TasksBriefApplication!]! @listSize(assumedSize: 3)
+  """
+  Done tasks on the board that look like this one and are not related to it, however old, best first.
+  """
+  finished: [TasksSimilarTask!]! @listSize(assumedSize: 5)
+  """
+  What was cut or not found, and how to read the rest.
+  """
+  notes: [String!]!
+}
+
+"""
+A Flux app the task affects, with what to know before changing it.
+"""
+type TasksBriefApplication {
+  name: String!
+  """
+  The app is no longer in the cluster.
+  """
+  deleted: Boolean!
+  """
+  The page that documents the app: the one named after it, or else the page naming the fewest other apps.
+  """
+  page: TasksPage
+  """
+  The page's markdown, cut when the brief's pages are long together.
+  """
+  pageBody: String
+  """
+  The app's releases, newest first.
+  """
+  releases(first: Int = 3): [TasksRelease!]! @listSize(slicingArguments: ["first"])
+  """
+  The live app, null once deleted.
+  """
+  fluxApp: FluxApp
 }
 
 """
