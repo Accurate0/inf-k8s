@@ -42,15 +42,15 @@ resources:
       - name: tasks-availability
         target: 99.5
         window: 7d
-        minRequests: 20
+        minBadRequests: 5
         summary: tasks server spans succeed
         indicator: {source: traces, service: tasks, kind: availability}
       - name: tasks-latency
         target: 99
         window: 7d
-        minRequests: 20
-        summary: tasks server spans finish within 512ms
-        indicator: {source: traces, service: tasks, kind: latency, threshold: 512ms}
+        minBadRequests: 5
+        summary: tasks server spans finish within 1024ms
+        indicator: {source: traces, service: tasks, kind: latency, threshold: 1024ms}
 workloads:
   - name: tasks
     image: registry.anurag.sh/containers/tasks

@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2027-01-01T10:59:02.207Z
+# generated at 2027-01-01T17:17:37.863Z
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/helm.toolkit.fluxcd.io/helmrelease_v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -540,20 +540,20 @@ spec:
         labels:
           slo: web-availability
           window: 7d
-      - record: slo:sli_total:increase1h
-        expr: sum(increase(envoy_cluster_upstream_rq_total{envoy_cluster_name=~"httproute/maccas-api/(maccas-web-route)/.*"}[1h]))
+      - record: slo:sli_bad:increase5m
+        expr: sum(increase(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~"httproute/maccas-api/(maccas-web-route)/.*",envoy_response_code_class="5"}[5m]))
         labels:
           slo: web-availability
-      - record: slo:sli_total:increase6h
-        expr: sum(increase(envoy_cluster_upstream_rq_total{envoy_cluster_name=~"httproute/maccas-api/(maccas-web-route)/.*"}[6h]))
+      - record: slo:sli_bad:increase30m
+        expr: sum(increase(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~"httproute/maccas-api/(maccas-web-route)/.*",envoy_response_code_class="5"}[30m]))
         labels:
           slo: web-availability
-      - record: slo:sli_total:increase1d
-        expr: sum(increase(envoy_cluster_upstream_rq_total{envoy_cluster_name=~"httproute/maccas-api/(maccas-web-route)/.*"}[1d]))
+      - record: slo:sli_bad:increase2h
+        expr: sum(increase(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~"httproute/maccas-api/(maccas-web-route)/.*",envoy_response_code_class="5"}[2h]))
         labels:
           slo: web-availability
-      - record: slo:sli_total:increase3d
-        expr: sum(increase(envoy_cluster_upstream_rq_total{envoy_cluster_name=~"httproute/maccas-api/(maccas-web-route)/.*"}[3d]))
+      - record: slo:sli_bad:increase6h
+        expr: sum(increase(envoy_cluster_upstream_rq_xx{envoy_cluster_name=~"httproute/maccas-api/(maccas-web-route)/.*",envoy_response_code_class="5"}[6h]))
         labels:
           slo: web-availability
       - record: slo:sli_error:ratio_rate5m
@@ -593,20 +593,20 @@ spec:
         labels:
           slo: api-availability
           window: 7d
-      - record: slo:sli_total:increase1h
-        expr: sum(increase(traces_spanmetrics_calls_total{service="maccas-api",span_kind="SPAN_KIND_SERVER"}[1h]))
+      - record: slo:sli_bad:increase5m
+        expr: sum(increase(traces_spanmetrics_calls_total{service="maccas-api",span_kind="SPAN_KIND_SERVER",status_code="STATUS_CODE_ERROR"}[5m]))
         labels:
           slo: api-availability
-      - record: slo:sli_total:increase6h
-        expr: sum(increase(traces_spanmetrics_calls_total{service="maccas-api",span_kind="SPAN_KIND_SERVER"}[6h]))
+      - record: slo:sli_bad:increase30m
+        expr: sum(increase(traces_spanmetrics_calls_total{service="maccas-api",span_kind="SPAN_KIND_SERVER",status_code="STATUS_CODE_ERROR"}[30m]))
         labels:
           slo: api-availability
-      - record: slo:sli_total:increase1d
-        expr: sum(increase(traces_spanmetrics_calls_total{service="maccas-api",span_kind="SPAN_KIND_SERVER"}[1d]))
+      - record: slo:sli_bad:increase2h
+        expr: sum(increase(traces_spanmetrics_calls_total{service="maccas-api",span_kind="SPAN_KIND_SERVER",status_code="STATUS_CODE_ERROR"}[2h]))
         labels:
           slo: api-availability
-      - record: slo:sli_total:increase3d
-        expr: sum(increase(traces_spanmetrics_calls_total{service="maccas-api",span_kind="SPAN_KIND_SERVER"}[3d]))
+      - record: slo:sli_bad:increase6h
+        expr: sum(increase(traces_spanmetrics_calls_total{service="maccas-api",span_kind="SPAN_KIND_SERVER",status_code="STATUS_CODE_ERROR"}[6h]))
         labels:
           slo: api-availability
       - record: slo:sli_error:ratio_rate5m
@@ -646,60 +646,60 @@ spec:
         labels:
           slo: api-latency
           window: 7d
-      - record: slo:sli_total:increase1h
-        expr: sum(increase(traces_spanmetrics_latency_count{service="maccas-api",span_kind="SPAN_KIND_SERVER"}[1h]))
+      - record: slo:sli_bad:increase5m
+        expr: sum(increase(traces_spanmetrics_latency_count{service="maccas-api",span_kind="SPAN_KIND_SERVER"}[5m])) - sum(increase(traces_spanmetrics_latency_bucket{service="maccas-api",span_kind="SPAN_KIND_SERVER",le="2.048"}[5m]))
         labels:
           slo: api-latency
-      - record: slo:sli_total:increase6h
-        expr: sum(increase(traces_spanmetrics_latency_count{service="maccas-api",span_kind="SPAN_KIND_SERVER"}[6h]))
+      - record: slo:sli_bad:increase30m
+        expr: sum(increase(traces_spanmetrics_latency_count{service="maccas-api",span_kind="SPAN_KIND_SERVER"}[30m])) - sum(increase(traces_spanmetrics_latency_bucket{service="maccas-api",span_kind="SPAN_KIND_SERVER",le="2.048"}[30m]))
         labels:
           slo: api-latency
-      - record: slo:sli_total:increase1d
-        expr: sum(increase(traces_spanmetrics_latency_count{service="maccas-api",span_kind="SPAN_KIND_SERVER"}[1d]))
+      - record: slo:sli_bad:increase2h
+        expr: sum(increase(traces_spanmetrics_latency_count{service="maccas-api",span_kind="SPAN_KIND_SERVER"}[2h])) - sum(increase(traces_spanmetrics_latency_bucket{service="maccas-api",span_kind="SPAN_KIND_SERVER",le="2.048"}[2h]))
         labels:
           slo: api-latency
-      - record: slo:sli_total:increase3d
-        expr: sum(increase(traces_spanmetrics_latency_count{service="maccas-api",span_kind="SPAN_KIND_SERVER"}[3d]))
+      - record: slo:sli_bad:increase6h
+        expr: sum(increase(traces_spanmetrics_latency_count{service="maccas-api",span_kind="SPAN_KIND_SERVER"}[6h])) - sum(increase(traces_spanmetrics_latency_bucket{service="maccas-api",span_kind="SPAN_KIND_SERVER",le="2.048"}[6h]))
         labels:
           slo: api-latency
     alerts:
       - alert: web-availability-burn-fast
-        expr: (slo:sli_error:ratio_rate1h{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.144 and slo:sli_error:ratio_rate5m{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.144 and slo:sli_total:increase1h{app="maccas-api",namespace="maccas-api",slo="web-availability"} >= 50) or (slo:sli_error:ratio_rate6h{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.06 and slo:sli_error:ratio_rate30m{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.06 and slo:sli_total:increase6h{app="maccas-api",namespace="maccas-api",slo="web-availability"} >= 50)
+        expr: (slo:sli_error:ratio_rate1h{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.144 and slo:sli_error:ratio_rate5m{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.144 and slo:sli_bad:increase5m{app="maccas-api",namespace="maccas-api",slo="web-availability"} >= 5) or (slo:sli_error:ratio_rate6h{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.06 and slo:sli_error:ratio_rate30m{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.06 and slo:sli_bad:increase30m{app="maccas-api",namespace="maccas-api",slo="web-availability"} >= 5)
         for: 2m
         severity: critical
         summary: "maccas.one serves without 5xx: error budget burning fast"
         labels:
           slo: web-availability
       - alert: web-availability-burn-slow
-        expr: (slo:sli_error:ratio_rate1d{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.03 and slo:sli_error:ratio_rate2h{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.03 and slo:sli_total:increase1d{app="maccas-api",namespace="maccas-api",slo="web-availability"} >= 50) or (slo:sli_error:ratio_rate3d{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.01 and slo:sli_error:ratio_rate6h{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.01 and slo:sli_total:increase3d{app="maccas-api",namespace="maccas-api",slo="web-availability"} >= 50)
+        expr: (slo:sli_error:ratio_rate1d{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.03 and slo:sli_error:ratio_rate2h{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.03 and slo:sli_bad:increase2h{app="maccas-api",namespace="maccas-api",slo="web-availability"} >= 5) or (slo:sli_error:ratio_rate3d{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.01 and slo:sli_error:ratio_rate6h{app="maccas-api",namespace="maccas-api",slo="web-availability"} > 0.01 and slo:sli_bad:increase6h{app="maccas-api",namespace="maccas-api",slo="web-availability"} >= 5)
         for: 15m
         severity: warning
         summary: "maccas.one serves without 5xx: error budget burning slow"
         labels:
           slo: web-availability
       - alert: api-availability-burn-fast
-        expr: (slo:sli_error:ratio_rate1h{app="maccas-api",namespace="maccas-api",slo="api-availability"} > 0.144 and slo:sli_error:ratio_rate5m{app="maccas-api",namespace="maccas-api",slo="api-availability"} > 0.144 and slo:sli_total:increase1h{app="maccas-api",namespace="maccas-api",slo="api-availability"} >= 20) or (slo:sli_error:ratio_rate6h{app="maccas-api",namespace="maccas-api",slo="api-availability"} > 0.06 and slo:sli_error:ratio_rate30m{app="maccas-api",namespace="maccas-api",slo="api-availability"} > 0.06 and slo:sli_total:increase6h{app="maccas-api",namespace="maccas-api",slo="api-availability"} >= 20)
+        expr: (slo:sli_error:ratio_rate1h{app="maccas-api",namespace="maccas-api",slo="api-availability"} > 0.144 and slo:sli_error:ratio_rate5m{app="maccas-api",namespace="maccas-api",slo="api-availability"} > 0.144 and slo:sli_bad:increase5m{app="maccas-api",namespace="maccas-api",slo="api-availability"} >= 5) or (slo:sli_error:ratio_rate6h{app="maccas-api",namespace="maccas-api",slo="api-availability"} > 0.06 and slo:sli_error:ratio_rate30m{app="maccas-api",namespace="maccas-api",slo="api-availability"} > 0.06 and slo:sli_bad:increase30m{app="maccas-api",namespace="maccas-api",slo="api-availability"} >= 5)
         for: 2m
         severity: critical
         summary: "maccas-api server spans succeed: error budget burning fast"
         labels:
           slo: api-availability
       - alert: api-availability-burn-slow
-        expr: (slo:sli_error:ratio_rate1d{app="maccas-api",namespace="maccas-api",slo="api-availability"} > 0.03 and slo:sli_error:ratio_rate2h{app="maccas-api",namespace="maccas-api",slo="api-availability"} > 0.03 and slo:sli_total:increase1d{app="maccas-api",namespace="maccas-api",slo="api-availability"} >= 20) or (slo:sli_error:ratio_rate3d{app="maccas-api",namespace="maccas-api",slo="api-availability"} > 0.01 and slo:sli_error:ratio_rate6h{app="maccas-api",namespace="maccas-api",slo="api-availability"} > 0.01 and slo:sli_total:increase3d{app="maccas-api",namespace="maccas-api",slo="api-availability"} >= 20)
+        expr: (slo:sli_error:ratio_rate1d{app="maccas-api",namespace="maccas-api",slo="api-availability"} > 0.03 and slo:sli_error:ratio_rate2h{app="maccas-api",namespace="maccas-api",slo="api-availability"} > 0.03 and slo:sli_bad:increase2h{app="maccas-api",namespace="maccas-api",slo="api-availability"} >= 5) or (slo:sli_error:ratio_rate3d{app="maccas-api",namespace="maccas-api",slo="api-availability"} > 0.01 and slo:sli_error:ratio_rate6h{app="maccas-api",namespace="maccas-api",slo="api-availability"} > 0.01 and slo:sli_bad:increase6h{app="maccas-api",namespace="maccas-api",slo="api-availability"} >= 5)
         for: 15m
         severity: warning
         summary: "maccas-api server spans succeed: error budget burning slow"
         labels:
           slo: api-availability
       - alert: api-latency-burn-fast
-        expr: (slo:sli_error:ratio_rate1h{app="maccas-api",namespace="maccas-api",slo="api-latency"} > 0.144 and slo:sli_error:ratio_rate5m{app="maccas-api",namespace="maccas-api",slo="api-latency"} > 0.144 and slo:sli_total:increase1h{app="maccas-api",namespace="maccas-api",slo="api-latency"} >= 20) or (slo:sli_error:ratio_rate6h{app="maccas-api",namespace="maccas-api",slo="api-latency"} > 0.06 and slo:sli_error:ratio_rate30m{app="maccas-api",namespace="maccas-api",slo="api-latency"} > 0.06 and slo:sli_total:increase6h{app="maccas-api",namespace="maccas-api",slo="api-latency"} >= 20)
+        expr: (slo:sli_error:ratio_rate1h{app="maccas-api",namespace="maccas-api",slo="api-latency"} > 0.144 and slo:sli_error:ratio_rate5m{app="maccas-api",namespace="maccas-api",slo="api-latency"} > 0.144 and slo:sli_bad:increase5m{app="maccas-api",namespace="maccas-api",slo="api-latency"} >= 5) or (slo:sli_error:ratio_rate6h{app="maccas-api",namespace="maccas-api",slo="api-latency"} > 0.06 and slo:sli_error:ratio_rate30m{app="maccas-api",namespace="maccas-api",slo="api-latency"} > 0.06 and slo:sli_bad:increase30m{app="maccas-api",namespace="maccas-api",slo="api-latency"} >= 5)
         for: 2m
         severity: critical
         summary: "maccas-api server spans finish within 2s: error budget burning fast"
         labels:
           slo: api-latency
       - alert: api-latency-burn-slow
-        expr: (slo:sli_error:ratio_rate1d{app="maccas-api",namespace="maccas-api",slo="api-latency"} > 0.03 and slo:sli_error:ratio_rate2h{app="maccas-api",namespace="maccas-api",slo="api-latency"} > 0.03 and slo:sli_total:increase1d{app="maccas-api",namespace="maccas-api",slo="api-latency"} >= 20) or (slo:sli_error:ratio_rate3d{app="maccas-api",namespace="maccas-api",slo="api-latency"} > 0.01 and slo:sli_error:ratio_rate6h{app="maccas-api",namespace="maccas-api",slo="api-latency"} > 0.01 and slo:sli_total:increase3d{app="maccas-api",namespace="maccas-api",slo="api-latency"} >= 20)
+        expr: (slo:sli_error:ratio_rate1d{app="maccas-api",namespace="maccas-api",slo="api-latency"} > 0.03 and slo:sli_error:ratio_rate2h{app="maccas-api",namespace="maccas-api",slo="api-latency"} > 0.03 and slo:sli_bad:increase2h{app="maccas-api",namespace="maccas-api",slo="api-latency"} >= 5) or (slo:sli_error:ratio_rate3d{app="maccas-api",namespace="maccas-api",slo="api-latency"} > 0.01 and slo:sli_error:ratio_rate6h{app="maccas-api",namespace="maccas-api",slo="api-latency"} > 0.01 and slo:sli_bad:increase6h{app="maccas-api",namespace="maccas-api",slo="api-latency"} >= 5)
         for: 15m
         severity: warning
         summary: "maccas-api server spans finish within 2s: error budget burning slow"
