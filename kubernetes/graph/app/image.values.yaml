@@ -1,6 +1,6 @@
 images:
   registry.anurag.sh/containers/graph-router:
-    tag: v1.0.169-b106468 # {"$imagepolicy": "flux-system:graph-graph-router:tag"}
-    digest: sha256:5ba3ddd81e46698d1ac47e6583b8a48b5aba59eb2e8274a4d46ddc80076b8aa5 # {"$imagepolicy": "flux-system:graph-graph-router:digest"}
+    tag: v1.0.171-5976902 # {"$imagepolicy": "flux-system:graph-graph-router:tag"}
+    digest: sha256:95007dbb7510a0b8c2f604967550970df6180b5b010d9289a62402bc4861db68 # {"$imagepolicy": "flux-system:graph-graph-router:digest"}
   curlimages/curl:
     tag: 8.10.1
