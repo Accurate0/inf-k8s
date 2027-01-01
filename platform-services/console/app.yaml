@@ -29,6 +29,7 @@ resources:
       - name: console-availability
         target: 99.9
         window: 7d
+        minRequests: 50
         summary: console serves without 5xx
         indicator: {source: route, route: console, kind: availability}
 workloads:

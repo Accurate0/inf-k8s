@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-12-31T06:27:19.544Z
+# generated at 2027-01-01T10:59:02.258Z
 # yaml-language-server: $schema=https://k8s-schemas.anurag.sh/helm.toolkit.fluxcd.io/helmrelease_v2.json
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -635,6 +635,22 @@ spec:
         labels:
           slo: router-availability
           window: 7d
+      - record: slo:sli_total:increase1h
+        expr: sum(increase(envoy_cluster_upstream_rq_total{envoy_cluster_name=~"httproute/graph/(graph)/.*"}[1h]))
+        labels:
+          slo: router-availability
+      - record: slo:sli_total:increase6h
+        expr: sum(increase(envoy_cluster_upstream_rq_total{envoy_cluster_name=~"httproute/graph/(graph)/.*"}[6h]))
+        labels:
+          slo: router-availability
+      - record: slo:sli_total:increase1d
+        expr: sum(increase(envoy_cluster_upstream_rq_total{envoy_cluster_name=~"httproute/graph/(graph)/.*"}[1d]))
+        labels:
+          slo: router-availability
+      - record: slo:sli_total:increase3d
+        expr: sum(increase(envoy_cluster_upstream_rq_total{envoy_cluster_name=~"httproute/graph/(graph)/.*"}[3d]))
+        labels:
+          slo: router-availability
       - record: slo:sli_error:ratio_rate5m
         expr: 1 - (sum(rate(envoy_cluster_upstream_rq_time_bucket{envoy_cluster_name=~"httproute/graph/(graph)/.*",le="2500"}[5m])) / (sum(rate(envoy_cluster_upstream_rq_time_count{envoy_cluster_name=~"httproute/graph/(graph)/.*"}[5m])) > 0))
         labels:
@@ -672,30 +688,46 @@ spec:
         labels:
           slo: router-latency
           window: 7d
+      - record: slo:sli_total:increase1h
+        expr: sum(increase(envoy_cluster_upstream_rq_time_count{envoy_cluster_name=~"httproute/graph/(graph)/.*"}[1h]))
+        labels:
+          slo: router-latency
+      - record: slo:sli_total:increase6h
+        expr: sum(increase(envoy_cluster_upstream_rq_time_count{envoy_cluster_name=~"httproute/graph/(graph)/.*"}[6h]))
+        labels:
+          slo: router-latency
+      - record: slo:sli_total:increase1d
+        expr: sum(increase(envoy_cluster_upstream_rq_time_count{envoy_cluster_name=~"httproute/graph/(graph)/.*"}[1d]))
+        labels:
+          slo: router-latency
+      - record: slo:sli_total:increase3d
+        expr: sum(increase(envoy_cluster_upstream_rq_time_count{envoy_cluster_name=~"httproute/graph/(graph)/.*"}[3d]))
+        labels:
+          slo: router-latency
     alerts:
       - alert: router-availability-burn-fast
-        expr: (slo:sli_error:ratio_rate1h{app="graph",namespace="graph",slo="router-availability"} > 0.0144 and slo:sli_error:ratio_rate5m{app="graph",namespace="graph",slo="router-availability"} > 0.0144) or (slo:sli_error:ratio_rate6h{app="graph",namespace="graph",slo="router-availability"} > 0.006 and slo:sli_error:ratio_rate30m{app="graph",namespace="graph",slo="router-availability"} > 0.006)
+        expr: (slo:sli_error:ratio_rate1h{app="graph",namespace="graph",slo="router-availability"} > 0.0144 and slo:sli_error:ratio_rate5m{app="graph",namespace="graph",slo="router-availability"} > 0.0144 and slo:sli_total:increase1h{app="graph",namespace="graph",slo="router-availability"} >= 200) or (slo:sli_error:ratio_rate6h{app="graph",namespace="graph",slo="router-availability"} > 0.006 and slo:sli_error:ratio_rate30m{app="graph",namespace="graph",slo="router-availability"} > 0.006 and slo:sli_total:increase6h{app="graph",namespace="graph",slo="router-availability"} >= 200)
         for: 2m
         severity: critical
         summary: "graph router answers without 5xx: error budget burning fast"
         labels:
           slo: router-availability
       - alert: router-availability-burn-slow
-        expr: (slo:sli_error:ratio_rate1d{app="graph",namespace="graph",slo="router-availability"} > 0.003 and slo:sli_error:ratio_rate2h{app="graph",namespace="graph",slo="router-availability"} > 0.003) or (slo:sli_error:ratio_rate3d{app="graph",namespace="graph",slo="router-availability"} > 0.001 and slo:sli_error:ratio_rate6h{app="graph",namespace="graph",slo="router-availability"} > 0.001)
+        expr: (slo:sli_error:ratio_rate1d{app="graph",namespace="graph",slo="router-availability"} > 0.003 and slo:sli_error:ratio_rate2h{app="graph",namespace="graph",slo="router-availability"} > 0.003 and slo:sli_total:increase1d{app="graph",namespace="graph",slo="router-availability"} >= 200) or (slo:sli_error:ratio_rate3d{app="graph",namespace="graph",slo="router-availability"} > 0.001 and slo:sli_error:ratio_rate6h{app="graph",namespace="graph",slo="router-availability"} > 0.001 and slo:sli_total:increase3d{app="graph",namespace="graph",slo="router-availability"} >= 200)
         for: 15m
         severity: warning
         summary: "graph router answers without 5xx: error budget burning slow"
         labels:
           slo: router-availability
       - alert: router-latency-burn-fast
-        expr: (slo:sli_error:ratio_rate1h{app="graph",namespace="graph",slo="router-latency"} > 0.144 and slo:sli_error:ratio_rate5m{app="graph",namespace="graph",slo="router-latency"} > 0.144) or (slo:sli_error:ratio_rate6h{app="graph",namespace="graph",slo="router-latency"} > 0.06 and slo:sli_error:ratio_rate30m{app="graph",namespace="graph",slo="router-latency"} > 0.06)
+        expr: (slo:sli_error:ratio_rate1h{app="graph",namespace="graph",slo="router-latency"} > 0.144 and slo:sli_error:ratio_rate5m{app="graph",namespace="graph",slo="router-latency"} > 0.144 and slo:sli_total:increase1h{app="graph",namespace="graph",slo="router-latency"} >= 200) or (slo:sli_error:ratio_rate6h{app="graph",namespace="graph",slo="router-latency"} > 0.06 and slo:sli_error:ratio_rate30m{app="graph",namespace="graph",slo="router-latency"} > 0.06 and slo:sli_total:increase6h{app="graph",namespace="graph",slo="router-latency"} >= 200)
         for: 2m
         severity: critical
         summary: "graph router answers within 2.5s: error budget burning fast"
         labels:
           slo: router-latency
       - alert: router-latency-burn-slow
-        expr: (slo:sli_error:ratio_rate1d{app="graph",namespace="graph",slo="router-latency"} > 0.03 and slo:sli_error:ratio_rate2h{app="graph",namespace="graph",slo="router-latency"} > 0.03) or (slo:sli_error:ratio_rate3d{app="graph",namespace="graph",slo="router-latency"} > 0.01 and slo:sli_error:ratio_rate6h{app="graph",namespace="graph",slo="router-latency"} > 0.01)
+        expr: (slo:sli_error:ratio_rate1d{app="graph",namespace="graph",slo="router-latency"} > 0.03 and slo:sli_error:ratio_rate2h{app="graph",namespace="graph",slo="router-latency"} > 0.03 and slo:sli_total:increase1d{app="graph",namespace="graph",slo="router-latency"} >= 200) or (slo:sli_error:ratio_rate3d{app="graph",namespace="graph",slo="router-latency"} > 0.01 and slo:sli_error:ratio_rate6h{app="graph",namespace="graph",slo="router-latency"} > 0.01 and slo:sli_total:increase3d{app="graph",namespace="graph",slo="router-latency"} >= 200)
         for: 15m
         severity: warning
         summary: "graph router answers within 2.5s: error budget burning slow"

@@ -85,11 +85,13 @@ resources:
       - name: router-availability
         target: 99.9
         window: 7d
+        minRequests: 200
         summary: graph router answers without 5xx
         indicator: {source: route, route: graph, kind: availability}
       - name: router-latency
         target: 99
         window: 7d
+        minRequests: 200
         summary: graph router answers within 2.5s
         indicator: {source: route, route: graph, kind: latency, threshold: 2500ms}
 workloads:
