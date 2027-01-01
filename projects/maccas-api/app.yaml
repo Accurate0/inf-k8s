@@ -68,7 +68,7 @@ resources:
     type: slo
     objectives:
       - name: web-availability
-        target: 99
+        target: 99.5
         window: 7d
         minBadRequests: 5
         summary: maccas.one serves without 5xx
