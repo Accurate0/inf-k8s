@@ -7,6 +7,12 @@ pub const EXECUTE: &str = "execute";
 
 const DEFAULT_LIMIT: u64 = 10;
 const MAX_LIMIT: u64 = 50;
+const MIN_PREFIX: usize = 3;
+const FILLER: &[&str] = &[
+    "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does", "for", "from", "how",
+    "i", "in", "into", "is", "it", "its", "me", "my", "of", "on", "or", "that", "the", "this",
+    "to", "was", "what", "when", "where", "which", "who", "with",
+];
 
 #[derive(Default)]
 pub struct Catalog {
@@ -97,7 +103,8 @@ impl Catalog {
             return Ok(json!({ "total": tools.len(), "tools": tools }));
         }
 
-        let terms = words(query);
+        let mut terms = words(query);
+        terms.retain(|term| !FILLER.contains(&term.as_str()));
         let mut found: Vec<(u32, &Tool)> = self
             .hidden
             .iter()
@@ -228,7 +235,8 @@ fn score(tool: &Tool, query: &str, terms: &[String]) -> u32 {
 fn matched(words: &[String], term: &str, exact: u32, prefix: u32) -> u32 {
     if words.iter().any(|word| word == term) {
         exact
-    } else if words.iter().any(|word| word.starts_with(term)) {
+    } else if term.chars().count() >= MIN_PREFIX && words.iter().any(|word| word.starts_with(term))
+    {
         prefix
     } else {
         0
@@ -317,6 +325,17 @@ mod tests {
 
         let nothing = search(json!({ "query": "zebra" })).unwrap();
         assert_eq!(nothing, json!({ "total": 0, "tools": [] }));
+    }
+
+    #[test]
+    fn filler_words_and_short_prefixes_match_nothing() {
+        let found = search(json!({ "query": "what is in a table of contents" })).unwrap();
+        assert_eq!(names(&found), ["pages_tree"]);
+
+        for query in ["a", "the of", "wo"] {
+            assert_eq!(search(json!({ "query": query })).unwrap()["total"], 0);
+        }
+        assert_eq!(search(json!({ "query": "wor" })).unwrap()["total"], 2);
     }
 
     #[test]
