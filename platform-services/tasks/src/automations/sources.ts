@@ -10,12 +10,15 @@ export interface IncomingEvent {
 export interface Head {
   repository: string;
   sha: string;
+  image?: string;
 }
 
 const CONSOLE = 'https://ortzi.cloud';
 const REF = /\b([a-z][a-z0-9]{0,15})-(\d{1,9})\b/gi;
 const SHA = /^[0-9a-f]{7,40}$/i;
 const REPO = /^[\w.-]+\/[\w.-]+$/;
+const IMAGE = /^[\w.-]+(:\d+)?(\/[\w.-]+)+$/;
+const MAX_IMAGE = 200;
 const APP = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const MAX_PATHS = 10;
 const MAX_PATH = 200;
@@ -189,6 +192,8 @@ export function pullRequestEvents(body: unknown): IncomingEvent[] {
   ];
 }
 
+const headKey = (head: Head) => `${head.repository}@${head.sha} ${head.image ?? ''}`;
+
 export function liveEvent(body: unknown): IncomingEvent | undefined {
   if (!isObject(body) || !APP.test(str(body.app)) || !Array.isArray(body.heads)) {
     return undefined;
@@ -196,15 +201,23 @@ export function liveEvent(body: unknown): IncomingEvent | undefined {
 
   const heads: Head[] = body.heads
     .filter(isObject)
-    .map((head) => ({ repository: str(head.repository), sha: str(head.sha).toLowerCase() }))
+    .map((head) => {
+      const image = str(head.image);
+      return {
+        repository: str(head.repository),
+        sha: str(head.sha).toLowerCase(),
+        ...(IMAGE.test(image) && image.length <= MAX_IMAGE ? { image } : {}),
+      };
+    })
     .filter((head) => REPO.test(head.repository) && SHA.test(head.sha))
-    .sort((a, b) => `${a.repository}@${a.sha}`.localeCompare(`${b.repository}@${b.sha}`));
+    .sort((a, b) => headKey(a).localeCompare(headKey(b)));
   if (!heads.length) {
     return undefined;
   }
 
   const app = str(body.app);
-  const described = heads.map((head) => `${head.repository}@${head.sha.slice(0, 8)}`);
+  const commits = [...new Set(heads.map((head) => `${head.repository}@${head.sha}`))];
+  const described = [...new Set(heads.map((head) => `${head.repository}@${head.sha.slice(0, 8)}`))];
   const revision = str(body.revision).toLowerCase();
   const paths = Array.isArray(body.paths)
     ? [...new Set(body.paths.filter((path): path is string => typeof path === 'string'))]
@@ -215,7 +228,7 @@ export function liveEvent(body: unknown): IncomingEvent | undefined {
       : {};
   return {
     trigger: 'app.live',
-    dedupeKey: `app:${app}:${heads.map((head) => `${head.repository}@${head.sha}`).join(',')}`,
+    dedupeKey: `app:${app}:${commits.join(',')}`,
     summary: `${app} live at ${described.join(', ')}`,
     payload: { app, heads: described, revisions: heads, ...release },
   };

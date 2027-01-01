@@ -456,6 +456,8 @@ export interface ReleaseHead {
   repository: string;
   sha: string;
   role: ReleaseHeadRole;
+  image?: string;
+  previousSha?: string;
 }
 
 export const releases = pgTable(

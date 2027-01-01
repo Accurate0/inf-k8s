@@ -2,7 +2,7 @@ import { type TracedFetch, tracedFetch } from '../tracing.ts';
 
 export interface Ancestry {
   contains(repository: string, head: string, sha: string): Promise<boolean>;
-  commits(repository: string, base: string, head: string, paths: string[]): Promise<CommitRange>;
+  commits(repository: string, base: string, head: string, paths?: string[]): Promise<CommitRange>;
 }
 
 export interface RangeCommit {
@@ -83,17 +83,17 @@ export class ForgejoAncestry implements Ancestry {
     repository: string,
     base: string,
     head: string,
-    paths: string[],
+    paths?: string[],
   ): Promise<CommitRange> {
     const from = base.toLowerCase();
     const to = head.toLowerCase();
-    if (from === to || !paths.length) {
+    if (from === to || paths?.length === 0) {
       return { commits: [], truncated: false };
     }
 
     const found = new Map<string, RangeCommit>();
     let truncated = false;
-    for (const path of paths) {
+    for (const path of paths ?? [undefined]) {
       const listed = await this.#touching(repository, from, to, path);
       truncated ||= listed.truncated;
       for (const commit of listed.commits) {
@@ -114,14 +114,14 @@ export class ForgejoAncestry implements Ancestry {
     repository: string,
     from: string,
     to: string,
-    path: string,
+    path: string | undefined,
   ): Promise<CommitRange> {
     const commits: RangeCommit[] = [];
     for (let page = 1; commits.length < MAX_RANGE; page += 1) {
       const query = new URLSearchParams({
         sha: to,
         not: from,
-        path,
+        ...(path === undefined ? {} : { path }),
         limit: String(PAGE_SIZE),
         page: String(page),
         stat: 'false',
@@ -140,7 +140,9 @@ export class ForgejoAncestry implements Ancestry {
         return { commits, truncated: false };
       }
       if (!response.ok) {
-        throw new Error(`forgejo commits ${repository} ${from}..${to} ${path}: ${response.status}`);
+        throw new Error(
+          `forgejo commits ${repository} ${from}..${to}${path === undefined ? '' : ` ${path}`}: ${response.status}`,
+        );
       }
 
       const listed = ((await response.json()) as CompareCommit[]).filter(

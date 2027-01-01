@@ -29,6 +29,17 @@ export async function workCommits(store: Store, taskId: string): Promise<Commit[
   });
 }
 
+async function deployed(ancestry: Ancestry, heads: Head[], commit: Commit): Promise<boolean> {
+  const imagesOnly = heads.every((head) => head.image);
+  for (const head of heads) {
+    const contained = await ancestry.contains(commit.repository, head.sha, commit.sha);
+    if (contained === imagesOnly) {
+      return contained;
+    }
+  }
+  return !imagesOnly;
+}
+
 export async function liveness(
   db: Db,
   store: Store,
@@ -57,17 +68,23 @@ export async function liveness(
     return { state: 'pending', commits, heads };
   }
 
-  let checked = 0;
   for (const commit of commits) {
+    let covered = false;
     for (const appHeads of heads.values()) {
-      for (const head of appHeads.filter((entry) => entry.repository === commit.repository)) {
-        if (!(await ancestry.contains(commit.repository, head.sha, commit.sha))) {
-          return { state: 'pending', commits, heads };
-        }
-        checked += 1;
+      const own = appHeads.filter((entry) => entry.repository === commit.repository);
+      if (!own.length) {
+        continue;
       }
+      if (!(await deployed(ancestry, own, commit))) {
+        return { state: 'pending', commits, heads };
+      }
+      covered = true;
+    }
+
+    if (!covered) {
+      return { state: 'pending', commits, heads };
     }
   }
 
-  return { state: checked ? 'live' : 'pending', commits, heads };
+  return { state: 'live', commits, heads };
 }

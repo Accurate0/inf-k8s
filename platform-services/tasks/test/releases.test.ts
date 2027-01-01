@@ -49,6 +49,7 @@ let engine: Engine;
 let releases: Releases;
 let automations: Automations;
 let failing = 0;
+let failingRepository: string | undefined;
 const ranges = new Map<string, FakeCommit[]>();
 const behind = new Set<string>();
 const asked: string[] = [];
@@ -56,14 +57,18 @@ const asked: string[] = [];
 const ancestry: Ancestry = {
   contains: async (_repository, head, sha) => behind.has(`${head}:${sha}`),
   commits: async (repository, base, head, paths) => {
-    asked.push(`${repository}:${base}:${head}:${paths.join(',')}`);
+    asked.push(`${repository}:${base}:${head}:${paths?.join(',') ?? '*'}`);
+    if (repository === failingRepository) {
+      throw new Error('forgejo commits: 502');
+    }
     if (failing > 0) {
       failing -= 1;
       throw new Error('forgejo commits: 502');
     }
 
-    const listed = (ranges.get(`${base}:${head}`) ?? []).filter((commit) =>
-      commit.files.some((file) => paths.some((path) => file.startsWith(`${path}/`))),
+    const listed = (ranges.get(`${base}:${head}`) ?? []).filter(
+      (commit) =>
+        !paths || commit.files.some((file) => paths.some((path) => file.startsWith(`${path}/`))),
     );
     return {
       commits: listed.map(({ files: _files, ...commit }) => commit),
@@ -99,6 +104,7 @@ beforeEach(async () => {
     behind.clear();
     asked.length = 0;
     failing = 0;
+    failingRepository = undefined;
     await engine.tick();
   }
 });
@@ -156,7 +162,7 @@ test('the first deploy of an app records a baseline and no release', { skip }, a
   await deploy(OLD);
 
   assert.deepEqual(await all(), []);
-  assert.deepEqual(await baseline(), { revision: OLD });
+  assert.deepEqual(await baseline(), { revision: OLD, images: {} });
   assert.deepEqual(asked, []);
   assert.ok(!(await env.pages.page('k8s/releases')));
 });
@@ -171,7 +177,7 @@ test('a deploy whose commits touch only other apps advances the baseline', { ski
   await deploy(NEW);
 
   assert.deepEqual(await all(), []);
-  assert.deepEqual(await baseline(), { revision: NEW });
+  assert.deepEqual(await baseline(), { revision: NEW, images: {} });
   assert.deepEqual(asked, [`${REPO}:${OLD}:${NEW}:kubernetes/tasks/app,platform-services/tasks`]);
 });
 
@@ -215,7 +221,7 @@ test(
       { repository: REPO, sha: NEW, role: 'revision' },
       { repository: REPO, sha: IMAGE, role: 'image' },
     ]);
-    assert.deepEqual(await baseline(), { revision: NEW });
+    assert.deepEqual(await baseline(), { revision: NEW, images: {} });
 
     const commits = await releases.commitsOf(release!.id);
     assert.deepEqual(
@@ -234,6 +240,173 @@ test(
     );
   },
 );
+
+const APP_REPO = 'anurag/spotify';
+const API = 'registry.anurag.sh/containers/spotify';
+const WEB = 'registry.anurag.sh/containers/spotify-web';
+const [A1, A2, W1, W2] = ['a1a1a1a', 'a2a2a2a', 'b1b1b1b', 'b2b2b2b'] as const;
+
+const deployOwn = async (revision: string, images: Record<string, string>, repo = APP_REPO) => {
+  await engine.ingest([
+    liveEvent({
+      app: 'spotify',
+      heads: [
+        { repository: REPO, sha: revision },
+        ...Object.entries(images).map(([image, sha]) => ({ repository: repo, sha, image })),
+      ],
+      revision,
+      paths: ['kubernetes/spotify/app', 'projects/spotify'],
+    })!,
+  ]);
+  await engine.tick();
+};
+
+const bump = (from: string, to: string, minute = 30) =>
+  ranges.set(`${from}:${to}`, [
+    commit(to, 'deploy spotify', ['kubernetes/spotify/app/image.values.yaml'], minute),
+  ]);
+
+test(
+  'an app built in its own repository releases the commits its images gained',
+  { skip },
+  async () => {
+    await deployOwn(OLD, { [API]: A1, [WEB]: W1 });
+    assert.deepEqual(await baseline('spotify'), {
+      revision: OLD,
+      images: {
+        [API]: { repository: APP_REPO, sha: A1 },
+        [WEB]: { repository: APP_REPO, sha: W1 },
+      },
+    });
+
+    await env.store.syncApplications(['tasks', 'console', 'registry', 'graph', 'spotify']);
+    const api = await add('api change', { applications: ['spotify'] });
+    await env.store.addLink(
+      `k8s-${api.number}`,
+      { kind: 'commit', ref: `${APP_REPO}@${SHA_A}` },
+      me,
+    );
+    bump(OLD, NEW);
+    ranges.set(`${A1}:${A2}`, [
+      commit(SHA_B, 'api: second', ['crates/server/b.rs'], 2),
+      commit(SHA_A, 'api: first', ['crates/server/a.rs'], 1),
+    ]);
+    await deployOwn(NEW, { [API]: A2, [WEB]: W1 });
+
+    const [first] = await all();
+    assert.deepEqual(
+      (await releases.commitsOf(first!.id)).map((row) => `${row.repository}@${row.sha}`),
+      [`${REPO}@${NEW}`, `${APP_REPO}@${SHA_B}`, `${APP_REPO}@${SHA_A}`],
+    );
+    assert.deepEqual(first!.heads, [
+      { repository: REPO, sha: NEW, role: 'revision' },
+      { repository: APP_REPO, sha: A2, role: 'image', image: API, previousSha: A1 },
+      { repository: APP_REPO, sha: W1, role: 'image', image: WEB },
+    ]);
+    assert.deepEqual(
+      (await releases.tasksOf(first!.id)).map((view) => view.id),
+      [api.id],
+    );
+    assert.equal(asked.filter((entry) => entry.startsWith(APP_REPO)).length, 1);
+
+    const notes = (await env.pages.pageById(first!.pageId!))!.body;
+    assert.match(
+      notes,
+      /\n- spotify \[a1a1a1a\]\([^)]+\) → \[a2a2a2a\]\([^)]+\) in anurag\/spotify\n/,
+    );
+    assert.match(notes, /\n- spotify-web \[b1b1b1b\]\([^)]+\) in anurag\/spotify\n/);
+    assert.match(
+      notes,
+      /## Commits\n\n### anurag\/k8s\n\n- .+\n\n### anurag\/spotify\n\n- .+ api: second/,
+    );
+
+    bump(NEW, NEWER);
+    ranges.set(`${A2}:${SHA_D}`, [
+      commit(SHA_D, 'both', ['web/a.ts'], 3),
+      commit(SHA_C, 'api only', ['crates/server/c.rs'], 2),
+    ]);
+    ranges.set(`${W1}:${SHA_D}`, [commit(SHA_D, 'both', ['web/a.ts'], 3)]);
+    await deployOwn(NEWER, { [API]: SHA_D, [WEB]: SHA_D });
+    const [second] = await all();
+    assert.deepEqual(
+      (await releases.commitsOf(second!.id)).map((row) => row.sha),
+      [NEWER, SHA_D, SHA_C],
+    );
+  },
+);
+
+test(
+  'an image seen first, rebuilt elsewhere or rolled back lists no source commits',
+  { skip },
+  async () => {
+    await deployOwn(OLD, { [API]: A1 }, REPO);
+    bump(OLD, NEW);
+    await deployOwn(NEW, { [API]: A1, [WEB]: W1 });
+    assert.ok(!asked.some((entry) => entry.startsWith(APP_REPO)));
+    assert.deepEqual(await baseline('spotify'), {
+      revision: NEW,
+      images: {
+        [API]: { repository: APP_REPO, sha: A1 },
+        [WEB]: { repository: APP_REPO, sha: W1 },
+      },
+    });
+
+    bump(NEW, NEWER);
+    await deployOwn(NEWER, { [API]: A1, [WEB]: W2 });
+    const [latest] = await all();
+    assert.ok(asked.includes(`${APP_REPO}:${W1}:${W2}:*`));
+    assert.deepEqual(
+      (await releases.commitsOf(latest!.id)).map((row) => row.sha),
+      [NEWER],
+    );
+  },
+);
+
+test('images are recorded at an unchanged revision only when unknown', { skip }, async () => {
+  await env.db.insert(automationState).values({ key: 'release:spotify', value: { revision: OLD } });
+  await deployOwn(OLD, { [API]: A1 });
+  const seeded = { revision: OLD, images: { [API]: { repository: APP_REPO, sha: A1 } } };
+  assert.deepEqual(await baseline('spotify'), seeded);
+
+  await deployOwn(OLD, { [API]: A2 });
+  assert.deepEqual(await baseline('spotify'), seeded);
+  assert.deepEqual(await all(), []);
+});
+
+test('a failure listing source commits leaves no partial release', { skip }, async () => {
+  await deployOwn(OLD, { [API]: A1 });
+  const before = await baseline('spotify');
+  bump(OLD, NEW);
+  failingRepository = APP_REPO;
+  await deployOwn(NEW, { [API]: A2 });
+  assert.deepEqual(await all(), []);
+  assert.deepEqual(await baseline('spotify'), before);
+
+  failingRepository = undefined;
+  bump(OLD, NEWER);
+  ranges.set(`${A1}:${A2}`, [commit(SHA_A, 'api', ['a.rs'])]);
+  await deployOwn(NEWER, { [API]: A2 });
+  const [release] = await all();
+  assert.equal((await releases.commitsOf(release!.id)).length, 2);
+});
+
+test('a live event names images and describes a shared commit once', () => {
+  const event = liveEvent({
+    app: 'maccas-api',
+    heads: [
+      { repository: APP_REPO, sha: A1, image: WEB },
+      { repository: APP_REPO, sha: A1, image: API },
+      { repository: APP_REPO, sha: A1, image: 'bad image' },
+    ],
+  })!;
+  assert.deepEqual(event.payload.heads, [`${APP_REPO}@${A1}`]);
+  assert.equal(event.dedupeKey, `app:maccas-api:${APP_REPO}@${A1}`);
+  assert.deepEqual(event.payload.revisions, [
+    { repository: APP_REPO, sha: A1 },
+    { repository: APP_REPO, sha: A1, image: API },
+    { repository: APP_REPO, sha: A1, image: WEB },
+  ]);
+});
 
 test('a deploy from a bridge without revision or paths is ignored', { skip }, async () => {
   await engine.ingest([
@@ -307,7 +480,7 @@ test('replays and older revisions make no second release', { skip }, async () =>
   ]);
   await engine.tick();
   assert.equal((await all()).length, 1);
-  assert.deepEqual(await baseline(), { revision: NEW });
+  assert.deepEqual(await baseline(), { revision: NEW, images: {} });
 
   await env.db.execute(
     sql`update tasks_automation_state set value = ${JSON.stringify({ revision: OLD })}::jsonb where key = 'release:tasks'`,
@@ -430,7 +603,7 @@ test('a forgejo failure retries the deploy without a partial release', { skip },
   const [latest, ...rest] = await all();
   assert.equal(rest.length, 0);
   assert.equal((await releases.commitsOf(latest!.id)).length, 1);
-  assert.deepEqual(await baseline(), { revision: NEW });
+  assert.deepEqual(await baseline(), { revision: NEW, images: {} });
 });
 
 test('a deploy forgejo never answers for folds into the next release', { skip }, async () => {
@@ -442,7 +615,7 @@ test('a deploy forgejo never answers for folds into the next release', { skip },
   assert.equal(event!.attempts, 5);
   assert.match(event!.error!, /forgejo commits: 502/);
   assert.deepEqual(await all(), []);
-  assert.deepEqual(await baseline(), { revision: OLD });
+  assert.deepEqual(await baseline(), { revision: OLD, images: {} });
 
   failing = 0;
   ranges.set(`${OLD}:${NEWER}`, [
@@ -557,7 +730,7 @@ test('releases are read over graphql', { skip }, async () => {
       id name url truncated taskCount commitCount createdAt
       revision { repository sha role url commit { sha repository { fullName } } }
       previousRevision { sha role url }
-      heads { sha role }
+      heads { sha role image previousSha previousUrl }
       commits { sha title author committedAt url }
       tasks { ref }
       page { path title tasks { ref } }
@@ -583,8 +756,8 @@ test('releases are read over graphql', { skip }, async () => {
     url: `https://git.example/anurag/k8s/commit/${OLD}`,
   });
   assert.deepEqual(detail.heads, [
-    { sha: NEW, role: 'REVISION' },
-    { sha: IMAGE, role: 'IMAGE' },
+    { sha: NEW, role: 'REVISION', image: null, previousSha: null, previousUrl: null },
+    { sha: IMAGE, role: 'IMAGE', image: null, previousSha: null, previousUrl: null },
   ]);
   assert.equal(detail.commits[0].title, 'ship');
   assert.equal(detail.commits[0].committedAt, '2027-01-01T10:00:00.000Z');
@@ -717,6 +890,10 @@ test("forgejo lists a range's commits per path, newest first, and caps them", as
     commits: [],
     truncated: false,
   });
+  requests.length = 0;
+  await forgejo.commits(REPO, OLD, NEWER);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0]!.searchParams.has('path'), false);
   await assert.rejects(forgejo.commits(REPO, OLD, SHA_C, ['platform-services/tasks']), /500/);
 });
 

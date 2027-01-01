@@ -303,7 +303,7 @@ test('pushed commits link to the tasks their message names', { skip }, async () 
   assert.deepEqual(runs[0]!.taskIds, [task.id]);
 });
 
-const live = (heads: { repository: string; sha: string }[], app = 'tasks') =>
+const live = (heads: { repository: string; sha: string; image?: string }[], app = 'tasks') =>
   engine.ingest([liveEvent({ app, heads })!]);
 
 test(
@@ -359,6 +359,40 @@ test('a task already live goes done when it later reaches review', { skip }, asy
   await engine.tick();
   await engine.tick();
   assert.equal((await env.store.task(ref))!.status, 'done');
+});
+
+test('an app-repo commit is live once one image built there has it', { skip }, async () => {
+  const task = await add('api only', { applications: ['tasks'] });
+  const ref = `k8s-${task.number}`;
+  await env.store.addLink(ref, { kind: 'commit', ref: `anurag/spotify@${SHA_A}` }, me);
+  await env.store.moveTask(ref, 'review', {}, me);
+  const image = (name: string, sha: string) => ({
+    repository: 'anurag/spotify',
+    sha,
+    image: `registry.anurag.sh/containers/${name}`,
+  });
+
+  await live([{ repository: 'anurag/k8s', sha: HEAD }, image('api', SHA_B), image('web', SHA_B)]);
+  await engine.tick();
+  assert.equal((await env.store.task(ref))!.status, 'review');
+
+  ancestors.add(`anurag/spotify:${HEAD}:${SHA_A}`);
+  await live([{ repository: 'anurag/k8s', sha: HEAD }, image('api', HEAD), image('web', SHA_B)]);
+  await engine.tick();
+  assert.equal((await env.store.task(ref))!.status, 'done');
+});
+
+test('a commit in a repository no head covers keeps the task in review', { skip }, async () => {
+  const task = await add('two repos', { applications: ['tasks'] });
+  const ref = `k8s-${task.number}`;
+  await env.store.addLink(ref, { kind: 'commit', ref: `anurag/k8s@${SHA_A}` }, me);
+  await env.store.addLink(ref, { kind: 'commit', ref: `anurag/other@${SHA_B}` }, me);
+  await env.store.moveTask(ref, 'review', {}, me);
+  ancestors.add(`anurag/k8s:${HEAD}:${SHA_A}`);
+
+  await live([{ repository: 'anurag/k8s', sha: HEAD }]);
+  await engine.tick();
+  assert.equal((await env.store.task(ref))!.status, 'review');
 });
 
 test('a commit not yet running keeps the task in review', { skip }, async () => {

@@ -1,5 +1,5 @@
 import { and, arrayContains, asc, count, desc, eq, gte, ne, notExists, sql } from 'drizzle-orm';
-import type { Ancestry, RangeCommit } from './automations/forgejo.ts';
+import { type Ancestry, MAX_RANGE, type RangeCommit } from './automations/forgejo.ts';
 import type { Head, IncomingEvent } from './automations/sources.ts';
 import type { Db } from './db.ts';
 import { forgejoTarget } from './links.ts';
@@ -52,6 +52,16 @@ export interface LiveDeploy {
   paths?: string[];
 }
 
+interface ImageCommit {
+  repository: string;
+  sha: string;
+}
+
+interface Baseline {
+  revision: string;
+  images: Record<string, ImageCommit>;
+}
+
 interface RangeEntry extends RangeCommit {
   repository: string;
 }
@@ -68,18 +78,61 @@ const CALLER: Caller = { name: AUTOMATION_USER, agent: 'releases', automation: t
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-const baselineOf = (value: unknown) =>
-  typeof value === 'object' &&
-  value !== null &&
-  typeof (value as { revision?: unknown }).revision === 'string'
-    ? (value as { revision: string }).revision
+const baselineOf = (value: unknown): Baseline | null => {
+  const stored = value as Partial<Baseline> | null | undefined;
+  return typeof stored?.revision === 'string'
+    ? { revision: stored.revision, images: stored.images ?? {} }
     : null;
+};
 
 const sameSha = (a: string, b: string) => {
   const left = a.toLowerCase();
   const right = b.toLowerCase();
   return left.startsWith(right) || right.startsWith(left);
 };
+
+const imageCommits = (
+  heads: Head[],
+  previous: Record<string, ImageCommit> = {},
+): Record<string, ImageCommit> => {
+  const byImage = new Map<string, Head[]>();
+  for (const head of heads) {
+    if (head.image) {
+      byImage.set(head.image, [...(byImage.get(head.image) ?? []), head]);
+    }
+  }
+
+  const found: Record<string, ImageCommit> = {};
+  for (const [image, running] of byImage) {
+    const before = previous[image];
+    const moved = running.filter(
+      (head) => !before || head.repository !== before.repository || !sameSha(head.sha, before.sha),
+    );
+    if (moved.length === 1) {
+      found[image] = { repository: moved[0]!.repository, sha: moved[0]!.sha };
+    } else if (before) {
+      found[image] = before;
+    }
+  }
+  return found;
+};
+
+const seeded = (
+  known: Record<string, ImageCommit>,
+  running: Record<string, ImageCommit>,
+): Record<string, ImageCommit> => ({
+  ...running,
+  ...Object.fromEntries(
+    Object.entries(known).filter(
+      ([image, before]) => !running[image] || running[image].repository === before.repository,
+    ),
+  ),
+});
+
+const imageName = (image: string) => image.split('/').pop()!;
+
+const newestFirst = (a: RangeEntry, b: RangeEntry) =>
+  (Date.parse(b.date ?? '') || 0) - (Date.parse(a.date ?? '') || 0);
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
@@ -144,20 +197,26 @@ export class Releases {
       .select({ value: automationState.value })
       .from(automationState)
       .where(eq(automationState.key, key));
-    const previous = baselineOf(state?.value);
-    if (!previous) {
-      await this.#baseline(this.#db, key, revision);
+    const known = baselineOf(state?.value);
+    const images = imageCommits(live.heads, known?.images);
+    if (!known) {
+      await this.#baseline(this.#db, key, { revision, images });
       return undefined;
     }
+    const previous = known.revision;
+    const unreleased = seeded(known.images, images);
     if (sameSha(previous, revision)) {
+      if (Object.keys(unreleased).some((image) => unreleased[image] !== known.images[image])) {
+        await this.#baseline(this.#db, key, { revision: previous, images: unreleased });
+      }
       return undefined;
     }
 
-    const [known] = await this.#db
+    const [existing] = await this.#db
       .select({ id: releases.id })
       .from(releases)
       .where(and(eq(releases.app, app), eq(releases.revision, revision)));
-    if (known) {
+    if (existing) {
       return undefined;
     }
 
@@ -168,16 +227,31 @@ export class Releases {
         return undefined;
       }
 
-      await this.#baseline(this.#db, key, revision);
+      await this.#baseline(this.#db, key, { revision, images: unreleased });
       return undefined;
     }
 
-    const range: RangeEntry[] = listed.commits.map((commit) => ({ ...commit, repository }));
+    const source = await this.#sourceCommits(repository, known.images, images);
+    const range: RangeEntry[] = [
+      ...listed.commits.map((commit) => ({ ...commit, repository })),
+      ...source.commits,
+    ].sort(newestFirst);
     const heads: ReleaseHead[] = [
       { repository, sha: revision, role: 'revision' },
       ...live.heads
         .filter((head) => !sameSha(head.sha, revision))
-        .map((head) => ({ repository: head.repository, sha: head.sha, role: 'image' as const })),
+        .map((head) => {
+          const before = head.image ? known.images[head.image] : undefined;
+          return {
+            repository: head.repository,
+            sha: head.sha,
+            role: 'image' as const,
+            ...(head.image ? { image: head.image } : {}),
+            ...(before?.repository === head.repository && !sameSha(before.sha, head.sha)
+              ? { previousSha: before.sha }
+              : {}),
+          };
+        }),
     ];
     const shipped = await this.#shipped(app, range);
     const at = new Date();
@@ -198,7 +272,7 @@ export class Releases {
           revision,
           previousRevision: previous,
           heads,
-          truncated: listed.truncated,
+          truncated: listed.truncated || source.truncated,
           createdAt: at,
         })
         .onConflictDoNothing({ target: [releases.app, releases.revision] })
@@ -207,7 +281,7 @@ export class Releases {
         return undefined;
       }
 
-      await this.#baseline(tx, key, revision);
+      await this.#baseline(tx, key, { revision, images });
 
       if (shipped.length) {
         await tx
@@ -260,15 +334,44 @@ export class Releases {
           url: this.url(created),
           revision: `${repository}@${revision.slice(0, 8)}`,
           previousRevision: `${repository}@${previous.slice(0, 8)}`,
-          heads: heads.map((head) => `${head.repository}@${head.sha.slice(0, 8)}`),
+          heads: [...new Set(heads.map((head) => `${head.repository}@${head.sha.slice(0, 8)}`))],
           commits: range.length,
         },
       },
     };
   }
 
-  async #baseline(db: Pick<Db, 'insert'>, key: string, revision: string): Promise<void> {
-    const value = { revision };
+  async #sourceCommits(
+    clusterRepository: string,
+    before: Record<string, ImageCommit>,
+    after: Record<string, ImageCommit>,
+  ): Promise<{ commits: RangeEntry[]; truncated: boolean }> {
+    const ranges = new Map<string, { repository: string; base: string; head: string }>();
+    for (const [image, { repository, sha }] of Object.entries(after)) {
+      const base = before[image];
+      if (
+        repository === clusterRepository ||
+        base?.repository !== repository ||
+        sameSha(base.sha, sha)
+      ) {
+        continue;
+      }
+      ranges.set(`${repository}:${base.sha}:${sha}`, { repository, base: base.sha, head: sha });
+    }
+
+    const found = new Map<string, RangeEntry>();
+    let truncated = false;
+    for (const { repository, base, head } of ranges.values()) {
+      const listed = await this.#ancestry.commits(repository, base, head);
+      truncated ||= listed.truncated;
+      for (const commit of listed.commits) {
+        found.set(`${repository}@${commit.sha}`, { ...commit, repository });
+      }
+    }
+    return { commits: [...found.values()], truncated };
+  }
+
+  async #baseline(db: Pick<Db, 'insert'>, key: string, value: Baseline): Promise<void> {
     await db
       .insert(automationState)
       .values({ key, value })
@@ -435,7 +538,7 @@ export class Releases {
           slug: 'releases',
           title: 'Releases',
           body: [
-            'Release notes, written once for every deploy of a Flux app that brings commits to its own directory or its manifests: the revision it runs, the tasks that shipped and those commits since the deploy before.',
+            'Release notes, written once for every deploy of a Flux app that brings commits to its own directory or its manifests: the revision it runs, the tasks that shipped and those commits since the deploy before, with the commits its images gained when it is built from its own repository.',
             '',
             'Each app has a page here, with one child page per release. They are generated when a deploy goes live and are not rewritten afterwards.',
           ].join('\n'),
@@ -497,6 +600,15 @@ export class Releases {
     ];
 
     for (const head of release.heads) {
+      if (head.image) {
+        const before = head.previousSha
+          ? `${this.#link(head.repository, head.previousSha, head.previousSha.slice(0, 8))} → `
+          : '';
+        const after = this.#link(head.repository, head.sha, head.sha.slice(0, 8));
+        lines.push(`- ${imageName(head.image)} ${before}${after} in ${head.repository}`);
+        continue;
+      }
+
       const label = this.#link(
         head.repository,
         head.sha,
@@ -525,18 +637,22 @@ export class Releases {
       lines.pop();
     }
 
-    lines.push('', '## Commits', '');
-    for (const commit of range) {
-      const author = commit.author ? ` · ${oneLine(commit.author)}` : '';
-      lines.push(
-        `- ${this.#link(commit.repository, commit.sha, commit.sha.slice(0, 8))} ${oneLine(commit.title)}${author}`,
-      );
+    lines.push('', '## Commits');
+    const repositories = [...new Set(range.map((commit) => commit.repository))];
+    for (const repository of repositories) {
+      lines.push('', ...(repositories.length > 1 ? [`### ${repository}`, ''] : []));
+      for (const commit of range.filter((entry) => entry.repository === repository)) {
+        const author = commit.author ? ` · ${oneLine(commit.author)}` : '';
+        lines.push(
+          `- ${this.#link(commit.repository, commit.sha, commit.sha.slice(0, 8))} ${oneLine(commit.title)}${author}`,
+        );
+      }
     }
 
     if (release.truncated) {
       lines.push(
         '',
-        `_Only the newest ${range.length} commits are listed: the range is longer than that._`,
+        `_Only the newest commits are listed: a range is longer than the ${MAX_RANGE} kept._`,
       );
     }
     return `${lines.join('\n')}\n`;

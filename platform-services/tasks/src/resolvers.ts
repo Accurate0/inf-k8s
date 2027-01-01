@@ -270,6 +270,11 @@ export function resolvers(
     sha: head.sha,
     role: upper(head.role),
     url: services?.releases?.commitURL(head.repository, head.sha) ?? null,
+    image: head.image ?? null,
+    previousSha: head.previousSha ?? null,
+    previousUrl: head.previousSha
+      ? (services?.releases?.commitURL(head.repository, head.previousSha) ?? null)
+      : null,
     commit: commitOf(head.repository, head.sha),
   });
 
