@@ -56,7 +56,7 @@ sources:
   - type: helm
     chart: firefly-iii
     repo: https://firefly-iii.github.io/kubernetes/
-    version: 1.10.2
+    version: 1.10.3
     values: firefly-iii.values.yaml
     images:
       - image: fireflyiii/core
