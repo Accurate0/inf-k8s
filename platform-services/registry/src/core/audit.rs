@@ -56,7 +56,13 @@ pub struct AuditQuery {
     pub credentials: bool,
 }
 
-const CREDENTIAL_ACTIONS: [&str; 3] = ["harbor.token", "harbor.revoke", "certificate.issue"];
+const CREDENTIAL_ACTIONS: [&str; 5] = [
+    "harbor.token",
+    "harbor.revoke",
+    "certificate.issue",
+    "harbor.sign",
+    "harbor.attest",
+];
 
 fn default_credentials() -> bool {
     true

@@ -1370,6 +1370,8 @@ async fn audit_filters_by_window_and_credentials(pool: PgPool) {
     for (action, at) in [
         ("package.create", "2027-01-01T10:00:00Z"),
         ("harbor.token", "2027-01-01T11:00:00Z"),
+        ("harbor.sign", "2027-01-01T11:30:00Z"),
+        ("harbor.attest", "2027-01-01T11:30:01Z"),
         ("package.update", "2027-01-01T12:00:00Z"),
     ] {
         sqlx::query(
@@ -1386,7 +1388,12 @@ async fn audit_filters_by_window_and_credentials(pool: PgPool) {
     for (query, expected) in [
         (
             "since=2027-01-01T10:00:00Z&until=2027-01-01T12:00:00Z",
-            vec!["harbor.token", "package.create"],
+            vec![
+                "harbor.attest",
+                "harbor.sign",
+                "harbor.token",
+                "package.create",
+            ],
         ),
         (
             "since=2027-01-01T10:00:00Z&until=2027-01-01T13:00:00Z&credentials=false&limit=2",
