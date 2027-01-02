@@ -1,5 +1,5 @@
 # generated from app.yaml by `ortzi app render`; edit app.yaml instead
-# generated at 2026-12-30T16:14:31.478Z
+# generated at 2027-01-02T08:04:01.479Z
 name: app tasks
 on:
   push:
@@ -8,6 +8,9 @@ on:
       - "!platform-services/tasks/manifests/**"
       - "!platform-services/tasks/app.yaml"
       - "!platform-services/tasks/image.values.yaml"
+      - platform-services/subgraph/**
+      - platform-services/pnpm-lock.yaml
+      - platform-services/pnpm-workspace.yaml
       - .forgejo/workflows/app-tasks.yaml
   workflow_dispatch: null
 enable-openid-connect: true
@@ -32,7 +35,7 @@ jobs:
       - id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
-          context: platform-services/tasks
+          context: platform-services
           file: platform-services/tasks/Dockerfile
           platforms: linux/amd64
           push: ${{ github.ref == 'refs/heads/main' }}
@@ -72,7 +75,7 @@ jobs:
             platform-services/tasks/target
             ~/.cargo/registry
           key: ${{ runner.os }}-app-target-${{ hashFiles('platform-services/tasks/Cargo.lock') }}-tasks
-      - run: pnpm install --frozen-lockfile && pnpm check && pnpm test
+      - run: pnpm install --frozen-lockfile --filter tasks... && pnpm --filter tasks... check && pnpm --filter tasks... test
         working-directory: ${{ github.workspace }}/platform-services/tasks
   release:
     needs:
@@ -95,7 +98,7 @@ jobs:
         env:
           DIGEST: ${{ needs.build.outputs.digest }}
         run: |-
-          TAG=$(ortzi app version --path 'platform-services/tasks/**' --path '!platform-services/tasks/manifests/**' --path '!platform-services/tasks/app.yaml' --path '!platform-services/tasks/image.values.yaml' --path '.forgejo/workflows/app-tasks.yaml')
+          TAG=$(ortzi app version --path 'platform-services/tasks/**' --path '!platform-services/tasks/manifests/**' --path '!platform-services/tasks/app.yaml' --path '!platform-services/tasks/image.values.yaml' --path 'platform-services/subgraph/**' --path 'platform-services/pnpm-lock.yaml' --path 'platform-services/pnpm-workspace.yaml' --path '.forgejo/workflows/app-tasks.yaml')
           docker buildx imagetools create --tag "registry.anurag.sh/containers/tasks:$TAG" "registry.anurag.sh/containers/tasks@$DIGEST"
       - name: Log out of harbor
         if: ${{ always() && steps.login.outcome == 'success' }}

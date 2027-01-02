@@ -1,5 +1,5 @@
 import type { AddressInfo } from 'node:net';
-import { Authenticator } from '../src/auth.ts';
+import { Authenticator, server } from 'subgraph';
 import { Forgejo } from '../src/forgejo.ts';
 import { Kubernetes, watched } from '../src/kubernetes.ts';
 import { Logs } from '../src/logs.ts';
@@ -7,7 +7,6 @@ import { Prometheus } from '../src/prometheus.ts';
 import { Proxmox, ProxmoxBackupServer } from '../src/proxmox.ts';
 import { resolvers } from '../src/resolvers.ts';
 import { executableSchema } from '../src/schema.ts';
-import { server } from '../src/server.ts';
 import { fetcher, JWKS, keypair, passport } from './helpers.ts';
 import { FakeKube } from './kube.ts';
 

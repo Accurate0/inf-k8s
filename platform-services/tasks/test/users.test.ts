@@ -2,10 +2,9 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { after, before, beforeEach, test } from 'node:test';
 import { sql } from 'drizzle-orm';
-import { Authenticator } from '../src/auth.ts';
+import { Authenticator, server } from 'subgraph';
 import { resolvers } from '../src/resolvers.ts';
 import { executableSchema } from '../src/schema.ts';
-import { server } from '../src/server.ts';
 import { fetcher, JWKS, keypair, passport } from './helpers.ts';
 import { fresh, skip } from './setup.ts';
 

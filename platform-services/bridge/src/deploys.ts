@@ -1,8 +1,7 @@
 import type { EventEmitter } from 'node:events';
 import { execute, type GraphQLSchema, parse } from 'graphql';
-import type { Principal } from './auth.ts';
+import { type Principal, type TracedFetch, tracedFetch } from 'subgraph';
 import { commitOf, tagSha } from './flux.ts';
-import { type TracedFetch, tracedFetch } from './tracing.ts';
 
 export interface AppState {
   name: string;
@@ -64,6 +63,7 @@ export function schemaAppNames(schema: GraphQLSchema): () => Promise<string[]> {
   const principal: Principal = {
     kind: 'external',
     subject: 'bridge-deploys',
+    name: 'bridge-deploys',
     issuer: 'bridge',
     scopes: new Set(['flux:app:read']),
   };
@@ -83,6 +83,7 @@ export function schemaApps(schema: GraphQLSchema): () => Promise<AppState[]> {
   const principal: Principal = {
     kind: 'external',
     subject: 'bridge-deploys',
+    name: 'bridge-deploys',
     issuer: 'bridge',
     scopes: new Set(['flux:app:read', 'forgejo:run:read', 'kubernetes:workload:read']),
   };

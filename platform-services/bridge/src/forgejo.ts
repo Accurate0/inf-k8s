@@ -1,4 +1,4 @@
-import { recordCached, type TracedFetch, tracedFetch } from './tracing.ts';
+import { recordCached, type TracedFetch, tracedFetch } from 'subgraph';
 
 export interface ForgejoRunJson {
   id: number;

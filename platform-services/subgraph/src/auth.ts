@@ -12,6 +12,7 @@ export interface AuthConfig {
 export interface Principal {
   kind: 'user' | 'external';
   subject: string;
+  name: string;
   issuer: string;
   scopes: Set<string>;
 }
@@ -20,6 +21,7 @@ interface Identity {
   issuer: string;
   kind: 'user' | 'external';
   subject: string;
+  username?: string | null;
   scopes?: string[];
 }
 
@@ -116,6 +118,7 @@ export class Authenticator {
     return {
       kind: identity.kind,
       subject: identity.subject,
+      name: identity.username || identity.subject,
       issuer: identity.issuer,
       scopes: new Set(identity.scopes ?? []),
     };

@@ -1,5 +1,5 @@
+import { type TracedFetch, tracedFetch } from 'subgraph';
 import { alertRules, type FiringSeries, type RawRule, type RuleGroups } from './rules.ts';
-import { type TracedFetch, tracedFetch } from './tracing.ts';
 
 export interface Usage {
   cpu?: number;

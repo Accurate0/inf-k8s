@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AuthError, Authenticator, parseConfig } from '../src/auth.ts';
-import { fetcher, JWKS, keypair, passport } from './helpers.ts';
+import { fetcher, JWKS, keypair, passports } from '../src/testing.ts';
 
+const passport = passports('tasks');
 const router = keypair('router-1');
 const forger = keypair('router-1');
 

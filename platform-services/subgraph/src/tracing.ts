@@ -20,8 +20,8 @@ import {
 
 export { SpanKind };
 
-// context and propagation always run, so spans join the router's trace even without an exporter
 export function startTracing(
+  service: string,
   url: string | undefined,
   exporter?: SpanExporter,
 ): () => Promise<void> {
@@ -32,7 +32,7 @@ export function startTracing(
   }
 
   const provider = new BasicTracerProvider({
-    resource: resourceFromAttributes({ 'service.name': 'bridge' }),
+    resource: resourceFromAttributes({ 'service.name': service }),
     spanProcessors: [
       exporter
         ? new SimpleSpanProcessor(exporter)
@@ -49,7 +49,7 @@ export function traced<T>(
   run: () => Promise<T> | T,
   kind: SpanKind = SpanKind.INTERNAL,
 ): Promise<T> {
-  return trace.getTracer('bridge').startActiveSpan(name, { kind, attributes }, async (span) => {
+  return trace.getTracer('subgraph').startActiveSpan(name, { kind, attributes }, async (span) => {
     try {
       return await run();
     } catch (error) {
@@ -86,7 +86,6 @@ interface Call {
 export interface Connection {
   name: string;
   calls: number;
-  // reads answered from bridge's own memory, without a request
   cached: number;
   startMs: number;
   durationMs: number;
@@ -97,7 +96,6 @@ const calls = new AsyncLocalStorage<{ origin: number; calls: Call[] }>();
 
 const ms = (value: number) => Math.round(value * 10) / 10;
 
-// timing spans the real requests; a connection only read from memory starts at its first hit
 export function connections(list: Call[]): Connection[] {
   const groups = new Map<
     string,
@@ -167,13 +165,11 @@ function placeholder(segment: string): string {
   return segment.length >= 16 && /^[\w-]+$/.test(segment) ? REDACTED : segment;
 }
 
-// ids and opaque tokens in paths would make every span name unique
 export function redactedPath(url: URL): string {
   const path = url.pathname.split('/').map(placeholder).join('/');
   return url.search ? `${path}?${REDACTED}` : path;
 }
 
-// every outbound call is a client span named `<method> <host><template>`, as home-gateway names them
 export function tracedFetch(connection: string, fetcher: typeof fetch = fetch): TracedFetch {
   return (input, init) => {
     const { template: given, ...rest } = init ?? {};

@@ -10,25 +10,20 @@
   "scripts": {
     "start": "node src/main.ts",
     "check": "tsc -p tsconfig.json",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test test/*.test.ts",
+    "fmt": "prettier --write src test"
   },
   "dependencies": {
-    "@opentelemetry/api": "1.9.1",
-    "@opentelemetry/context-async-hooks": "2.12.1",
-    "@opentelemetry/core": "2.12.1",
-    "@opentelemetry/exporter-trace-otlp-http": "0.220.0",
-    "@opentelemetry/resources": "2.12.1",
-    "@opentelemetry/sdk-trace-base": "2.12.1",
-    "@opentelemetry/semantic-conventions": "^1.45.0",
-    "fastify": "^5.12.8",
-    "graphql": "^17.0.2",
-    "graphql-ws": "^6.4.3",
-    "ws": "^8.23.0",
-    "yaml": "^2.9.1"
+    "@opentelemetry/api": "catalog:",
+    "graphql": "catalog:",
+    "subgraph": "workspace:*",
+    "yaml": "catalog:"
   },
   "devDependencies": {
-    "@types/node": "^26.0.0",
-    "@types/ws": "^8.18.2",
-    "typescript": "^7.0.0"
+    "@opentelemetry/sdk-trace-base": "catalog:",
+    "@types/node": "catalog:",
+    "graphql-ws": "catalog:",
+    "prettier": "catalog:",
+    "typescript": "catalog:"
   }
 }

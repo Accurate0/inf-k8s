@@ -1,8 +1,8 @@
+import { Authenticator, parseConfig, server, startTracing } from 'subgraph';
 import { Engine } from './automations/engine.ts';
 import { ForgejoAncestry } from './automations/forgejo.ts';
 import { Guards } from './automations/guards.ts';
 import { Automations } from './automations/repo.ts';
-import { Authenticator, parseConfig } from './auth.ts';
 import { RedisBus } from './bus.ts';
 import { connect, migrate } from './db.ts';
 import { hooks } from './hooks.ts';
@@ -11,9 +11,7 @@ import { PageStore } from './pages/store.ts';
 import { Releases } from './releases.ts';
 import { resolvers } from './resolvers.ts';
 import { executableSchema } from './schema.ts';
-import { server } from './server.ts';
 import { Store } from './store.ts';
-import { startTracing } from './tracing.ts';
 
 const env = (name: string, fallback?: string) => {
   const value = process.env[name] ?? fallback;
@@ -23,7 +21,7 @@ const env = (name: string, fallback?: string) => {
   return value;
 };
 
-const stopTracing = startTracing(process.env.OTEL_TRACING_URL);
+const stopTracing = startTracing('tasks', process.env.OTEL_TRACING_URL);
 
 const { db, pool } = connect(env('DATABASE_URL'));
 await migrate(pool);

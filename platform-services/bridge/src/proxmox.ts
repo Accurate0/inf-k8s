@@ -1,5 +1,5 @@
 import { request } from 'node:https';
-import { recordCached, type TracedFetch, tracedFetch } from './tracing.ts';
+import { recordCached, type TracedFetch, tracedFetch } from 'subgraph';
 
 export interface ProxmoxClusterEntry {
   type: 'cluster' | 'node';

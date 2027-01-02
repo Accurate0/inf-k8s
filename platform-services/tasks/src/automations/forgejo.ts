@@ -1,5 +1,5 @@
 import { parse } from 'yaml';
-import { type TracedFetch, tracedFetch } from '../tracing.ts';
+import { type TracedFetch, tracedFetch } from 'subgraph';
 
 export interface Ancestry {
   contains(repository: string, head: string, sha: string): Promise<boolean>;

@@ -1,17 +1,20 @@
 FROM node:26.12.1-alpine3.24 AS deps
 
-WORKDIR /opt/bridge
+WORKDIR /opt
 RUN npm install -g pnpm
-COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --prod --frozen-lockfile
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY subgraph/package.json ./subgraph/
+COPY bridge/package.json ./bridge/
+RUN pnpm install --prod --frozen-lockfile --filter bridge...
 
 FROM node:26.12.1-alpine3.24
 
 WORKDIR /opt/bridge
 
-COPY --from=deps /opt/bridge/node_modules ./node_modules
-COPY package.json schema.graphql ./
-COPY src ./src
+COPY --from=deps /opt /opt
+COPY subgraph/src /opt/subgraph/src
+COPY bridge/schema.graphql ./
+COPY bridge/src ./src
 
 USER 10001
 

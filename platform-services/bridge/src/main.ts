@@ -1,4 +1,4 @@
-import { Authenticator, parseConfig } from './auth.ts';
+import { Authenticator, parseConfig, server, startTracing } from 'subgraph';
 import { DeployNotifier, schemaAppNames, schemaApps } from './deploys.ts';
 import { Forgejo } from './forgejo.ts';
 import { Kubernetes, watched } from './kubernetes.ts';
@@ -7,8 +7,6 @@ import { Prometheus } from './prometheus.ts';
 import { Proxmox, ProxmoxBackupServer } from './proxmox.ts';
 import { resolvers } from './resolvers.ts';
 import { executableSchema } from './schema.ts';
-import { server } from './server.ts';
-import { startTracing } from './tracing.ts';
 
 const env = (name: string, fallback?: string) => {
   const value = process.env[name] ?? fallback;
@@ -18,7 +16,7 @@ const env = (name: string, fallback?: string) => {
   return value;
 };
 
-const stopTracing = startTracing(process.env.OTEL_TRACING_URL);
+const stopTracing = startTracing('bridge', process.env.OTEL_TRACING_URL);
 
 const kubernetes = new Kubernetes();
 await kubernetes.watch(watched);

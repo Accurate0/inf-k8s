@@ -75,8 +75,11 @@ workloads:
 builds:
   - image: registry.anurag.sh/containers/tasks
     ci: forgejo
+    context: platform-services
+    dockerfile: platform-services/tasks/Dockerfile
+    paths: [platform-services/subgraph/**, platform-services/pnpm-lock.yaml, platform-services/pnpm-workspace.yaml]
     test:
-      run: pnpm install --frozen-lockfile && pnpm check && pnpm test
+      run: pnpm install --frozen-lockfile --filter tasks... && pnpm --filter tasks... check && pnpm --filter tasks... test
       db:
         image: postgres:18@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
         databaseName: tasks

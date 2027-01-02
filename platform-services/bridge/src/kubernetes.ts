@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { recordCached, type TracedFetch, tracedFetch } from './tracing.ts';
+import { recordCached, type TracedFetch, tracedFetch } from 'subgraph';
 
 const SERVICE_ACCOUNT = '/var/run/secrets/kubernetes.io/serviceaccount/token';
 const TIMEOUT_MS = 8_000;

@@ -6,7 +6,6 @@ import { AuthError, type Authenticator, PASSPORT_HEADER, type Principal } from '
 
 export const WEBSOCKET_PATH = '/v1/graphql/ws';
 
-// graphql-transport-ws as the router speaks it: the caller's headers arrive as the connection_init payload
 export function socket(app: FastifyInstance, schema: GraphQLSchema, auth: Authenticator): void {
   const wss = new WebSocketServer({ server: app.server, path: WEBSOCKET_PATH });
   const principals = new WeakMap<object, Principal>();
@@ -18,7 +17,6 @@ export function socket(app: FastifyInstance, schema: GraphQLSchema, auth: Authen
       subscribe,
       validate,
       onConnect: async (ctx) => {
-        // the router sends its fetch headers, the passport among them, as connectionParams
         const params = ctx.connectionParams ?? {};
         const passport = Object.entries(params).find(
           ([key]) => key.toLowerCase() === PASSPORT_HEADER,

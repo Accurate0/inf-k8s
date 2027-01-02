@@ -1,4 +1,4 @@
-import { type TracedFetch, tracedFetch } from './tracing.ts';
+import { type TracedFetch, tracedFetch } from 'subgraph';
 
 export interface LogSearch {
   namespace: string;

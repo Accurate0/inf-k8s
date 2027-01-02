@@ -147,7 +147,12 @@ workloads:
 builds:
   - image: registry.anurag.sh/containers/bridge
     ci: forgejo
-    test: {run: pnpm install --frozen-lockfile && pnpm check && pnpm test, toolchain: {node: 26.12.1}}
+    context: platform-services
+    dockerfile: platform-services/bridge/Dockerfile
+    paths: [platform-services/subgraph/**, platform-services/pnpm-lock.yaml, platform-services/pnpm-workspace.yaml]
+    test:
+      run: pnpm install --frozen-lockfile --filter bridge... && pnpm --filter bridge... check && pnpm --filter bridge... test
+      toolchain: {node: 26.12.1}
 sources:
   - type: manifests
     path: .

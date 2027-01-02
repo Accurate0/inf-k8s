@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { InMemorySpanExporter } from '@opentelemetry/sdk-trace-base';
+import { startTracing } from 'subgraph';
 import {
   type FluxObject,
   imageValues,
@@ -10,7 +11,6 @@ import {
 } from '../src/flux.ts';
 import { logQuery, message, nanos, podPattern, streamField } from '../src/logs.ts';
 import { parseQuantity } from '../src/prometheus.ts';
-import { startTracing } from '../src/tracing.ts';
 import { DIGEST, GRAPH_APP_YAML, READ as ALL, stack } from './stack.ts';
 
 test('image values lines parse into repository tags', () => {
@@ -154,7 +154,9 @@ test('an app built in its own repository reads its image commits there', async (
       assert.equal(body.errors, undefined, JSON.stringify(body.errors));
       assert.equal(body.data.fluxApp.buildRepository, repository);
       assert.ok(
-        s.forgejoCalls.some((call) => call.url.includes(`/repos/${repository}/git/commits/20740f6`)),
+        s.forgejoCalls.some((call) =>
+          call.url.includes(`/repos/${repository}/git/commits/20740f6`),
+        ),
       );
     } finally {
       await s.close();
@@ -239,7 +241,7 @@ test('node ids resolve as entities', async () => {
 
 test("requests continue the caller's trace with operation, field and outbound spans", async () => {
   const exporter = new InMemorySpanExporter();
-  const stop = startTracing(undefined, exporter);
+  const stop = startTracing('bridge', undefined, exporter);
   const s = await stack();
   exporter.reset();
   try {
@@ -442,7 +444,12 @@ test('tasks gather the runs of their linked commits and pull request heads, once
         id: 'tasks:task:1',
         workflowRuns: [
           { runId: 3703, workflow: 'app-graph.yaml', sha: '204a20cbb3b0bf88', status: 'success' },
-          { runId: 1201, workflow: 'deploy-cluster.yaml', sha: '204a20cbb3b0bf88', status: 'failure' },
+          {
+            runId: 1201,
+            workflow: 'deploy-cluster.yaml',
+            sha: '204a20cbb3b0bf88',
+            status: 'failure',
+          },
         ],
       },
     ]);
