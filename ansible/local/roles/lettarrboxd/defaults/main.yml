@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT-0
+---
+lettarrboxd_root: /opt/lettarrboxd
+lettarrboxd_image: ghcr.io/ryanpag3/lettarrboxd
+# renovate: datasource=docker depName=ghcr.io/ryanpag3/lettarrboxd
+lettarrboxd_image_tag: "v1.6.0"
+
+lettarrboxd_list_url: https://letterboxd.com/anurags_/watchlist/
+lettarrboxd_check_interval_minutes: 60
+
+lettarrboxd_radarr_url: http://127.0.0.1:7878
+lettarrboxd_radarr_api_key: "{{ lookup('ansible.builtin.env', 'RADARR_API_KEY') }}"
+lettarrboxd_radarr_quality_profile: UHD Bluray + WEB
+lettarrboxd_radarr_minimum_availability: released

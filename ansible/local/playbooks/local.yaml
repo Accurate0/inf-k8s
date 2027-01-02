@@ -114,6 +114,8 @@
     - flaresolverr
     - recyclarr
     - cleanuparr
+    - docker
+    - lettarrboxd
 
 - name: Transmission
   hosts: transmission

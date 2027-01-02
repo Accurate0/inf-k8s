@@ -303,7 +303,7 @@ ansible-galaxy collection install community.general ansible.posix community.dock
 | `PROMOX_API_KEY`, `PROXMOX_PASSWORD` | `playbooks/proxmox-guests.yaml`, `roles/proxmox-cluster` (join) |
 | `UNRAID_USB_ID` | `playbooks/proxmox-guests.yaml` |
 | `UNIFI_API_KEY` | `playbooks/unifi-dns.yaml` |
-| `SONARR_API_KEY`, `RADARR_API_KEY` | `roles/recyclarr` |
+| `SONARR_API_KEY`, `RADARR_API_KEY` | `roles/recyclarr`, `roles/lettarrboxd` (Radarr only) |
 | `PVE_OIDC_CLIENT_SECRET` | `roles/proxmox-oidc` |
 | `FORGEJO_ACTIONS_SECRET` | `roles/forgejo-runner` |
 | `FORGEJO_CACHE_SECRET` | `roles/forgejo-cache`, `roles/forgejo-runner` |

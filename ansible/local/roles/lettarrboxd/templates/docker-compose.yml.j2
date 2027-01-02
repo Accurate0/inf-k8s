@@ -1,0 +1,10 @@
+name: lettarrboxd
+
+services:
+  lettarrboxd:
+    image: {{ lettarrboxd_image }}:{{ lettarrboxd_image_tag }}
+    container_name: lettarrboxd
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - {{ lettarrboxd_root }}/lettarrboxd.env
