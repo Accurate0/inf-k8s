@@ -4,6 +4,7 @@ use std::time::Duration;
 use async_graphql::{Context, Enum, ID, InputObject, Object, Result, SimpleObject, Subscription};
 use axum::extract::{Path, Query, State};
 use axum::{Extension, Json};
+use chrono::{DateTime, Utc};
 use futures::Stream;
 use waf_manager_api as api;
 
@@ -52,10 +53,13 @@ impl QueryRoot {
         IpReport::load(ctx, addr).await
     }
 
+    /// What operators did, newest first, from `since` up to but not including `until`.
     #[graphql(requires_scopes = "waf:block:read")]
     async fn waf_audit(
         &self,
         ctx: &Context<'_>,
+        since: Option<DateTime<Utc>>,
+        until: Option<DateTime<Utc>>,
         #[graphql(default)] offset: i64,
         #[graphql(default = 100)] limit: i64,
     ) -> Result<AuditPage> {
@@ -64,6 +68,8 @@ impl QueryRoot {
             Query(AuditQuery {
                 offset,
                 limit: Some(limit),
+                since,
+                until,
             }),
         )
         .await

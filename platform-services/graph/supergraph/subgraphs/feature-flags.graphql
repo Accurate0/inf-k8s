@@ -219,9 +219,9 @@ type Query {
 	featureFlagsSegments: [FeatureFlagsSegment!]! @requiresScopes(scopes: [["feature-flags:flag:read"]])
 	featureFlagsSegment(key: String!): FeatureFlagsSegment! @requiresScopes(scopes: [["feature-flags:flag:read"]])
 	"""
-	The audit log, newest first; targetKind is `flag` or `segment`.
+	The audit log, newest first; targetKind is `flag` or `segment`. Changes from `since` up to but not including `until`.
 	"""
-	featureFlagsHistory(targetKind: String, targetKey: String, limit: Int! = 100): [FeatureFlagsChange!]! @requiresScopes(scopes: [["feature-flags:flag:read"]])
+	featureFlagsHistory(targetKind: String, targetKey: String, since: DateTime, until: DateTime, limit: Int! = 100): [FeatureFlagsChange!]! @requiresScopes(scopes: [["feature-flags:flag:read"]])
 	featureFlagsConfigVersion: Int! @requiresScopes(scopes: [["feature-flags:flag:read"]])
 	"""
 	Evaluates every unarchived flag for the context, as a client would see it.

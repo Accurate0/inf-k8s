@@ -855,3 +855,42 @@ test('cluster alerts list active rules everywhere, attributed to the apps they c
     await s.close();
   }
 });
+
+test('alert history lists firing periods in the window, narrowed to one app', async () => {
+  const s = await stack();
+  try {
+    const query = `query ($app: String, $since: DateTime!, $until: DateTime) {
+      fluxAppAlertHistory(app: $app, since: $since, until: $until) {
+        name severity firedAt resolvedAt fluxApp { name }
+      }
+    }`;
+    const since = Math.floor(Date.now() / 1000) * 1000 - 3_600_000;
+    const at = (minutes: number) => new Date(since + minutes * 60_000).toISOString();
+    const row = (a: any) => [a.name, a.firedAt, a.resolvedAt, a.fluxApp?.name ?? null];
+
+    const all = await s.post(ALL, query, {}, { since: at(0), until: at(50) });
+    assert.equal(all.body.errors, undefined);
+    assert.deepEqual(all.body.data.fluxAppAlertHistory.map(row), [
+      ['KubeJobFailed', at(30), at(30), null],
+      ['router-down', at(10), at(12), 'graph'],
+      ['KubeJobFailed', null, at(1), 'graph'],
+    ]);
+
+    const graph = await s.post(ALL, query, {}, { app: 'graph', since: at(0), until: at(50) });
+    assert.deepEqual(
+      graph.body.data.fluxAppAlertHistory.map((a: any) => a.name),
+      ['router-down', 'KubeJobFailed'],
+    );
+
+    const empty = await s.post(ALL, query, {}, { since: at(50), until: at(0) });
+    assert.deepEqual(empty.body.data.fluxAppAlertHistory, []);
+
+    const invalid = await s.post(ALL, query, {}, { since: 'yesterday' });
+    assert.equal(invalid.body.errors[0].extensions.code, 'BAD_USER_INPUT');
+
+    const denied = await s.post('kubernetes:workload:read', query, {}, { since: at(0) });
+    assert.ok(denied.body.errors?.length);
+  } finally {
+    await s.close();
+  }
+});

@@ -52,7 +52,14 @@ import { type Kubernetes, paths } from './kubernetes.ts';
 import { type Logs, podPattern } from './logs.ts';
 import { parseQuantity, type Prometheus } from './prometheus.ts';
 import type { Proxmox, ProxmoxBackupServer } from './proxmox.ts';
-import { type AlertRule, allAlerts, appAlerts, type AlertSource, type RawRule } from './rules.ts';
+import {
+  type AlertRule,
+  alertPeriods,
+  allAlerts,
+  appAlerts,
+  type AlertSource,
+  type RawRule,
+} from './rules.ts';
 import type { Context, Resolvers } from './schema.ts';
 import { changed, updates } from './updates.ts';
 
@@ -234,10 +241,20 @@ const BUILD_ACTIVE = ['running', 'waiting', 'blocked'];
 const RESTARTABLE = new Set(['Deployment', 'StatefulSet', 'DaemonSet']);
 const FAILED = ['failure', 'cancelled'];
 
+const ALERT_RETENTION_SECONDS = 14 * 24 * 3600;
+
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
 const userError = (message: string, code = 'BAD_USER_INPUT') =>
   new GraphQLError(message, { extensions: { code } });
+
+const seconds = (name: string, value: string) => {
+  const at = Date.parse(value);
+  if (Number.isNaN(at)) {
+    throw userError(`${name} is not a date and time`);
+  }
+  return Math.floor(at / 1000);
+};
 
 function audit({ principal }: Context, mutation: string, args: Record<string, unknown>) {
   trace.getActiveSpan()?.setAttribute('enduser.id', principal.subject);
@@ -1002,6 +1019,40 @@ export function resolvers(sources: Sources): Resolvers {
       fluxAppAlerts: async (_, { active }: { active: boolean }) => {
         const [rules, apps] = await Promise.all([alertRules(), allApps()]);
         return attribute(allAlerts(rules, active), apps);
+      },
+      fluxAppAlertHistory: async (
+        _,
+        args: { app?: string | null; since: string; until?: string | null },
+      ) => {
+        const now = Math.floor(Date.now() / 1000);
+        const end = Math.min(args.until ? seconds('until', args.until) : now, now);
+        const start = Math.max(seconds('since', args.since), now - ALERT_RETENTION_SECONDS);
+        if (start >= end) {
+          return [];
+        }
+
+        const [{ step, series }, apps] = await Promise.all([
+          prometheus.firing(start, end),
+          allApps(),
+        ]);
+        const named = (name?: string | null) =>
+          name ? apps.find((found) => found.name === name) : undefined;
+        const deploysTo = (namespace: string | undefined, found?: App) =>
+          Boolean(namespace && found && appNamespaces(found).has(namespace));
+
+        const wanted = named(args.app);
+        const mine = args.app
+          ? series.filter(
+              (alert) =>
+                alert.app === args.app || (!named(alert.app) && deploysTo(alert.namespace, wanted)),
+            )
+          : series;
+
+        return alertPeriods(mine, start, end, step).map((period) => {
+          const owner =
+            wanted ?? named(period.app) ?? apps.find((found) => deploysTo(period.namespace, found));
+          return { ...period, fluxApp: owner ? app(owner) : null };
+        });
       },
       kubernetesWorkloads: async (_, { namespace }: { namespace: string }) =>
         withPods(await workloads(namespace)),

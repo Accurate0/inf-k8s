@@ -92,7 +92,10 @@ type Query {
 	registryVersion(package: String!, version: String!): RegistryVersion! @requiresScopes(scopes: [["registry:package:read"]])
 	registryPublishTokens: [RegistryPublishToken!]! @requiresScopes(scopes: [["registry:token:manage"]])
 	registryTrustedPublishers(package: String): [RegistryTrustedPublisher!]! @requiresScopes(scopes: [["registry:publisher:manage"]])
-	registryAudit(package: String, limit: Int! = 100): [RegistryAuditEntry!]! @requiresScopes(scopes: [["registry:audit:read"]])
+	"""
+	The audit log, newest first, from `since` up to but not including `until`. `credentials: false` leaves out harbor tokens and signing certificates, which every build issues.
+	"""
+	registryAudit(package: String, since: DateTime, until: DateTime, credentials: Boolean! = true, limit: Int! = 100): [RegistryAuditEntry!]! @requiresScopes(scopes: [["registry:audit:read"]])
 	"""
 	The current signed catalog in harbor.
 	"""

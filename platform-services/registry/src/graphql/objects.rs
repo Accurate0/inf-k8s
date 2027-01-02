@@ -309,7 +309,10 @@ pub struct ForgejoCommit {
 }
 
 #[derive(SimpleObject)]
-#[graphql(name = "ForgejoWorkflowRun", unresolvable = "repository { fullName } runId")]
+#[graphql(
+    name = "ForgejoWorkflowRun",
+    unresolvable = "repository { fullName } runId"
+)]
 pub struct ForgejoWorkflowRun {
     repository: ForgejoRepository,
     run_id: i32,
@@ -600,7 +603,14 @@ impl From<registry_api::AuditEntry> for AuditEntry {
 }
 
 impl AuditEntry {
-    pub async fn list(ctx: &Context<'_>, package: Option<String>, limit: i64) -> Result<Vec<Self>> {
+    pub async fn list(
+        ctx: &Context<'_>,
+        package: Option<String>,
+        since: Option<DateTime<Utc>>,
+        until: Option<DateTime<Utc>>,
+        credentials: bool,
+        limit: i64,
+    ) -> Result<Vec<Self>> {
         let entries = crate::core::audit::list(
             State(state(ctx).clone()),
             principal(ctx)?,
@@ -608,6 +618,9 @@ impl AuditEntry {
                 ecosystem: package.as_ref().map(|_| ECOSYSTEM_CLI.to_owned()),
                 package,
                 limit,
+                since,
+                until,
+                credentials,
             }),
         )
         .await

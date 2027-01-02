@@ -1,4 +1,4 @@
-import { and, arrayContains, asc, count, desc, eq, gte, ne, notExists, sql } from 'drizzle-orm';
+import { and, arrayContains, asc, count, desc, eq, gte, lt, ne, notExists, sql } from 'drizzle-orm';
 import { type Ancestry, MAX_RANGE, type RangeCommit } from './automations/forgejo.ts';
 import type { Head, IncomingEvent } from './automations/sources.ts';
 import type { Db } from './db.ts';
@@ -30,6 +30,11 @@ export interface ReleasesOptions {
   space?: string;
   consoleURL?: string;
   commitURL?: (repository: string, sha: string) => string;
+}
+
+export interface ReleaseWindow {
+  since?: Date;
+  until?: Date;
 }
 
 export interface ReleasePage {
@@ -382,10 +387,15 @@ export class Releases {
     app: string | null | undefined,
     first: number,
     after?: string | null,
+    { since, until }: ReleaseWindow = {},
   ): Promise<ReleasePage> {
     const limit = Math.min(Math.max(first, 1), MAX_PAGE);
     const offset = decodeCursor(after);
-    const where = app ? eq(releases.app, app.toLowerCase()) : undefined;
+    const where = and(
+      app ? eq(releases.app, app.toLowerCase()) : undefined,
+      since ? gte(releases.createdAt, since) : undefined,
+      until ? lt(releases.createdAt, until) : undefined,
+    );
     const [rows, [total]] = await Promise.all([
       this.#db
         .select()

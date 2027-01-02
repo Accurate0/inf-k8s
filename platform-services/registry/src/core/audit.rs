@@ -2,6 +2,7 @@ use axum::{
     Json,
     extract::{Query, State},
 };
+use chrono::{DateTime, Utc};
 use registry_api::AuditEntry;
 use serde::Deserialize;
 use serde_json::Value;
@@ -47,6 +48,18 @@ pub struct AuditQuery {
     pub package: Option<String>,
     #[serde(default = "default_limit")]
     pub limit: i64,
+    #[serde(default)]
+    pub since: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub until: Option<DateTime<Utc>>,
+    #[serde(default = "default_credentials")]
+    pub credentials: bool,
+}
+
+const CREDENTIAL_ACTIONS: [&str; 3] = ["harbor.token", "harbor.revoke", "certificate.issue"];
+
+fn default_credentials() -> bool {
+    true
 }
 
 fn default_limit() -> i64 {
@@ -60,15 +73,26 @@ pub async fn list(
 ) -> Result<Json<Vec<AuditEntry>>> {
     principal.require(scopes::AUDIT_READ)?;
 
+    let hidden: Vec<String> = if query.credentials {
+        Vec::new()
+    } else {
+        CREDENTIAL_ACTIONS.map(str::to_owned).to_vec()
+    };
+
     let entries = sqlx::query_as!(
         AuditEntry,
         "SELECT id, at, actor, actor_kind, action, ecosystem, package, version, detail
          FROM core_audit_log
          WHERE ($1::text IS NULL OR ecosystem = $1) AND ($2::text IS NULL OR package = $2)
+           AND ($3::timestamptz IS NULL OR at >= $3) AND ($4::timestamptz IS NULL OR at < $4)
+           AND action <> ALL($5::text[])
          ORDER BY at DESC, id DESC
-         LIMIT $3",
+         LIMIT $6",
         query.ecosystem,
         query.package,
+        query.since,
+        query.until,
+        &hidden,
         query.limit.clamp(1, 1000)
     )
     .fetch_all(&state.pool)

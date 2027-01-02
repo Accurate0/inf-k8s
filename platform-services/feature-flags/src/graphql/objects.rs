@@ -110,7 +110,7 @@ impl Flag {
         ctx: &Context<'_>,
         #[graphql(default = 50)] limit: u32,
     ) -> Result<Vec<Change>> {
-        Change::list(ctx, "flag", &self.key, limit).await
+        Change::list(ctx, "flag", &self.key, None, None, limit).await
     }
 }
 
@@ -359,7 +359,7 @@ impl Segment {
         ctx: &Context<'_>,
         #[graphql(default = 50)] limit: u32,
     ) -> Result<Vec<Change>> {
-        Change::list(ctx, "segment", &self.key, limit).await
+        Change::list(ctx, "segment", &self.key, None, None, limit).await
     }
 }
 
@@ -449,12 +449,14 @@ impl Change {
         ctx: &Context<'_>,
         target_kind: &str,
         target_key: &str,
+        since: Option<DateTime<Utc>>,
+        until: Option<DateTime<Utc>>,
         limit: u32,
     ) -> Result<Vec<Self>> {
         let changes = ctx
             .data_unchecked::<Services>()
             .store
-            .list_changes(target_kind, target_key, limit.into())
+            .list_changes(target_kind, target_key, since, until, limit.into())
             .await
             .map_err(|e| super::grpc(e.into()))?;
         Ok(changes.into_iter().map(Into::into).collect())

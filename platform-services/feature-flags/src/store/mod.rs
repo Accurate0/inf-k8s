@@ -217,6 +217,8 @@ impl Store {
         &self,
         target_kind: &str,
         target_key: &str,
+        since: Option<chrono::DateTime<chrono::Utc>>,
+        until: Option<chrono::DateTime<chrono::Utc>>,
         limit: i64,
     ) -> AppResult<Vec<FlagChange>> {
         let limit = if limit <= 0 {
@@ -233,10 +235,14 @@ impl Store {
                FROM flag_changes
                WHERE ($1::text IS NULL OR target_kind = $1)
                  AND ($2::text IS NULL OR target_key = $2)
+                 AND ($3::timestamptz IS NULL OR created_at >= $3)
+                 AND ($4::timestamptz IS NULL OR created_at < $4)
                ORDER BY created_at DESC
-               LIMIT $3"#,
+               LIMIT $5"#,
             kind,
             key,
+            since,
+            until,
             limit,
         )
         .fetch_all(&self.pool)

@@ -1,4 +1,5 @@
 use async_graphql::{Context, ID, Object, Result};
+use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 use super::objects::{
@@ -67,14 +68,18 @@ impl QueryRoot {
         TrustedPublisher::list(ctx, package).await
     }
 
+    /// The audit log, newest first, from `since` up to but not including `until`. `credentials: false` leaves out harbor tokens and signing certificates, which every build issues.
     #[graphql(requires_scopes = "registry:audit:read")]
     async fn registry_audit(
         &self,
         ctx: &Context<'_>,
         package: Option<String>,
+        since: Option<DateTime<Utc>>,
+        until: Option<DateTime<Utc>>,
+        #[graphql(default = true)] credentials: bool,
         #[graphql(default = 100)] limit: i64,
     ) -> Result<Vec<AuditEntry>> {
-        AuditEntry::list(ctx, package, limit).await
+        AuditEntry::list(ctx, package, since, until, credentials, limit).await
     }
 
     /// The current signed catalog in harbor.

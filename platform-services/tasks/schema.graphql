@@ -106,9 +106,9 @@ type Query {
     @requiresScopes(scopes: [["tasks:task:read"]])
     @listSize(slicingArguments: ["first"], sizedFields: ["edges"])
   """
-  Releases, newest first: one for every deploy of a Flux app that brings commits to its directory or manifests, of `app` only when named.
+  Releases, newest first: one for every deploy of a Flux app that brings commits to its directory or manifests, of `app` only when named, created from `since` up to but not including `until`.
   """
-  tasksReleases(app: String, first: Int = 20, after: String): TasksReleaseConnection!
+  tasksReleases(app: String, since: DateTime, until: DateTime, first: Int = 20, after: String): TasksReleaseConnection!
     @requiresScopes(scopes: [["tasks:task:read"]])
     @listSize(slicingArguments: ["first"], sizedFields: ["edges"])
   """

@@ -1,4 +1,5 @@
 use async_graphql::{Context, ID, Object, Result};
+use chrono::{DateTime, Utc};
 
 use super::objects::{Change, ContextInput, Evaluation, Flag, Segment};
 use super::{IDS, Services, grpc, request};
@@ -56,19 +57,23 @@ impl QueryRoot {
         Segment::load(ctx, &key).await
     }
 
-    /// The audit log, newest first; targetKind is `flag` or `segment`.
+    /// The audit log, newest first; targetKind is `flag` or `segment`. Changes from `since` up to but not including `until`.
     #[graphql(requires_scopes = "feature-flags:flag:read")]
     async fn feature_flags_history(
         &self,
         ctx: &Context<'_>,
         target_kind: Option<String>,
         target_key: Option<String>,
+        since: Option<DateTime<Utc>>,
+        until: Option<DateTime<Utc>>,
         #[graphql(default = 100)] limit: u32,
     ) -> Result<Vec<Change>> {
         Change::list(
             ctx,
             target_kind.as_deref().unwrap_or_default(),
             target_key.as_deref().unwrap_or_default(),
+            since,
+            until,
             limit,
         )
         .await

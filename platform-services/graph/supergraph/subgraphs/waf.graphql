@@ -34,7 +34,10 @@ type Query {
 	Everything known about an IP or CIDR: strikes, rules hit, decisions and audit.
 	"""
 	wafIp(addr: String!): WafIpReport! @requiresScopes(scopes: [["waf:block:read"]])
-	wafAudit(offset: Int! = 0, limit: Int! = 100): WafAuditPage! @requiresScopes(scopes: [["waf:block:read"]])
+	"""
+	What operators did, newest first, from `since` up to but not including `until`.
+	"""
+	wafAudit(since: DateTime, until: DateTime, offset: Int! = 0, limit: Int! = 100): WafAuditPage! @requiresScopes(scopes: [["waf:block:read"]])
 	"""
 	Workflows with their scorecards; `workflow` narrows the decisions to one.
 	"""

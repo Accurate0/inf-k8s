@@ -224,6 +224,7 @@
         "KubernetesPod.fluxApp",
         "KubernetesVolumeClaim.fluxApp",
         "Query.fluxApp",
+        "Query.fluxAppAlertHistory",
         "Query.fluxAppAlerts",
         "Query.fluxApps",
         "RegistryImage.fluxApps",

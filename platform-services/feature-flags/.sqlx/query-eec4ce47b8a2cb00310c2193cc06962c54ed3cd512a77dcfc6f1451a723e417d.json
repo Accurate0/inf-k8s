@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, version, actor, action, target_kind, target_key,\n                      detail as \"detail: Json\", created_at\n               FROM flag_changes\n               WHERE ($1::text IS NULL OR target_kind = $1)\n                 AND ($2::text IS NULL OR target_key = $2)\n               ORDER BY created_at DESC\n               LIMIT $3",
+  "query": "SELECT id, version, actor, action, target_kind, target_key,\n                      detail as \"detail: Json\", created_at\n               FROM flag_changes\n               WHERE ($1::text IS NULL OR target_kind = $1)\n                 AND ($2::text IS NULL OR target_key = $2)\n                 AND ($3::timestamptz IS NULL OR created_at >= $3)\n                 AND ($4::timestamptz IS NULL OR created_at < $4)\n               ORDER BY created_at DESC\n               LIMIT $5",
   "describe": {
     "columns": [
       {
@@ -96,6 +96,8 @@
       "Left": [
         "Text",
         "Text",
+        "Timestamptz",
+        "Timestamptz",
         "Int8"
       ]
     },
@@ -110,5 +112,5 @@
       false
     ]
   },
-  "hash": "78a541d6d877168ca42aee782693d5920795df03104fb6904c4f0841a8f40b04"
+  "hash": "eec4ce47b8a2cb00310c2193cc06962c54ed3cd512a77dcfc6f1451a723e417d"
 }

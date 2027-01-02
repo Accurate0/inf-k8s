@@ -249,7 +249,13 @@ impl Admin for AdminService {
         let req = request.into_inner();
         let changes = self
             .store
-            .list_changes(&req.target_kind, &req.target_key, req.limit.into())
+            .list_changes(
+                &req.target_kind,
+                &req.target_key,
+                None,
+                None,
+                req.limit.into(),
+            )
             .await?;
         Ok(Response::new(pb::ListChangesResponse {
             changes: changes.iter().map(pb::FlagChange::from).collect(),

@@ -526,6 +526,29 @@ test('a task ships once per app', { skip }, async () => {
   assert.equal((await releases.forTask(task.id)).length, 2);
 });
 
+test('releases list within a window, with its own total', { skip }, async () => {
+  await deploy(OLD);
+  ranges.set(`${OLD}:${NEW}`, [commit(NEW, 'one', ['platform-services/tasks/app.yaml'])]);
+  ranges.set(`${NEW}:${NEWER}`, [commit(NEWER, 'two', ['platform-services/tasks/app.yaml'])]);
+  await deploy(NEW);
+  await deploy(NEWER);
+
+  const [second, first] = await all();
+  const early = new Date('2027-01-01T10:00:00Z');
+  const late = new Date('2027-01-01T12:00:00Z');
+  await env.db.update(releaseRows).set({ createdAt: early }).where(eq(releaseRows.id, first!.id));
+  await env.db.update(releaseRows).set({ createdAt: late }).where(eq(releaseRows.id, second!.id));
+
+  const ids = async (since?: Date, until?: Date) => {
+    const page = await releases.list('tasks', 10, null, { since, until });
+    assert.equal(page.total, page.releases.length);
+    return page.releases.map((row) => row.id);
+  };
+  assert.deepEqual(await ids(late), [second!.id]);
+  assert.deepEqual(await ids(early, late), [first!.id]);
+  assert.deepEqual(await ids(early), [second!.id, first!.id]);
+});
+
 test('release notes are a page under the app under k8s/releases', { skip }, async () => {
   await deploy(OLD);
   ranges.set(`${OLD}:${NEW}`, [

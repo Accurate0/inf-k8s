@@ -1,4 +1,4 @@
-import { alertRules, type RawRule, type RuleGroups } from './rules.ts';
+import { alertRules, type FiringSeries, type RawRule, type RuleGroups } from './rules.ts';
 import { type TracedFetch, tracedFetch } from './tracing.ts';
 
 export interface Usage {
@@ -133,6 +133,8 @@ export type Haproxy = Fields<typeof HAPROXY_PROCESS_QUERIES> & {
 };
 
 const HISTORY_POINTS = 120;
+const ALERT_POINTS = 2_000;
+const ALERT_STEP_SECONDS = 60;
 
 const windowHours = (window: string) => {
   const match = /^([0-9]+)([hd])$/.exec(window);
@@ -563,6 +565,29 @@ export class Prometheus {
     });
   }
 
+  async firing(start: number, end: number): Promise<{ step: number; series: FiringSeries[] }> {
+    const step = Math.max(ALERT_STEP_SECONDS, Math.ceil((end - start) / ALERT_POINTS));
+    const query = `max by (alertname, namespace, app, severity) (last_over_time(ALERTS{alertstate="firing",alertname!~"Watchdog|InfoInhibitor",severity!="info"}[${step}s]))`;
+
+    const samples = await this.#range(query, start, end, step);
+    return {
+      step,
+      series: samples.flatMap(({ metric, values }) =>
+        metric.alertname
+          ? [
+              {
+                name: metric.alertname,
+                severity: metric.severity,
+                namespace: metric.namespace,
+                app: metric.app,
+                at: values.map(([at]) => at),
+              },
+            ]
+          : [],
+      ),
+    };
+  }
+
   #windowRules(): Promise<Map<string, string>> {
     return this.#cached('slo-rules', async () => {
       const response = await this.#fetch(`${this.#url}/api/v1/rules?type=record`, {
@@ -680,11 +705,20 @@ export class Prometheus {
   }
 
   async #queryRange(query: string, start: number, end: number, step: number): Promise<Point[]> {
+    const [first] = await this.#range(query, start, end, step);
+    return (first?.values ?? []).flatMap(([at, raw]) => {
+      const value = Number(raw);
+      return Number.isFinite(value) ? [{ at: new Date(at * 1000).toISOString(), value }] : [];
+    });
+  }
+
+  async #range(query: string, start: number, end: number, step: number): Promise<RangeSample[]> {
     const params = new URLSearchParams({
       query,
       start: String(start),
       end: String(end),
       step: String(step),
+      nocache: '1',
     });
     const response = await this.#fetch(`${this.#url}/api/v1/query_range?${params}`, {
       template: '/api/v1/query_range',
@@ -696,10 +730,7 @@ export class Prometheus {
     }
 
     const body = (await response.json()) as { data?: { result?: RangeSample[] } };
-    return (body.data?.result?.[0]?.values ?? []).flatMap(([at, raw]) => {
-      const value = Number(raw);
-      return Number.isFinite(value) ? [{ at: new Date(at * 1000).toISOString(), value }] : [];
-    });
+    return body.data?.result ?? [];
   }
 
   async #query(query: string): Promise<Sample[]> {

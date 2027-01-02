@@ -88,6 +88,18 @@ const fluxApp = (name: string) => ({ __typename: 'FluxApp', name });
 const task = (view: TaskView) => ({ __typename: 'TasksTask', ...view });
 const page = (view: PageView) => ({ __typename: 'TasksPage', ...view });
 const space = (row: Space) => ({ __typename: 'TasksSpace', ...row });
+const moment = (name: string, value: string | null | undefined): Date | undefined => {
+  if (value == null) {
+    return undefined;
+  }
+
+  const at = new Date(value);
+  if (Number.isNaN(at.getTime())) {
+    throw invalid(`${name} is not a date and time`);
+  }
+  return at;
+};
+
 const release = (row: Release) => ({ __typename: 'TasksRelease', ...row });
 
 const similarOf = (hits: SimilarHit[]) =>
@@ -499,9 +511,18 @@ export function resolvers(
       },
       tasksReleases: async (
         _,
-        args: { app?: string | null; first: number; after?: string | null },
+        args: {
+          app?: string | null;
+          since?: string | null;
+          until?: string | null;
+          first: number;
+          after?: string | null;
+        },
       ) => {
-        const result = await releasesOf().list(args.app, args.first, args.after);
+        const result = await releasesOf().list(args.app, args.first, args.after, {
+          since: moment('since', args.since),
+          until: moment('until', args.until),
+        });
         return {
           edges: result.releases.map((row, index) => ({
             cursor: encodeCursor(result.offset + index + 1),

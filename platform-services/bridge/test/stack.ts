@@ -1023,6 +1023,24 @@ export function monitoring() {
       );
     }
 
+    if (query.includes('ALERTS{')) {
+      const start = Number(url.searchParams.get('start'));
+      const firing = (metric: Record<string, string>, minutes: number[]) => ({
+        metric,
+        values: minutes.map((minute) => [start + minute * 60, '1']),
+      });
+      return respond({
+        data: {
+          resultType: 'matrix',
+          result: [
+            firing({ alertname: 'router-down', app: 'graph', namespace: 'graph' }, [10, 11, 12]),
+            firing({ alertname: 'KubeJobFailed', namespace: 'graph', severity: 'warning' }, [0, 1]),
+            firing({ alertname: 'KubeJobFailed', namespace: 'spotify' }, [30]),
+          ],
+        },
+      });
+    }
+
     if (query.includes('haproxy')) {
       return respond({ data: haproxy(url.pathname, query) });
     }

@@ -72,6 +72,59 @@ const timestamp = (raw?: string) => {
     : undefined;
 };
 
+export interface FiringSeries {
+  name: string;
+  severity?: string;
+  namespace?: string;
+  app?: string;
+  at: number[];
+}
+
+export interface AlertPeriod {
+  name: string;
+  severity?: string;
+  namespace?: string;
+  app?: string;
+  firedAt?: string;
+  resolvedAt?: string;
+}
+
+const FLAP_SECONDS = 300;
+
+export function alertPeriods(
+  series: FiringSeries[],
+  start: number,
+  end: number,
+  step: number,
+): AlertPeriod[] {
+  const gap = Math.max(FLAP_SECONDS, step * 2);
+  const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
+
+  const periods = series.flatMap(({ at, ...alert }) => {
+    const stretches: { from: number; to: number }[] = [];
+    for (const time of at) {
+      const last = stretches.at(-1);
+      if (last && time - last.to <= gap) {
+        last.to = time;
+      } else {
+        stretches.push({ from: time, to: time });
+      }
+    }
+
+    return stretches.map(({ from, to }) => ({
+      from,
+      to,
+      period: {
+        ...alert,
+        firedAt: from <= start ? undefined : iso(from),
+        resolvedAt: to > end - step ? undefined : iso(to),
+      },
+    }));
+  });
+
+  return periods.sort((a, b) => b.from - a.from || b.to - a.to).map(({ period }) => period);
+}
+
 const SEVERITY: Record<string, number> = { critical: 0, warning: 1, info: 2 };
 
 export function alertRules(body: RuleGroups): RawRule[] {

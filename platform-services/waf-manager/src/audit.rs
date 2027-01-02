@@ -1,4 +1,5 @@
 use crate::error::Result;
+use chrono::{DateTime, Utc};
 use sqlx::postgres::PgPool;
 use std::sync::Arc;
 
@@ -58,21 +59,37 @@ impl Audit {
         }
     }
 
-    pub async fn recent(&self, limit: i64, offset: i64) -> Result<(Vec<Entry>, i64)> {
+    pub async fn recent(
+        &self,
+        since: Option<DateTime<Utc>>,
+        until: Option<DateTime<Utc>>,
+        limit: i64,
+        offset: i64,
+    ) -> Result<(Vec<Entry>, i64)> {
         let rows = sqlx::query!(
             "select at, actor, action, target, detail from audit
-             order by at desc, id desc limit $1 offset $2",
+             where ($1::timestamptz is null or at >= $1)
+               and ($2::timestamptz is null or at < $2)
+             order by at desc, id desc limit $3 offset $4",
+            since,
+            until,
             limit,
             offset,
         )
         .fetch_all(&self.inner.pool)
         .await?;
 
-        let total = sqlx::query!("select count(*) as total from audit")
-            .fetch_one(&self.inner.pool)
-            .await?
-            .total
-            .unwrap_or(0);
+        let total = sqlx::query!(
+            "select count(*) as total from audit
+             where ($1::timestamptz is null or at >= $1)
+               and ($2::timestamptz is null or at < $2)",
+            since,
+            until,
+        )
+        .fetch_one(&self.inner.pool)
+        .await?
+        .total
+        .unwrap_or(0);
 
         Ok((
             rows.into_iter()

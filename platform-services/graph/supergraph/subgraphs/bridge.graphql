@@ -24,6 +24,14 @@ type Query {
 		@requiresScopes(scopes: [["flux:app:read"]])
 		@cost(weight: 3)
 		@listSize(assumedSize: 20)
+	"""
+	When alerts fired and resolved from `since` up to `until` (now if not given), newest first, of one app when named.
+	Reaches back 14 days at most, and leaves out alerts of severity info.
+	"""
+	fluxAppAlertHistory(app: String, since: DateTime!, until: DateTime): [FluxAppAlertPeriod!]
+		@requiresScopes(scopes: [["flux:app:read"]])
+		@cost(weight: 5)
+		@listSize(assumedSize: 20)
 	kubernetesWorkloads(namespace: String!): [KubernetesWorkload!]
 		@requiresScopes(scopes: [["kubernetes:workload:read"]])
 		@listSize(assumedSize: 10)
@@ -336,6 +344,27 @@ type FluxAppAlert {
 	Pending and firing alerts from the rule, scoped to the app's namespaces for platform rules.
 	"""
 	instances: [FluxAppAlertInstance!]! @listSize(assumedSize: 3)
+}
+
+"""
+A stretch of time an alert was firing. Times are accurate to the sampling step: a minute for a day, about five for a week.
+"""
+type FluxAppAlertPeriod {
+	name: String!
+	severity: String
+	namespace: String
+	"""
+	The app that declared the rule, or the one deploying into the alert's namespace.
+	"""
+	fluxApp: FluxApp
+	"""
+	Null when it was already firing at the start of the window.
+	"""
+	firedAt: DateTime
+	"""
+	Null when it was still firing at the end of the window.
+	"""
+	resolvedAt: DateTime
 }
 
 type FluxAppAlertInstance {

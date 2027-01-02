@@ -1366,6 +1366,52 @@ async fn unpublished_packages_can_be_deleted(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "./migrations")]
+async fn audit_filters_by_window_and_credentials(pool: PgPool) {
+    for (action, at) in [
+        ("package.create", "2027-01-01T10:00:00Z"),
+        ("harbor.token", "2027-01-01T11:00:00Z"),
+        ("package.update", "2027-01-01T12:00:00Z"),
+    ] {
+        sqlx::query(
+            "INSERT INTO core_audit_log (at, actor, actor_kind, action) VALUES ($1::timestamptz, 'a', 'user', $2)",
+        )
+        .bind(at.parse::<chrono::DateTime<chrono::Utc>>().unwrap())
+        .bind(action)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    let registry = Registry::spawn(pool).await;
+
+    for (query, expected) in [
+        (
+            "since=2027-01-01T10:00:00Z&until=2027-01-01T12:00:00Z",
+            vec!["harbor.token", "package.create"],
+        ),
+        (
+            "since=2027-01-01T10:00:00Z&until=2027-01-01T13:00:00Z&credentials=false&limit=2",
+            vec!["package.update", "package.create"],
+        ),
+    ] {
+        let (_, audit) = registry
+            .call(
+                "GET",
+                &format!("/api/v1/audit?{query}"),
+                Some(&registry.admin),
+                None,
+            )
+            .await;
+        let actions: Vec<&str> = audit
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["action"].as_str().unwrap())
+            .collect();
+        assert_eq!(actions, expected, "{query}");
+    }
+}
+
+#[sqlx::test(migrations = "./migrations")]
 async fn releases_are_signed_end_to_end(pool: PgPool) {
     let registry = Registry::spawn(pool).await;
     registry.create_package("ff").await;

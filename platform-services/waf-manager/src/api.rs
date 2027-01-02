@@ -226,7 +226,10 @@ impl Api {
         Query(query): Query<AuditQuery>,
     ) -> Result<Json<api::AuditPage>, AppError> {
         let limit = query.limit.unwrap_or(AUDIT_PAGE_SIZE).clamp(1, 1000);
-        let (entries, total) = state.audit.recent(limit, query.offset.max(0)).await?;
+        let (entries, total) = state
+            .audit
+            .recent(query.since, query.until, limit, query.offset.max(0))
+            .await?;
 
         Ok(Json(api::AuditPage {
             entries: entries.into_iter().map(to_audit).collect(),
@@ -419,6 +422,10 @@ pub(crate) struct AuditQuery {
     pub(crate) offset: i64,
     #[serde(default)]
     pub(crate) limit: Option<i64>,
+    #[serde(default)]
+    pub(crate) since: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(default)]
+    pub(crate) until: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 #[derive(Debug, Default, Deserialize)]
