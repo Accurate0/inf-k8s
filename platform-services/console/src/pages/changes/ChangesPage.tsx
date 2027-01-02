@@ -66,6 +66,8 @@ export function ChangesPage() {
     ...new Set([...(data.fluxApps ?? []).map(({ name }) => name), ...(app ? [app] : [])]),
   ].sort();
 
+  const known = apps.join(',');
+
   const allowed = SOURCES.filter(({ scope }) => scopes.has(scope));
   const denied = SOURCES.filter(({ scope }) => !scopes.has(scope));
   const shown = allowed.filter(({ id }) => !hidden.has(id));
@@ -79,6 +81,7 @@ export function ChangesPage() {
       app,
       since: new Date(end.getTime() - WINDOWS[windowKey] * 3_600_000).toISOString(),
       until: end.toISOString(),
+      apps: known.split(','),
     };
     const ids = wanted.split(',');
 
@@ -106,7 +109,7 @@ export function ChangesPage() {
     return () => {
       current = false;
     };
-  }, [environment, app, windowKey, until, wanted, key, fetchKey]);
+  }, [environment, app, windowKey, until, wanted, known, key, fetchKey]);
 
   const ready = results?.key === key ? results : null;
   const loaded = Object.values(ready?.bySource ?? {}).filter(

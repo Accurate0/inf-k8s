@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<17ac66efd0457c9b05637b48c20d0be8>>
+ * @generated SignedSource<<e36368d21aa353603b2b317dd23c5005>>
  * @lightSyntaxTransform
  */
 
@@ -18,6 +18,7 @@ export type changesRegistryQuery$data = {
     readonly action: string;
     readonly actor: string;
     readonly at: string;
+    readonly detail: unknown;
     readonly packageName: string | null | undefined;
     readonly version: string | null | undefined;
   }> | null | undefined;
@@ -99,6 +100,13 @@ v8 = {
   "kind": "ScalarField",
   "name": "version",
   "storageKey": null
+},
+v9 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "detail",
+  "storageKey": null
 };
 return {
   "fragment": {
@@ -123,7 +131,8 @@ return {
           (v5/*:: as any*/),
           (v6/*:: as any*/),
           (v7/*:: as any*/),
-          (v8/*:: as any*/)
+          (v8/*:: as any*/),
+          (v9/*:: as any*/)
         ],
         "storageKey": null
       }
@@ -154,6 +163,7 @@ return {
           (v6/*:: as any*/),
           (v7/*:: as any*/),
           (v8/*:: as any*/),
+          (v9/*:: as any*/),
           {
             "alias": null,
             "args": null,
@@ -167,16 +177,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "926c22fd0c1b1da2de33f64c6a9d16f1",
+    "cacheID": "6aee6b2f1f376defc630579025fc9605",
     "id": null,
     "metadata": {},
     "name": "changesRegistryQuery",
     "operationKind": "query",
-    "text": "query changesRegistryQuery(\n  $since: DateTime!\n  $until: DateTime!\n  $limit: Int!\n) {\n  registryAudit(since: $since, until: $until, credentials: false, limit: $limit) {\n    at\n    actor\n    action\n    packageName\n    version\n    id\n  }\n}\n"
+    "text": "query changesRegistryQuery(\n  $since: DateTime!\n  $until: DateTime!\n  $limit: Int!\n) {\n  registryAudit(since: $since, until: $until, credentials: false, limit: $limit) {\n    at\n    actor\n    action\n    packageName\n    version\n    detail\n    id\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "633d8196efe696b18a4d2324b5ca725f";
+(node as any).hash = "79867bfb7e6de30a2402ca524ecac0dd";
 
 export default node;

@@ -68,7 +68,7 @@ impl QueryRoot {
         TrustedPublisher::list(ctx, package).await
     }
 
-    /// The audit log, newest first, from `since` up to but not including `until`. `credentials: false` leaves out what every build records: harbor tokens, signing certificates, signatures and attestations.
+    /// The audit log, newest first, from `since` up to but not including `until`. `credentials: false` leaves out harbor tokens, signing certificates and attestations, which every build records; a signed image stays as its `harbor.sign` entry.
     #[graphql(requires_scopes = "registry:audit:read")]
     async fn registry_audit(
         &self,

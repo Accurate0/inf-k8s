@@ -35,6 +35,7 @@ export interface Query {
   app: string | null;
   since: string;
   until: string;
+  apps: readonly string[];
 }
 
 export interface Source {
@@ -97,7 +98,7 @@ async function deploys(environment: Environment, query: Query): Promise<Loaded> 
         }
       }
     `,
-    { ...query, limit: LIMIT },
+    { app: query.app, since: query.since, until: query.until, limit: LIMIT },
   ).toPromise();
   if (!data?.tasksReleases) {
     throw unreadable('tasksReleases');
@@ -137,7 +138,7 @@ async function alerts(environment: Environment, query: Query): Promise<Loaded> {
         }
       }
     `,
-    query,
+    { app: query.app, since: query.since, until: query.until },
   ).toPromise();
   if (!data?.fluxAppAlertHistory) {
     throw unreadable('fluxAppAlertHistory');
@@ -184,8 +185,24 @@ async function alerts(environment: Environment, query: Query): Promise<Loaded> {
   };
 }
 
-const flagApp = (key: string, app: string | null) =>
-  app && (key === app || key.startsWith(`${app}-`)) ? app : null;
+const owner = (name: string, apps: readonly string[]): string | null =>
+  apps
+    .filter((app) => name === app || name.startsWith(`${app}-`))
+    .sort((a, b) => b.length - a.length)[0] ?? null;
+
+const signedImage = (
+  action: string,
+  detail: unknown,
+): { repository: string; digest: string } | null => {
+  if (action !== 'harbor.sign' || typeof detail !== 'object' || detail === null) {
+    return null;
+  }
+
+  const { repository, digest } = detail as { repository?: unknown; digest?: unknown };
+  return typeof repository === 'string' && typeof digest === 'string'
+    ? { repository, digest }
+    : null;
+};
 
 async function flags(environment: Environment, query: Query): Promise<Loaded> {
   const data = await fetchQuery<changesFlagsQuery>(
@@ -212,7 +229,7 @@ async function flags(environment: Environment, query: Query): Promise<Loaded> {
     changes: data.featureFlagsHistory.map((change) => ({
       at: change.createdAt,
       source: 'flags',
-      app: flagApp(change.targetKey, query.app),
+      app: owner(change.targetKey, query.apps),
       health: 'progressing',
       title: `${words(change.action)} ${change.targetKey}`,
       detail: change.actor,
@@ -272,6 +289,7 @@ async function registry(environment: Environment, query: Query): Promise<Loaded>
           action
           packageName
           version
+          detail
         }
       }
     `,
@@ -283,24 +301,35 @@ async function registry(environment: Environment, query: Query): Promise<Loaded>
 
   return {
     full: data.registryAudit.length >= LIMIT,
-    changes: data.registryAudit.map((entry) => ({
-      at: entry.at,
-      source: 'registry',
-      app: null,
-      health: 'progressing',
-      title: [
-        words(entry.action),
-        entry.packageName
-          ? `${entry.packageName}${entry.version ? `@${entry.version}` : ''}`
-          : null,
-      ]
-        .filter(Boolean)
-        .join(' '),
-      detail: entry.actor,
-      href: entry.packageName
-        ? `/registry/${encodeURIComponent(entry.packageName)}`
-        : '/registry/-/audit',
-    })),
+    changes: data.registryAudit.map((entry) => {
+      const image = signedImage(entry.action, entry.detail);
+      if (image) {
+        return {
+          at: entry.at,
+          source: 'registry',
+          app: owner(image.repository.split('/').slice(1).join('/'), query.apps),
+          health: 'progressing',
+          title: `Signed ${image.repository}`,
+          detail: `${image.digest.replace('sha256:', '').slice(0, 12)} · ${entry.actor}`,
+          href: '/registry/-/audit',
+        };
+      }
+
+      const name = entry.packageName
+        ? `${entry.packageName}${entry.version ? `@${entry.version}` : ''}`
+        : '';
+      return {
+        at: entry.at,
+        source: 'registry',
+        app: null,
+        health: 'progressing',
+        title: `${words(entry.action)} ${name}`.trim(),
+        detail: entry.actor,
+        href: entry.packageName
+          ? `/registry/${encodeURIComponent(entry.packageName)}`
+          : '/registry/-/audit',
+      };
+    }),
   };
 }
 

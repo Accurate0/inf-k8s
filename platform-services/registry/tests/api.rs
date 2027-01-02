@@ -1397,7 +1397,7 @@ async fn audit_filters_by_window_and_credentials(pool: PgPool) {
         ),
         (
             "since=2027-01-01T10:00:00Z&until=2027-01-01T13:00:00Z&credentials=false&limit=2",
-            vec!["package.update", "package.create"],
+            vec!["package.update", "harbor.sign"],
         ),
     ] {
         let (_, audit) = registry

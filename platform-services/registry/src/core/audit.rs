@@ -56,11 +56,10 @@ pub struct AuditQuery {
     pub credentials: bool,
 }
 
-const CREDENTIAL_ACTIONS: [&str; 5] = [
+const CREDENTIAL_ACTIONS: [&str; 4] = [
     "harbor.token",
     "harbor.revoke",
     "certificate.issue",
-    "harbor.sign",
     "harbor.attest",
 ];
 

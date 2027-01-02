@@ -179,7 +179,7 @@ query McpWhatChanged($since: DateTime!, $until: DateTime, $app: String, $limit: 
 @mcpTool(
   name: "what_changed"
   title: "What changed"
-  description: "What changed on the platform in a time window: deploys (config and manifest commits included), alerts that fired or resolved, feature flag changes, WAF operator actions, and registry package, token and publisher changes. Use it first when something broke, with the window before it broke. Each source is its own list, newest first, and every entry has a time, so compare times across lists. app narrows deploys and alerts only: flags, waf and registry always cover the whole platform, and can still be the cause. A null list could not be read; it does not mean nothing changed. Automatic WAF blocks, janitor actions, terraform and ansible are not covered."
+  description: "What changed on the platform in a time window: deploys (config and manifest commits included), alerts that fired or resolved, feature flag changes, WAF operator actions, and registry changes (harbor.sign is a container image, chart or manifest pushed by a build, named in detail.repository). Use it first when something broke, with the window before it broke. Each source is its own list, newest first, and every entry has a time, so compare times across lists. app narrows deploys and alerts only: flags, waf and registry always cover the whole platform, and can still be the cause. A null list could not be read; it does not mean nothing changed. Automatic WAF blocks, janitor actions, terraform and ansible are not covered."
   args: {
     since: {description: "Start of the window, like 2027-01-01T18:00:00Z. Alerts reach back 14 days at most."}
     until: {description: "End of the window, not included; now if left out."}
@@ -243,5 +243,6 @@ query McpWhatChanged($since: DateTime!, $until: DateTime, $app: String, $limit: 
     action
     packageName
     version
+    detail
   }
 }
