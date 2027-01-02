@@ -174,3 +174,74 @@ mutation McpForgejoWorkflowCancel($id: ID!)
     ...McpForgejoRunSummary
   }
 }
+
+query McpWhatChanged($since: DateTime!, $until: DateTime, $app: String, $limit: Int!)
+@mcpTool(
+  name: "what_changed"
+  title: "What changed"
+  description: "What changed on the platform in a time window: deploys (config and manifest commits included), alerts that fired or resolved, feature flag changes, WAF operator actions, and registry package, token and publisher changes. Use it first when something broke, with the window before it broke. Each source is its own list, newest first, and every entry has a time, so compare times across lists. app narrows deploys and alerts only: flags, waf and registry always cover the whole platform, and can still be the cause. A null list could not be read; it does not mean nothing changed. Automatic WAF blocks, janitor actions, terraform and ansible are not covered."
+  args: {
+    since: {description: "Start of the window, like 2027-01-01T18:00:00Z. Alerts reach back 14 days at most."}
+    until: {description: "End of the window, not included; now if left out."}
+    app: {description: "A Flux app name, like graph."}
+    limit: {description: "The most entries to return from each source except alerts, at most 100.", default: 50}
+  }
+) {
+  deploys: tasksReleases(app: $app, since: $since, until: $until, first: $limit) {
+    totalCount
+    edges {
+      node {
+        name
+        app {
+          name
+        }
+        createdAt
+        url
+        commits {
+          repository
+          sha
+          title
+        }
+        tasks {
+          ref
+          title
+        }
+      }
+    }
+  }
+  alerts: fluxAppAlertHistory(app: $app, since: $since, until: $until) {
+    name
+    severity
+    namespace
+    fluxApp {
+      name
+    }
+    firedAt
+    resolvedAt
+  }
+  flags: featureFlagsHistory(since: $since, until: $until, limit: $limit) {
+    createdAt
+    actor
+    action
+    targetKind
+    targetKey
+    detail
+  }
+  waf: wafAudit(since: $since, until: $until, limit: $limit) {
+    total
+    entries {
+      at
+      actor
+      action
+      target
+      detail
+    }
+  }
+  registry: registryAudit(since: $since, until: $until, credentials: false, limit: $limit) {
+    at
+    actor
+    action
+    packageName
+    version
+  }
+}

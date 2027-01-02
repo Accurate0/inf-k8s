@@ -4,6 +4,7 @@ import { External, Pill, Tag } from '@/components/ui';
 import { absolute, ago } from '@/lib/format';
 import { grafanaLogQuery, prometheusQuery } from '@/lib/links';
 import { ALERT_STATE as STATE } from '@/lib/alerts';
+import { changesPath } from '@/pages/changes/changes';
 import { Table, Td, Th } from '@/pages/infra/parts';
 import type { Alerts_alerts$data, Alerts_alerts$key } from './__generated__/Alerts_alerts.graphql';
 
@@ -39,6 +40,13 @@ type Alert = Alerts_alerts$data[number];
 
 const unique = (values: (string | null | undefined)[]) =>
   [...new Set(values.filter((v): v is string => Boolean(v)))].sort();
+
+const soleApp = (alert: Alert) => {
+  const apps = alert.fluxApp
+    ? [alert.fluxApp.name]
+    : unique(alert.instances.map((i) => i.fluxApp?.name));
+  return apps.length === 1 ? apps[0] : null;
+};
 
 // the declaring app, else the apps its alerts fired in, else the bare namespaces no app owns
 function Owners({ alert }: { alert: Alert }) {
@@ -207,6 +215,14 @@ export function AlertsTable({
               <External href={href} className="text-xs">
                 {alert.source === 'LOKI' ? 'Grafana' : 'Prometheus'}
               </External>
+              {since ? (
+                <Link
+                  to={changesPath({ app: soleApp(alert), until: since, window: '6h' })}
+                  className="mt-1 block text-xs text-accent hover:underline"
+                >
+                  What changed
+                </Link>
+              ) : null}
             </Td>
           </tr>
         );

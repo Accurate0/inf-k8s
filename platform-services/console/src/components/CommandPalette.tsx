@@ -7,6 +7,7 @@ import {
   Package,
   Search,
   Server,
+  History,
   Siren,
   ToggleRight,
   type LucideIcon,
@@ -84,7 +85,16 @@ function Palette({ onClose }: { onClose: () => void }) {
     () => [
       { id: 'page:/', label: 'Applications', group: 'Pages', icon: LayoutGrid, to: '/' },
       ...(me.scopes.has('flux:app:read')
-        ? [{ id: 'page:/alerts', label: 'Alerts', group: 'Pages', icon: Siren, to: '/alerts' }]
+        ? [
+            { id: 'page:/alerts', label: 'Alerts', group: 'Pages', icon: Siren, to: '/alerts' },
+            {
+              id: 'page:/changes',
+              label: 'What changed',
+              group: 'Pages',
+              icon: History,
+              to: '/changes',
+            },
+          ]
         : []),
       ...SECTIONS.flatMap(({ title, items }) =>
         items

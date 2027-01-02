@@ -1,4 +1,4 @@
-import { Boxes, ExternalLink, LayoutGrid, LogOut, Siren } from 'lucide-react';
+import { Boxes, ExternalLink, History, LayoutGrid, LogOut, Siren } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
 import { signOut } from '@/auth';
@@ -32,10 +32,16 @@ export function Layout({ children }: { children: ReactNode }) {
             Applications
           </NavLink>
           {me.scopes.has('flux:app:read') ? (
-            <NavLink to="/alerts" className={linkClass}>
-              <Siren className="size-4" />
-              Alerts
-            </NavLink>
+            <>
+              <NavLink to="/alerts" className={linkClass}>
+                <Siren className="size-4" />
+                Alerts
+              </NavLink>
+              <NavLink to="/changes" className={linkClass}>
+                <History className="size-4" />
+                What changed
+              </NavLink>
+            </>
           ) : null}
           {sections.map(({ title, items }) => (
             <div key={title}>

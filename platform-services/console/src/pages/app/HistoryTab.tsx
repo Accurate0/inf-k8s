@@ -1,16 +1,12 @@
 import { graphql, useLazyLoadQuery } from 'react-relay';
-import { Card, Dot, Empty, External, Pill, Tag } from '@/components/ui';
+import { Link } from 'react-router';
+import { Timeline, type TimelineEntry } from '@/components/Timeline';
+import { Card, Empty, External, Pill, Tag } from '@/components/ui';
 import { absolute, ago, shortSha } from '@/lib/format';
 import type { Health } from '@/lib/status';
+import { changesPath } from '../changes/changes';
 import type { AppData } from '../AppPage';
 import type { HistoryTabQuery } from './__generated__/HistoryTabQuery.graphql';
-
-type Entry = {
-  at: string;
-  health: Health;
-  title: React.ReactNode;
-  detail: React.ReactNode;
-};
 
 const KIND_LABEL: Record<string, string> = {
   deploy: 'Image deployed',
@@ -66,7 +62,7 @@ export function HistoryTab({ app }: { app: AppData }) {
   const history = data.fluxApp?.history ?? [];
   const pending = history.filter((change) => change.live === false);
 
-  const commits: Entry[] = history
+  const commits: TimelineEntry[] = history
     .filter((change) => change.live !== false && change.committedAt)
     .map((change) => ({
       at: change.committedAt ?? '',
@@ -87,7 +83,7 @@ export function HistoryTab({ app }: { app: AppData }) {
       ),
     }));
 
-  const syncs: Entry[] = (data.fluxApp?.janitorEvaluations ?? []).map((event) => {
+  const syncs: TimelineEntry[] = (data.fluxApp?.janitorEvaluations ?? []).map((event) => {
     const { subject, result } = parseKey(event.eventKey);
     return {
       at: event.timestamp,
@@ -112,7 +108,7 @@ export function HistoryTab({ app }: { app: AppData }) {
     };
   });
 
-  const crashes: Entry[] = (app.workloads ?? []).flatMap((workload) =>
+  const crashes: TimelineEntry[] = (app.workloads ?? []).flatMap((workload) =>
     (workload.pods ?? []).flatMap((pod) =>
       pod.containers.flatMap((container) =>
         container.lastTermination?.finishedAt
@@ -149,6 +145,12 @@ export function HistoryTab({ app }: { app: AppData }) {
 
   return (
     <div className="space-y-4">
+      <Link
+        to={changesPath({ app: app.name })}
+        className="inline-block text-sm text-accent hover:underline"
+      >
+        What changed, with alerts, flags, WAF and registry
+      </Link>
       {pending.length ? (
         <Card
           title={
@@ -181,20 +183,7 @@ export function HistoryTab({ app }: { app: AppData }) {
       {entries.length === 0 ? (
         <Empty>No history recorded yet.</Empty>
       ) : (
-        <ol className="relative ml-2 border-l border-line">
-          {entries.map((entry, i) => (
-            <li key={i} className="mb-4 ml-5">
-              <Dot
-                health={entry.health}
-                className="absolute -left-[5px] mt-1.5 animate-none ring-4 ring-bg"
-              />
-              <p className="text-sm">{entry.title}</p>
-              <p className="text-xs text-muted">
-                {entry.detail} · <span title={absolute(entry.at)}>{ago(entry.at)}</span>
-              </p>
-            </li>
-          ))}
-        </ol>
+        <Timeline entries={entries} />
       )}
     </div>
   );
