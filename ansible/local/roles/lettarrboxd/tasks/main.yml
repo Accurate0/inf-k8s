@@ -10,6 +10,32 @@
           - lettarrboxd_radarr_api_key | length > 0
         fail_msg: Export RADARR_API_KEY. Read it from /var/lib/radarr/config.xml.
 
+    - name: Read the Radarr root folders
+      ansible.builtin.uri:
+        url: "{{ lettarrboxd_radarr_url }}/api/v3/rootfolder"
+        headers:
+          X-Api-Key: "{{ lettarrboxd_radarr_api_key }}"
+        return_content: true
+      register: lettarrboxd_radarr_root_folders
+      until: lettarrboxd_radarr_root_folders.status == 200
+      retries: 12
+      delay: 5
+      check_mode: false
+      no_log: true
+
+    - name: Find the configured root folder
+      ansible.builtin.set_fact:
+        lettarrboxd_radarr_root_folder_ids: >-
+          {{ lettarrboxd_radarr_root_folders.json
+          | selectattr('path', 'in', [lettarrboxd_radarr_root_folder, lettarrboxd_radarr_root_folder ~ '/'])
+          | map(attribute='id') | list }}
+
+    - name: Assert the root folder exists in Radarr
+      ansible.builtin.assert:
+        that:
+          - lettarrboxd_radarr_root_folder_ids | length == 1
+        fail_msg: "Radarr has no root folder {{ lettarrboxd_radarr_root_folder }}."
+
     - name: Create the project directory
       ansible.builtin.file:
         path: "{{ lettarrboxd_root }}"

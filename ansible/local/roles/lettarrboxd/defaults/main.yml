@@ -12,3 +12,4 @@ lettarrboxd_radarr_url: http://127.0.0.1:7878
 lettarrboxd_radarr_api_key: "{{ lookup('ansible.builtin.env', 'RADARR_API_KEY') }}"
 lettarrboxd_radarr_quality_profile: UHD Bluray + WEB
 lettarrboxd_radarr_minimum_availability: released
+lettarrboxd_radarr_root_folder: /data/movies
